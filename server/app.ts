@@ -1,7 +1,9 @@
 import { Hono } from "hono";
 import { csrf } from "hono/csrf";
 import { secureHeaders } from "hono/secure-headers";
+import { getAuth } from "./auth";
 import { handleError, handleNotFound } from "./lib/errors";
+import { adminRoutes } from "./routes/admin";
 import { healthRoutes } from "./routes/health";
 import { storeRoutes } from "./routes/store";
 
@@ -14,8 +16,11 @@ const app = new Hono()
   .basePath("/api")
   .use(secureHeaders())
   .use(csrf())
+  // Better Auth (www.better-auth.com/docs/integrations/hono): sign-in, sign-out, session.
+  .all("/auth/*", (c) => getAuth().handler(c.req.raw))
   .route("/health", healthRoutes)
-  .route("/store", storeRoutes);
+  .route("/store", storeRoutes)
+  .route("/admin", adminRoutes);
 
 app.onError(handleError);
 app.notFound(handleNotFound);

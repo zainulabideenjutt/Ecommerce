@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 3000;
@@ -31,17 +32,21 @@ export default defineConfig({
   },
 
   projects: [
+    { name: 'setup', testMatch: /auth\.setup\.ts/, use: { ...devices['Desktop Chrome'], channel: 'chrome' } },
     {
       name: 'mobile-375',
       use: { ...devices['Desktop Chrome'], channel: 'chrome', viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true },
+      dependencies: ['setup'],
     },
     {
       name: 'tablet-768',
       use: { ...devices['Desktop Chrome'], channel: 'chrome', viewport: { width: 768, height: 1024 }, hasTouch: true },
+      dependencies: ['setup'],
     },
     {
       name: 'desktop-1280',
       use: { ...devices['Desktop Chrome'], channel: 'chrome', viewport: { width: 1280, height: 800 } },
+      dependencies: ['setup'],
     },
   ],
 

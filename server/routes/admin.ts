@@ -1,0 +1,44 @@
+import { Hono } from "hono";
+import { z } from "zod";
+import { requireAdmin, requirePermission, requireStaff, requestIp, type AdminEnv } from "../auth/middleware";
+import { getDb } from "../db/client";
+import { validate } from "../lib/validate";
+import { listActivity } from "../services/activity-log";
+import {
+  createStaffUser,
+  createStaffUserSchema,
+  listStaffUsers,
+  updateStaffUser,
+  updateStaffUserSchema,
+} from "../services/staff-users";
+
+// /api/admin/* — every route needs a signed-in Admin or Staff (FR-A8.1).
+export const adminRoutes = new Hono<AdminEnv>()
+  .use(requireStaff)
+  .get("/me", (c) => c.json(c.get("staff"), 200))
+
+  .get("/users", requireAdmin, (c) => c.json({ users: listStaffUsers(getDb()) }, 200))
+  .post("/users", requireAdmin, validate("json", createStaffUserSchema), async (c) => {
+    const created = await createStaffUser(getDb(), c.get("staff"), c.req.valid("json"), { ipAddress: requestIp(c) });
+    return c.json(created, 201);
+  })
+  .patch(
+    "/users/:id",
+    requireAdmin,
+    validate("param", z.object({ id: z.string().min(1) })),
+    validate("json", updateStaffUserSchema),
+    async (c) => {
+      const updated = await updateStaffUser(getDb(), c.get("staff"), c.req.valid("param").id, c.req.valid("json"), {
+        headers: c.req.raw.headers,
+        ipAddress: requestIp(c),
+      });
+      return c.json(updated, 200);
+    },
+  )
+
+  .get(
+    "/activity",
+    requirePermission("activity", "read"),
+    validate("query", z.object({ page: z.coerce.number().int().min(1).default(1) })),
+    (c) => c.json(listActivity(getDb(), { page: c.req.valid("query").page }), 200),
+  );

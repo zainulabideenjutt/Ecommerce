@@ -1,19 +1,21 @@
 import "dotenv/config";
 import { openDatabase, runMigrations, type DB } from "../server/db/client";
+import { seedFirstAdmin } from "../server/db/seed/admin";
 import { seedCities } from "../server/db/seed/cities";
 import { seedSettings } from "../server/db/seed/settings";
 import { env } from "../server/lib/env";
 
 // Seeders run in order and must be idempotent (safe to run twice).
-const seeders: Array<{ name: string; run: (db: DB) => void | Promise<void> }> = [
+const seeders: Array<{ name: string; run: (db: DB) => unknown }> = [
   { name: "settings", run: seedSettings },
   { name: "cities", run: seedCities },
+  { name: "first admin", run: seedFirstAdmin },
 ];
 
 const db = openDatabase(env().databasePath);
 runMigrations(db);
 for (const seeder of seeders) {
-  await seeder.run(db);
-  console.log(`[seed] ${seeder.name}`);
+  const note = await seeder.run(db);
+  console.log(`[seed] ${seeder.name}${typeof note === "string" ? `: ${note}` : ""}`);
 }
 console.log(`[seed] done (${seeders.length} seeders)`);

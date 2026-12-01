@@ -98,6 +98,9 @@ Runtime data lives **outside the deploy folder**: `DATA_DIR` (SQLite file) and `
 - Rate-limit login, OTP, checkout, order lookup and contact form (NFR-7).
 - CSRF: Better Auth origin checks + same-site cookies; Hono `csrf()` middleware on `/api`.
 - Gateways and couriers are only reached through `PaymentGateway` / `CourierProvider` interfaces (FR-P.4, FR-S.4). One class per provider.
+- **Auth (Phase 2):** Better Auth in `server/auth/index.ts` (`getAuth()`; email + password, argon2id hashes, admin plugin, sign-in limited to 5/min per IP in the `rate_limits` table, origin/CSRF check forced on even in tests). Mounted at `/api/auth/*` in `server/app.ts`. Roles and permissions live in `server/auth/permissions.ts` (`admin`, `staff`, `customer`). Admin API routes use `requireStaff` + `requireAdmin` / `requirePermission(resource, action)` from `server/auth/middleware.ts`; admin pages call `requireStaffPage()` from `server/auth/page.ts` themselves, because layouts and pages render in parallel.
+- Auth schema: regenerate with `npx auth generate --config server/auth/cli-config.ts --output server/db/schema/auth.ts --yes` (the local, pinned `auth` CLI; **don't** pass `--adapter`, it would bypass the Drizzle relations-v2 generator), then `npm run db:generate`.
+- Log every important admin/staff action with `logActivity()` (FR-A8.2). Staff sign-ins are logged automatically.
 - Side effects (email, WhatsApp, Leopards sync, CSV import, image processing) go through the `Queue` interface, never inline in a request.
 
 ### Data
@@ -181,7 +184,7 @@ npm test             # vitest run (projects: unit, api)
 npm run test:e2e     # playwright (starts dev server; Chrome at 375 / 768 / 1280)
 npm run db:generate  # drizzle-kit generate (after schema changes)
 npm run db:migrate   # apply migrations to DATA_DIR/store.db
-npm run db:seed      # migrations + idempotent seeders
+npm run db:seed      # migrations + idempotent seeders (incl. first admin from ADMIN_EMAIL/ADMIN_PASSWORD)
 npm run worker       # run due jobs once (cron calls this every minute)
 ```
 

@@ -1,0 +1,18 @@
+import { expect, test as setup } from '@playwright/test';
+
+// Signs in once as the dev admin and saves the session (playwright.dev/docs/auth),
+// so admin tests don't each sign in and trip the 5-per-minute login limit.
+import { ADMIN_STATE } from './auth-state';
+
+setup('sign in as admin', async ({ page }) => {
+  const email = process.env.ADMIN_EMAIL;
+  const password = process.env.ADMIN_PASSWORD;
+  setup.skip(!email || !password, 'ADMIN_EMAIL / ADMIN_PASSWORD not set in .env');
+  await page.goto('/admin/login');
+  await page.waitForLoadState('networkidle');
+  await page.getByLabel('Email').fill(email!);
+  await page.getByLabel('Password').fill(password!);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: /^Welcome/ })).toBeVisible();
+  await page.context().storageState({ path: ADMIN_STATE });
+});

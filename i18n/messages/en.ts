@@ -32,6 +32,15 @@ export const en = {
   "home.help.body": "Message us and we'll help you choose the right fit before you order.",
   "home.help.faqs": "Read the FAQs",
 
+  "account.title": "Your account",
+  "account.body":
+    "Customer accounts are coming soon. You don't need one to order: just enter your name, phone number and address at checkout.",
+  "account.cta": "Back to the home page",
+
+  "notFound.title": "We couldn't find that page",
+  "notFound.body": "The link may be old, or this page isn't ready yet. Try the home page or search for a tracksuit.",
+  "notFound.cta": "Go to the home page",
+
   "errors.validation": "Please check the highlighted fields.",
   "errors.notFound": "We couldn't find what you were looking for.",
   "errors.rateLimited": "Too many attempts. Please wait {seconds} seconds and try again.",
