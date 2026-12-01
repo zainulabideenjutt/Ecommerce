@@ -1,0 +1,28 @@
+# dependencies & builds
+node_modules/
+dist/
+.vinext/
+.vite/
+coverage/
+playwright-report/
+test-results/
+
+# runtime data (SQLite DB + uploads live outside the repo)
+.data/
+uploads/
+*.db
+*.db-wal
+*.db-shm
+
+# secrets
+.env
+.env.*
+!.env.example
+*token*.txt
+.claude/settings.local.json
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+*.log

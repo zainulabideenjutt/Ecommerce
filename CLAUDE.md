@@ -1,0 +1,158 @@
+# CLAUDE.md
+
+Single-vendor, mobile-first e-commerce store for Pakistan (PKR, +92 phones, Pakistani cities).
+
+**Source of truth:** `E-commerce Website — Functional Requirements (Pakistan).md`. Every feature maps to an FR-* / NFR-* ID in that doc. If code and doc disagree, the doc wins; if the doc is silent, ask before inventing behaviour. The approved schema, endpoints and pages live in `docs/PLAN.md`.
+
+## Tech stack (exactly as specified — do not swap)
+
+| Layer | Choice |
+| --- | --- |
+| Framework | vinext (Next.js App Router API on Vite). Storefront and admin (`/admin`) in one app, SSR for SEO |
+| UI | UI SDK (`@ui-sdk/react`, headless) + Tailwind CSS v4 |
+| Client data | TanStack DB collections (cart, wishlist, admin lists) on TanStack Query; TanStack Table for admin tables; TanStack Form + Zod for forms |
+| Backend / API | Hono mounted inside the vinext app at `/api`; Zod validation; Hono RPC client (`hc`) for type-safe calls |
+| Auth | Better Auth (email/phone + password, phone OTP, sessions, Admin/Staff roles), handler at `/api/auth/*` |
+| Database | SQLite in WAL mode via Drizzle ORM (`better-sqlite3` driver) + drizzle-kit migrations. Keep queries D1-compatible |
+| Background jobs | `jobs` table in SQLite, processed every minute by a worker/cron, behind a `Queue` interface (swappable to Redis + BullMQ) |
+| File storage | Local disk (`/uploads`) behind a `Storage` interface (Cloudflare R2 later) |
+| Images | Resized + converted to WebP on upload with `sharp` |
+| Email | SMTP via Nodemailer |
+| Testing | Vitest (API + business logic); Playwright (checkout flow at mobile and desktop sizes) |
+
+### Pinned versions (NFR-13)
+
+Exact versions, no `^` or `~`, for these three. Upgrade only after the full checkout test suite passes.
+
+| Package | Version |
+| --- | --- |
+| `vinext` | `1.4.7` |
+| `@ui-sdk/react` / `@ui-sdk/core` | `0.1.0-beta.23` |
+| `@tanstack/db` / `@tanstack/react-db` | `1.0.0-rc.1.6` |
+
+Pin every other dependency exactly too (`save-exact=true` in `.npmrc`) and commit the lockfile.
+
+## Folder structure
+
+```
+.
+├── CLAUDE.md
+├── docs/PLAN.md                    # approved schema, endpoints, pages
+├── drizzle.config.ts
+├── vite.config.ts                  # vinext plugin
+├── src/
+│   ├── app/                        # vinext App Router (UI only, no business rules)
+│   │   ├── (store)/                # storefront routes + layout
+│   │   ├── admin/                  # admin routes + layout (role-guarded)
+│   │   ├── api/[[...route]]/route.ts   # mounts the Hono app
+│   │   ├── sitemap.xml/  robots.txt/
+│   ├── server/                     # ALL business rules live here
+│   │   ├── app.ts                  # Hono root; exports `AppType` for RPC
+│   │   ├── routes/                 # thin Hono routers: validate → call service → respond
+│   │   │   ├── store/ …            # public + customer routes
+│   │   │   └── admin/ …            # /api/admin/* routes
+│   │   ├── services/               # pricing, stock, coupons, delivery, orders (state machine), returns, reports
+│   │   ├── db/
+│   │   │   ├── client.ts           # better-sqlite3, WAL, foreign_keys=ON, busy_timeout
+│   │   │   ├── schema/*.ts         # Drizzle tables, one file per domain
+│   │   │   ├── migrations/         # drizzle-kit output (+ hand-written FTS5 migration)
+│   │   │   └── seed/               # cities, zones, pages, templates, first admin
+│   │   ├── auth/                   # Better Auth config + role middleware
+│   │   ├── payments/               # PaymentGateway interface + cod, jazzcash, easypaisa (no card/bank gateway in v1)
+│   │   ├── couriers/               # CourierProvider interface + leopards
+│   │   ├── queue/                  # Queue interface, sqlite-queue, worker, job handlers
+│   │   ├── storage/                # Storage interface + local-disk
+│   │   ├── notify/                 # email (nodemailer) + WhatsAppProvider (console driver first) + template rendering; no SMS
+│   │   ├── pdf/                    # invoice PDF
+│   │   └── lib/                    # crypto (secret settings), phone, money, slug, rate-limit, errors
+│   ├── shared/                     # Zod schemas, enums (order/payment status), constants — imported by server AND client
+│   ├── client/
+│   │   ├── rpc.ts                  # hc<AppType>('/api')
+│   │   ├── collections/            # TanStack DB collections (cart, wishlist, admin lists)
+│   │   └── hooks/
+│   ├── components/
+│   │   ├── ui/                     # styled wrappers around UI SDK primitives (the design system)
+│   │   ├── store/                  # storefront components
+│   │   └── admin/                  # admin components
+│   ├── i18n/                       # message catalogs (en only in v1, keys ready for ur)
+│   └── styles/
+├── tests/
+│   ├── unit/                       # Vitest: services, pricing, state machine
+│   ├── api/                        # Vitest: Hono routes via app.request()
+│   └── e2e/                        # Playwright: checkout at 375 / 768 / 1280
+└── worker.ts                       # job runner entry (cron every minute)
+```
+
+Runtime data lives **outside the deploy folder**: `DATA_DIR` (SQLite file) and `UPLOADS_DIR` (images) come from env, default `./.data/` in dev (gitignored). Never write either inside the build output.
+
+## Coding rules
+
+### Business rules — server only (NFR-15)
+- Prices, sale-price windows, stock, coupons, delivery fee, GST, COD limits, order status transitions and permissions are computed and enforced **only in `src/server/services`**. The client may display server-quoted numbers; it never computes totals that get submitted.
+- The checkout API ignores any price/total sent by the client. It re-reads prices, re-checks stock and re-validates the coupon inside one DB transaction (FR-5.5).
+- Stock decrement is atomic: `UPDATE … SET stock = stock - :q WHERE id = :id AND stock >= :q`; zero rows affected → reject the order.
+- Order status changes go through one function (`orders.transition()`), which checks the allowed-transition map, writes `order_status_history`, writes the activity log, and enqueues the customer notification (FR-A3.2).
+- Online payments are marked Paid only after server-side verification of the gateway callback (FR-P.2).
+
+### API
+- Routes are thin: Zod-validate input (`@hono/zod-validator`), call a service, return JSON. No SQL in routes.
+- Errors use one shape: `{ error: { code, message, fields? } }` with proper HTTP status. Messages are customer-friendly English.
+- Every mutating admin endpoint checks role (Admin vs Staff) in middleware and writes to `activity_log` (FR-A8.2).
+- Rate-limit login, OTP, checkout, order lookup and contact form (NFR-7).
+- CSRF: Better Auth origin checks + same-site cookies; Hono `csrf()` middleware on `/api`.
+- Gateways and couriers are only reached through `PaymentGateway` / `CourierProvider` interfaces (FR-P.4, FR-S.4). One class per provider.
+- Side effects (email, WhatsApp, Leopards sync, CSV import, image processing) go through the `Queue` interface, never inline in a request.
+
+### Data
+- Money: integer **paisa** in the DB (`Rs. 1,499` = `149900`). Format only at display: `Rs. 1,499` (no decimals unless non-zero).
+- Phones: stored normalized as `+923XXXXXXXXX`; validate `+92 3XX XXXXXXX` (also accept `03XX…` input and normalize).
+- Timestamps: integer unix ms, UTC; display in `Asia/Karachi`.
+- Secrets in `settings` (gateway keys, Leopards credentials) are AES-256-GCM encrypted with `APP_ENCRYPTION_KEY` (FR-A6.4, FR-A6.6) and never returned to the client in plain text.
+- Never store card data (NFR-8). Gateway-hosted payment pages only.
+- Sanitize admin rich text (product descriptions, pages) on save; render user content escaped (NFR-7).
+- Schema changes only via drizzle-kit migrations; never edit an applied migration.
+
+### Frontend
+- Use the **frontend-design** skill for all UI work. Design mobile-first; every page must look right at **375px, 768px and 1280px**, with no horizontal scroll and 44×44px minimum touch targets (NFR-1).
+- Grid: 2 columns < 640px, 3 columns 640–1024px, 4 columns > 1024px. Mobile: hamburger menu, sticky add-to-cart bar, bottom-sheet filters. Tablet: collapsible filter sidebar. Desktop: always-visible sidebar, mega menu.
+- Build from UI SDK primitives wrapped in `src/components/ui`; style with Tailwind tokens defined once. No second component library.
+- Server components for catalog pages (SEO, NFR-10); client components only where interactive.
+- All user-facing strings go through the i18n helper (Urdu later; no translations in v1).
+- Images: `<img>` with WebP `srcset` from the upload pipeline, `loading="lazy"` below the fold, explicit width/height (NFR-4).
+- Performance budget: < 3 s on 4G, Lighthouse mobile ≥ 80 (NFR-3).
+
+### Approved decisions that refine the doc (see `docs/PLAN.md` §4, D1–D10)
+- OTP and customer notifications go over **WhatsApp** (+ email), not SMS (D7).
+- Payment methods: **COD, JazzCash, Easypaisa** only. No card gateway, no bank transfer (D8).
+- Free-delivery threshold uses the subtotal **before** coupon discount (D6).
+- Prices GST-inclusive by default; `tax.prices_include_tax` setting; per-product GST on invoices (D10).
+
+### Scope
+- Do **not** build anything listed under "Not in v1": multi-vendor, native apps, loyalty/referrals/gift cards, chat bots, AI recommendations, multi-currency/international shipping, Urdu translation.
+- Do not add features the doc doesn't ask for. If something seems missing, ask.
+- After each phase, report which FR/NFR IDs are done.
+
+### Testing
+- Every service in `src/server/services` has Vitest unit tests (pricing, coupons, delivery, stock, state machine are mandatory).
+- API tests run against a fresh in-memory SQLite DB with migrations applied.
+- Playwright covers guest COD checkout end-to-end at 375px and 1280px before any phase is called done.
+
+## Build phases
+
+1. **Catalog, cart, checkout with COD, basic admin (products + orders).**
+2. **Customer accounts, OTP, notifications, coupons, shipping zones.**
+3. **JazzCash/Easypaisa gateways, courier integration, returns.**
+4. **Reports, reviews, SEO polish, analytics.**
+
+## Commands (fill in once scaffolded)
+
+```
+npm run dev          # vinext dev server
+npm run build        # production build (Node output)
+npm run db:generate  # drizzle-kit generate
+npm run db:migrate   # apply migrations
+npm run db:seed      # seed cities, zones, pages, templates, admin
+npm run worker       # run job worker once (cron calls this every minute)
+npm test             # vitest
+npm run test:e2e     # playwright
+```
