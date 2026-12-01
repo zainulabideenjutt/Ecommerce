@@ -2,7 +2,7 @@
 
 Single-vendor, mobile-first e-commerce store for Pakistan (PKR, +92 phones, Pakistani cities).
 
-**Source of truth:** `E-commerce Website — Functional Requirements (Pakistan).md`. Every feature maps to an FR-* / NFR-* ID in that doc. If code and doc disagree, the doc wins; if the doc is silent, ask before inventing behaviour. The approved schema, endpoints and pages live in `docs/PLAN.md`.
+**Source of truth:** `E-commerce Website — Functional Requirements (Pakistan).md`. Every feature maps to an FR-* / NFR-* ID in that doc. If code and doc disagree, the doc wins, except where docs/PLAN.md §4 decisions D1–D10 refine it — those decisions win. If the doc is silent, ask before inventing behaviour. The approved schema, endpoints and pages live in `docs/PLAN.md`.
 
 ## Tech stack (exactly as specified — do not swap)
 

@@ -1,6 +1,6 @@
 # Build Plan — Schema, API, Pages
 
-Status: **PROPOSED, awaiting approval.** Source: `E-commerce Website — Functional Requirements (Pakistan).md`.
+Status: **APPROVED (2026-12-01)**. Source: `E-commerce Website — Functional Requirements (Pakistan).md`.
 
 Conventions: `id` = integer PK autoincrement unless noted. Money = integer paisa. Time = integer unix ms. `created_at`/`updated_at` on every table unless noted. Enums are `text` columns with a Zod enum in `src/shared`. Phase column = when the table is first created.
 
