@@ -29,6 +29,8 @@ export const settingDefinitions = {
   "payments.jazzcash.enabled": { schema: z.boolean(), default: false },
   "payments.easypaisa.enabled": { schema: z.boolean(), default: false },
   "tax.prices_include_tax": { schema: z.boolean(), default: true },
+  // FR-A2.4: a variant at or below this stock shows as low stock.
+  "inventory.low_stock_threshold": { schema: z.number().int().min(0).max(10000), default: 5 },
 } as const satisfies Record<string, { schema: z.ZodType; default: unknown }>;
 
 export type SettingKey = keyof typeof settingDefinitions;

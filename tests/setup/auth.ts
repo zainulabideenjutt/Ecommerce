@@ -31,6 +31,6 @@ export async function signIn(email: string, password = PASSWORD): Promise<string
 export function authed(cookie: string, init: RequestInit = {}): RequestInit {
   return {
     ...init,
-    headers: { origin: ORIGIN, "content-type": "application/json", ...(init.headers ?? {}), cookie },
+    headers: { origin: ORIGIN, "content-type": "application/json", ...init.headers, cookie },
   };
 }

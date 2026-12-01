@@ -1,5 +1,5 @@
 import { count, desc } from "drizzle-orm";
-import type { DB } from "../db/client";
+import type { Conn, DB } from "../db/client";
 import { activityLog } from "../db/schema";
 
 export interface Actor {
@@ -16,7 +16,7 @@ export interface ActivityInput {
 }
 
 // FR-A8.2: record an important admin/staff action.
-export function logActivity(db: DB, actor: Actor, input: ActivityInput, now = Date.now()): void {
+export function logActivity(db: Conn, actor: Actor, input: ActivityInput, now = Date.now()): void {
   db.insert(activityLog)
     .values({
       userId: actor.id,

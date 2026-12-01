@@ -28,6 +28,8 @@ export const notFound = (message = t("errors.notFound")) =>
   new AppError(404, "NOT_FOUND", message);
 export const forbidden = (message = t("errors.forbidden")) =>
   new AppError(403, "FORBIDDEN", message);
+export const conflict = (code: string, message: string, fields?: Record<string, string[]>) =>
+  new AppError(409, code, message, fields);
 export const validationError = (fields: Record<string, string[]>) =>
   new AppError(422, "VALIDATION_ERROR", t("errors.validation"), fields);
 

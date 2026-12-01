@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireAdmin, requirePermission, requireStaff, requestIp, type AdminEnv } from "../auth/middleware";
 import { getDb } from "../db/client";
 import { validate } from "../lib/validate";
+import { adminCatalogRoutes } from "./admin-catalog";
 import { listActivity } from "../services/activity-log";
 import {
   createStaffUser,
@@ -16,6 +17,7 @@ import {
 export const adminRoutes = new Hono<AdminEnv>()
   .use(requireStaff)
   .get("/me", (c) => c.json(c.get("staff"), 200))
+  .route("/", adminCatalogRoutes)
 
   .get("/users", requireAdmin, (c) => c.json({ users: listStaffUsers(getDb()) }, 200))
   .post("/users", requireAdmin, validate("json", createStaffUserSchema), async (c) => {

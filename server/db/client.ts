@@ -24,6 +24,10 @@ export function openDatabase(file: string) {
 }
 
 export type DB = ReturnType<typeof openDatabase>;
+/** A transaction handle (db.transaction((tx) => …), synchronous with better-sqlite3). */
+export type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+/** Either the database or an open transaction. */
+export type Conn = DB | Tx;
 
 /** Applies all pending drizzle-kit migrations. */
 export function runMigrations(db: DB, migrationsFolder = MIGRATIONS_FOLDER): void {
