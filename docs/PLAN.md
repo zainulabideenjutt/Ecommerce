@@ -2,7 +2,7 @@
 
 Status: **APPROVED (2026-12-01)**. Source: `E-commerce Website — Functional Requirements (Pakistan).md`.
 
-Conventions: `id` = integer PK autoincrement unless noted. Money = integer paisa. Time = integer unix ms. `created_at`/`updated_at` on every table unless noted. Enums are `text` columns with a Zod enum in `src/shared`. `Ph` column = the stage (the doc's build phase 1–4) in which the item is first built; the detailed phases are in `docs/PHASES.md`.
+Conventions: `id` = integer PK autoincrement unless noted. Money = integer paisa. Time = integer unix ms. `created_at`/`updated_at` on every table unless noted. Enums are `text` columns with a Zod enum in `shared/`. `Ph` column = the stage (the doc's build phase 1–4) in which the item is first built; the detailed phases are in `docs/PHASES.md`.
 
 ---
 

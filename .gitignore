@@ -26,3 +26,15 @@ uploads/
 .vscode/
 .idea/
 *.log
+
+# Playwright
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/playwright/.auth/
+
+# vinext / Next.js / Vitest
+.next/
+next-env.d.ts
+.vitest/
+*.tsbuildinfo

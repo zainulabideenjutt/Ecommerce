@@ -34,61 +34,58 @@ Pin every other dependency exactly too (`save-exact=true` in `.npmrc`) and commi
 
 ## Folder structure
 
+Scaffolded with the official starter (`create-vinext-app --platform node`), which uses a **top-level `app/`** and the `@/*` alias for the project root. Everything else sits beside it at the top level (no `src/`).
+
 ```
 .
 ├── CLAUDE.md
-├── docs/PLAN.md                    # approved schema, endpoints, pages
-├── drizzle.config.ts
-├── vite.config.ts                  # vinext plugin
-├── src/
-│   ├── app/                        # vinext App Router (UI only, no business rules)
-│   │   ├── (store)/                # storefront routes + layout
-│   │   ├── admin/                  # admin routes + layout (role-guarded)
-│   │   ├── api/[[...route]]/route.ts   # mounts the Hono app
-│   │   ├── sitemap.xml/  robots.txt/
-│   ├── server/                     # ALL business rules live here
-│   │   ├── app.ts                  # Hono root; exports `AppType` for RPC
-│   │   ├── routes/                 # thin Hono routers: validate → call service → respond
-│   │   │   ├── store/ …            # public + customer routes
-│   │   │   └── admin/ …            # /api/admin/* routes
-│   │   ├── services/               # pricing, stock, coupons, delivery, orders (state machine), returns, reports
-│   │   ├── db/
-│   │   │   ├── client.ts           # better-sqlite3, WAL, foreign_keys=ON, busy_timeout
-│   │   │   ├── schema/*.ts         # Drizzle tables, one file per domain
-│   │   │   ├── migrations/         # drizzle-kit output (+ hand-written FTS5 migration)
-│   │   │   └── seed/               # cities, zones, pages, templates, first admin
-│   │   ├── auth/                   # Better Auth config + role middleware
-│   │   ├── payments/               # PaymentGateway interface + cod, jazzcash, easypaisa (no card/bank gateway in v1)
-│   │   ├── couriers/               # CourierProvider interface + leopards
-│   │   ├── queue/                  # Queue interface, sqlite-queue, worker, job handlers
-│   │   ├── storage/                # Storage interface + local-disk
-│   │   ├── notify/                 # email (nodemailer) + WhatsAppProvider (console driver first) + template rendering; no SMS
-│   │   ├── pdf/                    # invoice PDF
-│   │   └── lib/                    # crypto (secret settings), phone, money, slug, rate-limit, errors
-│   ├── shared/                     # Zod schemas, enums (order/payment status), constants — imported by server AND client
-│   ├── client/
-│   │   ├── rpc.ts                  # hc<AppType>('/api')
-│   │   ├── collections/            # TanStack DB collections (cart, wishlist, admin lists)
-│   │   └── hooks/
-│   ├── components/
-│   │   ├── ui/                     # styled wrappers around UI SDK primitives (the design system)
-│   │   ├── store/                  # storefront components
-│   │   └── admin/                  # admin components
-│   ├── i18n/                       # message catalogs (en only in v1, keys ready for ur)
-│   └── styles/
+├── docs/PLAN.md, docs/PHASES.md    # approved schema/endpoints/pages, phase-by-phase plan
+├── vite.config.ts                  # vinext plugin, dev port 3000
+├── next.config.ts                  # serverExternalPackages: better-sqlite3
+├── drizzle.config.ts               # drizzle-kit (schema → server/db/migrations)
+├── vitest.config.ts                # projects: unit, api
+├── playwright.config.ts            # installed Chrome, projects at 375 / 768 / 1280
+├── app/                            # vinext App Router (UI only, no business rules)
+│   ├── layout.tsx, globals.css     # Tailwind v4 via @tailwindcss/postcss
+│   ├── (store)/                    # storefront routes
+│   ├── admin/                      # admin routes + layout (role-guarded)
+│   ├── api/[[...route]]/route.ts   # mounts the Hono app (@hono/vercel handle)
+│   └── uploads/[...key]/route.ts   # serves files from UPLOADS_DIR
+├── server/                         # ALL business rules live here
+│   ├── app.ts                      # Hono root (basePath /api, chained routes); exports AppType
+│   ├── routes/                     # thin Hono routers: validate → call service → respond
+│   ├── services/                   # pricing, stock, coupons, delivery, orders (state machine), returns, reports
+│   ├── db/
+│   │   ├── client.ts               # better-sqlite3, WAL, foreign_keys=ON, busy_timeout; getDb/setDb
+│   │   ├── schema/*.ts             # Drizzle tables, one file per domain
+│   │   └── migrations/             # drizzle-kit output (+ hand-written FTS5 migration later)
+│   ├── auth/                       # Better Auth config + role middleware
+│   ├── payments/                   # PaymentGateway interface + cod, jazzcash, easypaisa (no card/bank gateway in v1)
+│   ├── couriers/                   # CourierProvider interface + leopards
+│   ├── queue/                      # Queue interface, SqliteQueue, handlers registry
+│   ├── storage/                    # Storage interface + LocalDiskStorage, serveUpload
+│   ├── notify/                     # email (nodemailer) + WhatsAppProvider (console driver first) + templates; no SMS
+│   ├── pdf/                        # invoice PDF
+│   └── lib/                        # env, errors (one error shape), validate (zod), crypto, rate-limit
+├── shared/                         # pure code used by server AND client: money, phone, slug, Zod schemas, enums
+├── client/                         # rpc.ts (Hono RPC client), collections/ (TanStack DB), hooks/
+├── components/                     # ui/ (styled UI SDK wrappers), store/, admin/
+├── i18n/                           # t() + message catalogs (en only in v1, keys ready for ur)
+├── scripts/                        # migrate.ts, seed.ts
 ├── tests/
-│   ├── unit/                       # Vitest: services, pricing, state machine
-│   ├── api/                        # Vitest: Hono routes via app.request()
-│   └── e2e/                        # Playwright: checkout at 375 / 768 / 1280
+│   ├── setup/                      # in-memory DB helpers
+│   ├── unit/                       # Vitest: pure logic + services
+│   ├── api/                        # Vitest: Hono routes via app.request()/testClient
+│   └── e2e/                        # Playwright
 └── worker.ts                       # job runner entry (cron every minute)
 ```
 
-Runtime data lives **outside the deploy folder**: `DATA_DIR` (SQLite file) and `UPLOADS_DIR` (images) come from env, default `./.data/` in dev (gitignored). Never write either inside the build output.
+Runtime data lives **outside the deploy folder**: `DATA_DIR` (SQLite file) and `UPLOADS_DIR` (images) come from env, default `./.data/` in dev (gitignored). Never set `NODE_ENV` in `.env` (it breaks production builds). Never write either inside the build output.
 
 ## Coding rules
 
 ### Business rules — server only (NFR-15)
-- Prices, sale-price windows, stock, coupons, delivery fee, GST, COD limits, order status transitions and permissions are computed and enforced **only in `src/server/services`**. The client may display server-quoted numbers; it never computes totals that get submitted.
+- Prices, sale-price windows, stock, coupons, delivery fee, GST, COD limits, order status transitions and permissions are computed and enforced **only in `server/services`**. The client may display server-quoted numbers; it never computes totals that get submitted.
 - The checkout API ignores any price/total sent by the client. It re-reads prices, re-checks stock and re-validates the coupon inside one DB transaction (FR-5.5).
 - Stock decrement is atomic: `UPDATE … SET stock = stock - :q WHERE id = :id AND stock >= :q`; zero rows affected → reject the order.
 - Order status changes go through one function (`orders.transition()`), which checks the allowed-transition map, writes `order_status_history`, writes the activity log, and enqueues the customer notification (FR-A3.2).
@@ -115,9 +112,9 @@ Runtime data lives **outside the deploy folder**: `DATA_DIR` (SQLite file) and `
 ### Frontend
 - Use the **frontend-design** skill for all UI work. Design mobile-first; every page must look right at **375px, 768px and 1280px**, with no horizontal scroll and 44×44px minimum touch targets (NFR-1).
 - Grid: 2 columns < 640px, 3 columns 640–1024px, 4 columns > 1024px. Mobile: hamburger menu, sticky add-to-cart bar, bottom-sheet filters. Tablet: collapsible filter sidebar. Desktop: always-visible sidebar, mega menu.
-- Build from UI SDK primitives wrapped in `src/components/ui`; style with Tailwind tokens defined once. No second component library.
+- Build from UI SDK primitives wrapped in `components/ui`; style with Tailwind tokens defined once. No second component library.
 - Server components for catalog pages (SEO, NFR-10); client components only where interactive.
-- All user-facing strings go through the i18n helper (Urdu later; no translations in v1).
+- All user-facing strings go through `t()` from `@/i18n` (Urdu later; no translations in v1).
 - Images: `<img>` with WebP `srcset` from the upload pipeline, `loading="lazy"` below the fold, explicit width/height (NFR-4).
 - Performance budget: < 3 s on 4G, Lighthouse mobile ≥ 80 (NFR-3).
 
@@ -133,7 +130,7 @@ Runtime data lives **outside the deploy folder**: `DATA_DIR` (SQLite file) and `
 - After each phase, report which FR/NFR IDs are done.
 
 ### Testing
-- Every service in `src/server/services` has Vitest unit tests (pricing, coupons, delivery, stock, state machine are mandatory).
+- Every service in `server/services` has Vitest unit tests (pricing, coupons, delivery, stock, state machine are mandatory).
 - API tests run against a fresh in-memory SQLite DB with migrations applied.
 - Playwright covers guest COD checkout end-to-end at 375px and 1280px before any phase is called done.
 
@@ -162,15 +159,20 @@ The doc's 4 phases are **Stages 1–4**. Work is done in the smaller phases (0�
 3. **Stage 3 (Phases 14–16):** JazzCash/Easypaisa gateways, courier integration, returns.
 4. **Stage 4 (Phases 17–20):** Reports, reviews, SEO polish, analytics, launch hardening.
 
-## Commands (fill in once scaffolded)
+## Commands
 
 ```
-npm run dev          # vinext dev server
-npm run build        # production build (Node output)
-npm run db:generate  # drizzle-kit generate
-npm run db:migrate   # apply migrations
-npm run db:seed      # seed cities, zones, pages, templates, admin
-npm run worker       # run job worker once (cron calls this every minute)
-npm test             # vitest
-npm run test:e2e     # playwright
+npm run dev          # vinext dev server → http://localhost:3000
+npm run build        # production build (dist/)
+npm run start        # vinext production server
+npm run typecheck    # tsc --noEmit
+npm run lint         # vinext lint (oxlint)
+npm test             # vitest run (projects: unit, api)
+npm run test:e2e     # playwright (starts dev server; Chrome at 375 / 768 / 1280)
+npm run db:generate  # drizzle-kit generate (after schema changes)
+npm run db:migrate   # apply migrations to DATA_DIR/store.db
+npm run db:seed      # migrations + idempotent seeders
+npm run worker       # run due jobs once (cron calls this every minute)
 ```
+
+First run: `cp .env.example .env`, set `APP_ENCRYPTION_KEY` (`openssl rand -base64 32`), `npm install`, `npm run db:migrate`, `npm run dev`.

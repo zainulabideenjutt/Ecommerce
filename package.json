@@ -1,0 +1,61 @@
+{
+  "name": "store",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "npm@9.2.0",
+  "dependencies": {
+    "@hono/vercel": "1.0.1",
+    "@hono/zod-validator": "0.9.1",
+    "@tanstack/db": "1.0.0-rc.1.6",
+    "@tanstack/query-core": "5.108.4",
+    "@tanstack/query-db-collection": "1.5.3",
+    "@tanstack/react-db": "1.0.0-rc.1.6",
+    "@tanstack/react-query": "5.108.4",
+    "@ui-sdk/core": "0.1.0-beta.23",
+    "@ui-sdk/react": "0.1.0-beta.23",
+    "better-sqlite3": "13.2.0",
+    "dotenv": "18.0.10",
+    "drizzle-orm": "1.0.0-rc.6",
+    "hono": "4.13.23",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-server-dom-webpack": "19.3.1",
+    "vinext": "1.4.7",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/better-sqlite3": "9.6.0",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "@vitejs/plugin-rsc": "0.5.41",
+    "drizzle-kit": "1.0.0-rc.6",
+    "oxlint": "1.96.0",
+    "tailwindcss": "4.3.5",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2",
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "start": "vinext start",
+    "typecheck": "tsc --noEmit",
+    "lint": "vinext lint",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx scripts/migrate.ts",
+    "db:seed": "tsx scripts/seed.ts",
+    "worker": "tsx worker.ts"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}
