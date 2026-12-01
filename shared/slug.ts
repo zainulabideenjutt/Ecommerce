@@ -1,4 +1,4 @@
-/** "Men's Shirts & Kurtas" → "mens-shirts-kurtas". */
+/** "Men's Fleece Tracksuits" → "mens-fleece-tracksuits". */
 export function slugify(input: string, maxLength = 80): string {
   return input
     .normalize("NFKD")

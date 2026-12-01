@@ -38,3 +38,15 @@ export const pkMobileSchema = z.string().transform((value, ctx) => {
   }
   return normalized;
 });
+
+/** For display: PK mobiles as "+92 3XX XXXXXXX"; anything else (landline, UAN) as entered. */
+export function displayPhone(input: string): string {
+  const normalized = normalizePkMobile(input);
+  return normalized ? formatPkMobile(normalized) : input.trim();
+}
+
+/** For tel: links — digits with a leading +. */
+export function telHref(input: string): string {
+  const normalized = normalizePkMobile(input);
+  return `tel:${normalized ?? input.replace(/[^\d+]/g, "")}`;
+}

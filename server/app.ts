@@ -3,6 +3,7 @@ import { csrf } from "hono/csrf";
 import { secureHeaders } from "hono/secure-headers";
 import { handleError, handleNotFound } from "./lib/errors";
 import { healthRoutes } from "./routes/health";
+import { storeRoutes } from "./routes/store";
 
 /**
  * The API. All business rules live behind these routes (NFR-15).
@@ -13,7 +14,8 @@ const app = new Hono()
   .basePath("/api")
   .use(secureHeaders())
   .use(csrf())
-  .route("/health", healthRoutes);
+  .route("/health", healthRoutes)
+  .route("/store", storeRoutes);
 
 app.onError(handleError);
 app.notFound(handleNotFound);

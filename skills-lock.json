@@ -21,6 +21,13 @@
       "sourceType": "github",
       "skillPath": "packages/core/skills/ui-sdk/SKILL.md",
       "computedHash": "780dfb7ccc0917df009a10faee5dc13118d67b168d90b5befba9b86340688587"
+    },
+    "ui-ux-pro-max": {
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "commit": "b9f48bb1bfda323a5fc64a9f0fdcb9870183be88",
+      "sourceType": "github",
+      "skillPath": ".claude/skills/ui-ux-pro-max/SKILL.md",
+      "computedHash": "c41b23c3e265d2331b40a33813f5fd163f4a93063d934f9adbc863874a6c141d"
     }
   }
 }

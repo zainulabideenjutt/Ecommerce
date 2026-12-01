@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "rules": {
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "lucide-react",
+            "message": "Import each icon from its own entry, e.g. `import Menu from \"lucide-react/icons/menu\"`. vinext cannot optimize the lucide-react barrel."
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -10,6 +10,8 @@ const baseURL = `http://localhost:${PORT}`;
  */
 export default defineConfig({
   testDir: './tests/e2e',
+  /* Keep Playwright's output separate so it never wipes test-results/agent-browser/ */
+  outputDir: './test-results/playwright',
   /* Run tests in files in parallel */
   fullyParallel: true,
   /* Fail the build on CI if you accidentally left test.only in the source code. */
@@ -19,7 +21,7 @@ export default defineConfig({
   /* Opt out of parallel tests on CI. */
   workers: process.env.CI ? 1 : undefined,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
-  reporter: process.env.CI ? 'html' : [['list'], ['html', { open: 'never' }]],
+  reporter: process.env.CI ? 'html' : [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     baseURL,
@@ -45,7 +47,7 @@ export default defineConfig({
 
   /* Run your local dev server before starting the tests. See https://playwright.dev/docs/test-webserver */
   webServer: {
-    command: 'npm run db:migrate && npm run dev',
+    command: 'npm run db:seed && npm run dev',
     url: `${baseURL}/api/health`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

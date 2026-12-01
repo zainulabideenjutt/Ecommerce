@@ -1,0 +1,64 @@
+import { z } from "zod";
+import { pkMobileSchema } from "./phone";
+
+const optionalUrl = z.url().nullable();
+const optionalText = z.string().trim().min(1).nullable();
+
+// Every non-secret setting, its validation and its default. Secrets (gateway keys,
+// courier credentials) are added in later phases with is_secret = true.
+export const settingDefinitions = {
+  "store.name": { schema: z.string().trim().min(1).max(60), default: "Zain Wear" },
+  "store.tagline": { schema: z.string().trim().max(120), default: "Tracksuits for every day, delivered across Pakistan" },
+  "store.phone": { schema: optionalText, default: null },
+  "store.whatsapp": { schema: pkMobileSchema.nullable(), default: null },
+  "store.email": { schema: z.email().nullable(), default: null },
+  "store.address": { schema: optionalText, default: null },
+  "social.facebook": { schema: optionalUrl, default: null },
+  "social.instagram": { schema: optionalUrl, default: null },
+  "social.tiktok": { schema: optionalUrl, default: null },
+  "social.youtube": { schema: optionalUrl, default: null },
+  "delivery.charge_enabled": { schema: z.boolean(), default: false },
+  "delivery.free_above_enabled": { schema: z.boolean(), default: false },
+  "delivery.free_above_amount": { schema: z.number().int().nonnegative().nullable(), default: null },
+  "cod.max_order_value": { schema: z.number().int().positive().nullable(), default: null },
+  "policy.open_parcel_text": {
+    schema: z.string().trim().min(1).max(300),
+    default: "Open your parcel and check it before you pay the rider.",
+  },
+  "payments.cod.enabled": { schema: z.boolean(), default: true },
+  "payments.jazzcash.enabled": { schema: z.boolean(), default: false },
+  "payments.easypaisa.enabled": { schema: z.boolean(), default: false },
+  "tax.prices_include_tax": { schema: z.boolean(), default: true },
+} as const satisfies Record<string, { schema: z.ZodType; default: unknown }>;
+
+export type SettingKey = keyof typeof settingDefinitions;
+export type SettingValue<K extends SettingKey> = z.output<(typeof settingDefinitions)[K]["schema"]>;
+export type SettingValues = { [K in SettingKey]: SettingValue<K> };
+
+export const settingKeys = Object.keys(settingDefinitions) as SettingKey[];
+
+export const PAYMENT_METHODS = ["cod", "jazzcash", "easypaisa"] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+// What the storefront may read (GET /api/store/config). Never includes secrets.
+export interface PublicStoreConfig {
+  store: {
+    name: string;
+    tagline: string;
+    phone: string | null;
+    whatsapp: string | null;
+    whatsappUrl: string | null;
+    email: string | null;
+    address: string | null;
+  };
+  social: { facebook: string | null; instagram: string | null; tiktok: string | null; youtube: string | null };
+  delivery: {
+    chargeEnabled: boolean;
+    freeAboveEnabled: boolean;
+    freeAboveAmount: number | null;
+    message: string;
+  };
+  openParcelText: string;
+  paymentMethods: PaymentMethod[];
+  cod: { maxOrderValue: number | null };
+}

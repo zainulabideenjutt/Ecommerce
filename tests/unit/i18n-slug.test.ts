@@ -4,7 +4,7 @@ import { slugify } from "@/shared/slug";
 
 describe("t()", () => {
   it("returns messages and fills placeholders", () => {
-    expect(t("store.name")).toBe("Store");
+    expect(t("store.name")).toBe("Zain Wear");
     expect(t("errors.rateLimited", { seconds: 30 })).toBe(
       "Too many attempts. Please wait 30 seconds and try again.",
     );
@@ -17,8 +17,8 @@ describe("t()", () => {
 
 describe("slugify", () => {
   it.each([
-    ["Men's Shirts & Kurtas", "mens-shirts-kurtas"],
-    ["  Lawn 3-Piece  Suit ", "lawn-3-piece-suit"],
+    ["Men's Fleece Tracksuits", "mens-fleece-tracksuits"],
+    ["  Zip-Up  2-Piece Tracksuit ", "zip-up-2-piece-tracksuit"],
     ["Café Crème", "cafe-creme"],
     ["---", ""],
   ])("%j → %j", (input, expected) => {

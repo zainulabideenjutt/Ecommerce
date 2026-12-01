@@ -111,8 +111,17 @@ Runtime data lives **outside the deploy folder**: `DATA_DIR` (SQLite file) and `
 
 ### Frontend
 - Use the **frontend-design** skill for all UI work. Design mobile-first; every page must look right at **375px, 768px and 1280px**, with no horizontal scroll and 44×44px minimum touch targets (NFR-1).
+- Design skills and their jobs (when they disagree, this order wins: CLAUDE.md → frontend-design → ui-sdk → ui-ux-pro-max):
+  - **frontend-design**: visual direction. The Zain Wear brand set in Phase 1 is fixed; extend it, don't replace it.
+  - **ui-sdk**: how components are built and tested.
+  - **ui-ux-pro-max**: UX, accessibility, forms, navigation and performance checks for each new page or component (`python3 .claude/skills/ui-ux-pro-max/scripts/search.py "<query>" --domain ux`). Ignore its style, palette, font and component-library suggestions (e.g. shadcn/ui); they don't override the brand or UI SDK.
 - Grid: 2 columns < 640px, 3 columns 640–1024px, 4 columns > 1024px. Mobile: hamburger menu, sticky add-to-cart bar, bottom-sheet filters. Tablet: collapsible filter sidebar. Desktop: always-visible sidebar, mega menu.
 - Build from UI SDK primitives wrapped in `components/ui`; style with Tailwind tokens defined once. No second component library.
+- Before using UI SDK, follow the `ui-sdk` skill and read `node_modules/@ui-sdk/react/docs/llms.txt`, then only the component pages you need. Style parts from `data-slot` and state attributes (`data-open`, `data-filled`…). `@layer ui-sdk;` stays above `@import "tailwindcss"`.
+- A component that passes a function to a UI SDK part (render functions, callbacks) needs `"use client"` at the top of its file.
+- Brand (Phase 1): **Zain Wear**, black and white. Wordmark in `components/brand/logo.tsx` (`inverse` for dark backgrounds). Tokens in `app/globals.css` `@theme`: `ink`, `muted`, `primary` (black), `primary-hover`, `primary-soft`, `surface`, `line`, `line-strong`, `on-primary`, `on-primary-muted`, and `sale` / `sale-soft` (red `#c8102e`), the **only** colour, for sale prices, discount badges and errors. No decorative strips. Light mode only. Never hard-code hex colours in components. Fonts self-hosted via Fontsource: Marcellus (display), Figtree (body). Icons: `lucide-react`, one file per icon: `import Menu from "lucide-react/icons/menu"` (never `from "lucide-react"`; lint blocks it because vinext cannot optimize that barrel). `lucide-react` stays in `optimizeDeps.exclude`, as @vitejs/plugin-rsc asks.
+- `/dev/ui` previews every `components/ui` part for agent-browser checks; it 404s in production. Add new UI parts to it.
+- Never put `hidden` and a display class (`inline-flex`, `flex`) on the same element at the same breakpoint; responsive pairs like `hidden lg:flex` are fine.
 - Server components for catalog pages (SEO, NFR-10); client components only where interactive.
 - All user-facing strings go through `t()` from `@/i18n` (Urdu later; no translations in v1).
 - Images: `<img>` with WebP `srcset` from the upload pipeline, `loading="lazy"` below the fold, explicit width/height (NFR-4).
@@ -146,7 +155,8 @@ agent-browser rules:
 - Load the skill first (`agent-browser skills get core`); use `skills get dogfood` for the exploratory QA at each stage gate.
 - Check every new or changed page at three viewports: `set viewport 375 812`, `768 1024`, `1280 800`.
 - At each size check: no horizontal scroll, nothing cut off or overlapping, tap targets ≥ 44px, `errors` and `console` empty.
-- Save screenshots to `test-results/agent-browser/phase-NN/<page>-<width>.png` (gitignored) and show them in the phase report.
+- Save screenshots to `test-results/agent-browser/phase-NN/<page>-<width>.png` (gitignored) and show them in the phase report. Playwright writes to `test-results/playwright/` so it never deletes them.
+- Wait for `networkidle` before clicking: interactive parts do nothing until the page has hydrated.
 - Use only `localhost` and seeded test data; never real customer data, real payment accounts or production credentials.
 - A bug found with agent-browser is fixed **and** gets a Vitest or Playwright test so it can't come back.
 

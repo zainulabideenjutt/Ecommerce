@@ -1,17 +1,149 @@
+@layer ui-sdk;
+
 @import "tailwindcss";
+@import "@fontsource/marcellus/latin-400.css";
+@import "@fontsource-variable/figtree/wght.css";
 
-:root {
-  color-scheme: light;
-  background: #f8fafc;
-  color: #111827;
-  font-family:
-    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+/*
+  Zain Wear design tokens: black, white and greys.
+  The only colour is red (sale), reserved for sale prices, discount badges and errors.
+  Text pairs are ≥ 4.5:1 and control borders ≥ 3:1 on white.
+*/
+@theme {
+  --color-ink: #0a0a0a;
+  --color-muted: #595959;
+  --color-primary: #000000;
+  --color-primary-hover: #2b2b2b;
+  --color-primary-soft: #f0f0f0;
+  --color-sale: #c8102e;
+  --color-sale-soft: #fdecee;
+  --color-surface: #f5f5f5;
+  --color-line: #e3e3e3;
+  --color-line-strong: #8a8a8a;
+  --color-on-primary: #ffffff;
+  --color-on-primary-muted: #bdbdbd;
+
+  --font-display: "Marcellus", "Iowan Old Style", Georgia, serif;
+  --font-sans: "Figtree Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+
+  --radius-control: 0.625rem;
+  --radius-sheet: 1.25rem;
 }
 
-body {
-  margin: 0;
+@layer base {
+  :root {
+    color-scheme: light;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html {
+    background: var(--color-surface);
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background: #ffffff;
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.55;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    line-height: 1.15;
+    letter-spacing: 0.005em;
+    text-wrap: balance;
+  }
+
+  a {
+    color: inherit;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
 }
 
-a {
-  color: inherit;
+@layer components {
+
+  /* Toast stack (ui-sdk Toast), bottom-centre on phones, bottom-right on desktop. */
+  [data-slot="toast-region"] {
+    position: fixed;
+    z-index: 60;
+    inset-inline: 1rem;
+    bottom: calc(1rem + var(--keyboard-inset, 0px) + env(safe-area-inset-bottom));
+    height: var(--toast-front-height);
+  }
+
+  @media (min-width: 640px) {
+    [data-slot="toast-region"] {
+      inset-inline: auto 1.5rem;
+      width: 22rem;
+    }
+  }
+
+  [data-slot="toast-region"][data-expanded] {
+    height: calc(var(--toast-stack-height) + (var(--toast-count) - 1) * 10px);
+  }
+
+  [data-slot="toast"] {
+    --y: calc(var(--toast-index) * -10px);
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: calc(100 - var(--toast-index));
+    overflow: hidden;
+    height: var(--toast-height);
+    translate: var(--toast-swipe-x, 0px) calc(var(--y) + var(--toast-swipe-y, 0px));
+    scale: calc(1 - var(--toast-index) * 0.05);
+    transition-property: translate, scale, opacity, height;
+    transition-duration: 350ms;
+    transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+    user-select: none;
+  }
+
+  [data-slot="toast"]:not([data-front], [data-expanded]) {
+    height: var(--toast-front-height);
+  }
+
+  [data-slot="toast"][data-expanded] {
+    --y: calc(-1 * (var(--toast-offset) + var(--toast-index) * 10px));
+    scale: 1;
+  }
+
+  [data-slot="toast"][data-starting-style],
+  [data-slot="toast"][data-swiping] {
+    transition: none;
+  }
+
+  [data-slot="toast"][data-starting-style][data-front] {
+    --y: 100%;
+  }
+
+  [data-slot="toast"]:is([data-starting-style]:not([data-front]), [data-ending-style]) {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-slot="toast"] {
+      transition-property: opacity;
+    }
+  }
 }
