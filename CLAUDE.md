@@ -137,12 +137,30 @@ Runtime data lives **outside the deploy folder**: `DATA_DIR` (SQLite file) and `
 - API tests run against a fresh in-memory SQLite DB with migrations applied.
 - Playwright covers guest COD checkout end-to-end at 375px and 1280px before any phase is called done.
 
+Three layers, each with its own job:
+
+| Layer | What it is | When |
+| --- | --- | --- |
+| Vitest | Unit + API tests for services and routes (business rules) | Written with the code, every phase |
+| Playwright | Scripted end-to-end tests committed in `tests/e2e/`; the repeatable regression suite | Key user flows, every stage gate, before any dependency upgrade (NFR-13) |
+| agent-browser skill | Claude drives a real Chrome against `npm run dev` to check the phase by hand: walks the phase's "You check" steps, reads console/page errors, captures screenshots | End of every phase that adds or changes UI |
+
+agent-browser rules:
+- Load the skill first (`agent-browser skills get core`); use `skills get dogfood` for the exploratory QA at each stage gate.
+- Check every new or changed page at three viewports: `set viewport 375 812`, `768 1024`, `1280 800`.
+- At each size check: no horizontal scroll, nothing cut off or overlapping, tap targets ≥ 44px, `errors` and `console` empty.
+- Save screenshots to `test-results/agent-browser/phase-NN/<page>-<width>.png` (gitignored) and show them in the phase report.
+- Use only `localhost` and seeded test data; never real customer data, real payment accounts or production credentials.
+- A bug found with agent-browser is fixed **and** gets a Vitest or Playwright test so it can't come back.
+
 ## Build phases
 
-1. **Catalog, cart, checkout with COD, basic admin (products + orders).**
-2. **Customer accounts, OTP, notifications, coupons, shipping zones.**
-3. **JazzCash/Easypaisa gateways, courier integration, returns.**
-4. **Reports, reviews, SEO polish, analytics.**
+The doc's 4 phases are **Stages 1–4**. Work is done in the smaller phases (0–20) listed in **`docs/PHASES.md`**, one at a time, each ending with its test gate and your approval.
+
+1. **Stage 1 (Phases 0–9):** Catalog, cart, checkout with COD, basic admin (products + orders).
+2. **Stage 2 (Phases 10–13):** Customer accounts, OTP, notifications, coupons, shipping zones.
+3. **Stage 3 (Phases 14–16):** JazzCash/Easypaisa gateways, courier integration, returns.
+4. **Stage 4 (Phases 17–20):** Reports, reviews, SEO polish, analytics, launch hardening.
 
 ## Commands (fill in once scaffolded)
 
