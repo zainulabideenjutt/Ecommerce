@@ -4,6 +4,8 @@ import Banknote from "lucide-react/icons/banknote";
 import MessageCircleMore from "lucide-react/icons/message-circle-more";
 import PackageOpen from "lucide-react/icons/package-open";
 import Truck from "lucide-react/icons/truck";
+import { BannerSlider } from "@/components/store/home/banner-slider";
+import { HomeSections } from "@/components/store/home/home-sections";
 import { ZipVisual } from "@/components/store/home/zip-visual";
 import { routes } from "@/components/store/links";
 import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
@@ -12,11 +14,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { t } from "@/i18n";
 import { getDb } from "@/server/db/client";
+import { getStorefrontHome } from "@/server/services/home";
 import { getPublicStoreConfig } from "@/server/services/store-config";
 
-// Launch home page (hero-centric, Swiss minimal). Phase 4 adds banners, categories and products.
+// Home page (FR-1.1, FR-1.2): admin banners & configurable sections above Pakistan trust signals.
 export default function Home() {
-  const config = getPublicStoreConfig(getDb());
+  const db = getDb();
+  const config = getPublicStoreConfig(db);
+  const home = getStorefrontHome(db);
   const whatsapp = config.store.whatsappUrl;
 
   const benefits = [
@@ -47,26 +52,37 @@ export default function Home() {
 
   return (
     <>
-      <section className="relative overflow-hidden border-b">
-        <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(60rem_30rem_at_0%_0%,var(--brand-soft),transparent)]" />
-        <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:gap-16 lg:py-24">
-          <div className="max-w-xl">
-            <Badge variant="brand" className="h-6 px-2.5">{t("home.hero.kicker")}</Badge>
-            <h1 className="mt-5 text-4xl font-semibold tracking-tight text-balance sm:text-5xl lg:text-6xl">{t("home.hero.title")}</h1>
-            <p className="mt-5 text-base leading-7 text-muted-foreground sm:text-lg">{t("home.hero.body")}</p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-              {primaryAction}
-              <Button size="lg" variant="outline" asChild>
-                <a href="#how-it-works">
-                  {t("home.hero.secondaryCta")}
-                  <ArrowDown aria-hidden />
-                </a>
-              </Button>
+      {home.banners.length > 0 ? (
+        <>
+          <h1 className="sr-only">
+            {config.store.name} — {t("store.tagline")}
+          </h1>
+          <BannerSlider banners={home.banners} />
+        </>
+      ) : (
+        <section className="relative overflow-hidden border-b">
+          <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(60rem_30rem_at_0%_0%,var(--brand-soft),transparent)]" />
+          <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:gap-16 lg:py-24">
+            <div className="max-w-xl">
+              <Badge variant="brand" className="h-6 px-2.5">{t("home.hero.kicker")}</Badge>
+              <h1 className="mt-5 text-4xl font-semibold tracking-tight text-balance sm:text-5xl lg:text-6xl">{t("home.hero.title")}</h1>
+              <p className="mt-5 text-base leading-7 text-muted-foreground sm:text-lg">{t("home.hero.body")}</p>
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+                {primaryAction}
+                <Button size="lg" variant="outline" asChild>
+                  <a href="#how-it-works">
+                    {t("home.hero.secondaryCta")}
+                    <ArrowDown aria-hidden />
+                  </a>
+                </Button>
+              </div>
             </div>
+            <ZipVisual className="aspect-[4/3] w-full rounded-2xl shadow-xl ring-1 ring-foreground/10 lg:aspect-[4/5]" />
           </div>
-          <ZipVisual className="aspect-[4/3] w-full rounded-2xl shadow-xl ring-1 ring-foreground/10 lg:aspect-[4/5]" />
-        </div>
-      </section>
+        </section>
+      )}
+
+      <HomeSections sections={home.sections} />
 
       <section aria-labelledby="benefits-heading" className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:py-16">
         <h2 id="benefits-heading" className="sr-only">{t("home.benefits.heading")}</h2>

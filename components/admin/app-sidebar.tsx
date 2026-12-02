@@ -3,7 +3,9 @@
 import Activity from "lucide-react/icons/activity";
 import ChevronsUpDown from "lucide-react/icons/chevrons-up-down";
 import FolderTree from "lucide-react/icons/folder-tree";
+import Image from "lucide-react/icons/image";
 import LayoutDashboard from "lucide-react/icons/layout-dashboard";
+import LayoutGrid from "lucide-react/icons/layout-grid";
 import LogOut from "lucide-react/icons/log-out";
 import Package from "lucide-react/icons/package";
 import PackageMinus from "lucide-react/icons/package-minus";
@@ -54,6 +56,13 @@ const groups: Array<{ labelKey: MessageKey; items: Item[] }> = [
       { href: "/admin/brands", labelKey: "admin.nav.brands", icon: Tag, adminOnly: true },
       { href: "/admin/attributes", labelKey: "admin.nav.attributes", icon: Ruler, adminOnly: true },
       { href: "/admin/inventory", labelKey: "admin.nav.inventory", icon: PackageMinus },
+    ],
+  },
+  {
+    labelKey: "admin.group.marketing",
+    items: [
+      { href: "/admin/banners", labelKey: "admin.nav.banners", icon: Image, adminOnly: true },
+      { href: "/admin/home-sections", labelKey: "admin.nav.homeSections", icon: LayoutGrid, adminOnly: true },
     ],
   },
   {

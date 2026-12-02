@@ -7,12 +7,22 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
 import type { PublicStoreConfig } from "@/shared/settings";
+import type { StorefrontCategory } from "@/shared/storefront";
 import { AnnouncementBar } from "./announcement-bar";
 import { routes } from "./links";
+import { MegaMenu } from "./mega-menu";
 import { MobileMenu } from "./mobile-menu";
 
 // FR-1.3. The bag count comes from the cart in Phase 6; until then it is 0 and the badge is hidden.
-export function SiteHeader({ config, cartCount = 0 }: { config: PublicStoreConfig; cartCount?: number }) {
+export function SiteHeader({
+  config,
+  categories = [],
+  cartCount = 0,
+}: {
+  config: PublicStoreConfig;
+  categories?: StorefrontCategory[];
+  cartCount?: number;
+}) {
   const search = { label: t("header.searchLabel"), placeholder: t("header.searchPlaceholder") };
   const homeLabel = t("header.homeLabel", { name: config.store.name });
   const bagLabel =
@@ -26,7 +36,7 @@ export function SiteHeader({ config, cartCount = 0 }: { config: PublicStoreConfi
       <AnnouncementBar deliveryMessage={config.delivery.message} openParcel={config.openParcelText} />
       <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-x-3 px-4 pt-2 pb-2 sm:px-6 lg:grid-cols-[auto_minmax(0,36rem)_1fr] lg:gap-x-10 lg:py-3">
         <div className="flex items-center">
-          <MobileMenu config={config} />
+          <MobileMenu config={config} categories={categories} />
           <Link href={routes.home} className="hidden min-h-11 items-center rounded-md lg:inline-flex" aria-label={homeLabel}>
             <Wordmark name={config.store.name} className="text-[1.875rem]" />
           </Link>
@@ -62,6 +72,7 @@ export function SiteHeader({ config, cartCount = 0 }: { config: PublicStoreConfi
 
         <SearchForm action="/search" {...search} className="col-span-3 pt-1 lg:hidden" />
       </div>
+      {categories.length > 0 ? <MegaMenu categories={categories} /> : null}
     </header>
   );
 }

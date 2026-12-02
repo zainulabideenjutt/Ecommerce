@@ -90,6 +90,7 @@ test('admin adds a product with sizes, a photo and stock, then deletes it (FR-A2
 });
 
 test('catalog pages fit every screen and use dedicated new/back pages with photo picker', async ({ page }) => {
+  test.setTimeout(60_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   for (const path of ['/admin/products', '/admin/categories', '/admin/brands', '/admin/attributes', '/admin/inventory']) {

@@ -7,6 +7,7 @@ import { trustedOrigins } from "./lib/origins";
 import { adminRoutes } from "./routes/admin";
 import { healthRoutes } from "./routes/health";
 import { storeRoutes } from "./routes/store";
+import { storefrontRoutes } from "./routes/storefront";
 
 /**
  * The API. All business rules live behind these routes (NFR-15).
@@ -23,7 +24,8 @@ const app = new Hono()
   .all("/auth/*", (c) => getAuth().handler(c.req.raw))
   .route("/health", healthRoutes)
   .route("/store", storeRoutes)
-  .route("/admin", adminRoutes);
+  .route("/admin", adminRoutes)
+  .route("/", storefrontRoutes);
 
 app.onError(handleError);
 app.notFound(handleNotFound);

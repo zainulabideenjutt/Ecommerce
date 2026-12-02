@@ -2,12 +2,15 @@ import { SiteFooter } from "@/components/store/site-footer";
 import { SiteHeader } from "@/components/store/site-header";
 import { getDb } from "@/server/db/client";
 import { getPublicStoreConfig } from "@/server/services/store-config";
+import { listPublicCategories } from "@/server/services/storefront-catalog";
 
-// Settings can change at any time from admin, so the shell is rendered per request.
+// Settings and categories can change at any time from admin, so the shell is rendered per request.
 export const dynamic = "force-dynamic";
 
 export default function StoreLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const config = getPublicStoreConfig(getDb());
+  const db = getDb();
+  const config = getPublicStoreConfig(db);
+  const categories = listPublicCategories(db);
   return (
     <div className="flex min-h-dvh flex-col">
       <a
@@ -16,7 +19,7 @@ export default function StoreLayout({ children }: Readonly<{ children: React.Rea
       >
         Skip to content
       </a>
-      <SiteHeader config={config} />
+      <SiteHeader config={config} categories={categories} />
       <main id="main" className="flex-1">
         {children}
       </main>

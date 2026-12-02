@@ -54,6 +54,13 @@ const actionLabels: Record<string, string> = {
   "product.image_delete": "Deleted a product photo",
   "stock.adjust": "Adjusted stock",
   "inventory.threshold": "Changed the low-stock level",
+  "banner.create": "Added a banner",
+  "banner.update": "Edited a banner",
+  "banner.delete": "Deleted a banner",
+  "banner.reorder": "Reordered banners",
+  "banner.image_set": "Changed a banner photo",
+  "banner.image_remove": "Removed a banner photo",
+  "home_sections.update": "Updated home page sections",
 };
 
 function details(row: ActivityRow): string {
@@ -63,7 +70,13 @@ function details(row: ActivityRow): string {
   if (row.action === "user.role_change") return `${m.from} → ${m.to}`;
   if (row.action === "stock.adjust") return `${m.sku}: ${m.from} → ${m.to}${m.note ? ` (${m.note})` : ""}`;
   if (row.action === "inventory.threshold") return `${m.threshold} or fewer`;
+  if (row.action === "banner.image_set" || row.action === "banner.image_remove") {
+    const title = typeof m.title === "string" ? m.title : "";
+    const slot = typeof m.slot === "string" ? m.slot : "";
+    return title && slot ? `${title} (${slot})` : title || slot;
+  }
   if (typeof m.name === "string") return m.name;
+  if (typeof m.title === "string") return m.title;
   return "";
 }
 

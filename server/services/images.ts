@@ -10,8 +10,9 @@ import {
   type ImageTarget,
 } from "@/shared/images";
 import type { Conn, DB } from "../db/client";
-import { brands, categories, productImages, products } from "../db/schema";
+import { banners, brands, categories, productImages, products } from "../db/schema";
 import { AppError, notFound, validationError } from "../lib/errors";
+import type { BannerImageSlot } from "@/shared/storefront";
 import { getQueue, type Queue } from "../queue";
 import { drainSoon } from "../queue/drain";
 import { getStorage, type Storage } from "../storage";
@@ -36,7 +37,7 @@ interface Meta {
 
 export type ImageJobPayload =
   | { target: "product"; id: number }
-  | { target: "category" | "brand"; id: number; originalKey: string; storageKey: string };
+  | { target: "category" | "brand" | "banner" | "bannerMobile"; id: number; originalKey: string; storageKey: string };
 
 const EXTENSIONS = ["jpg", "png", "webp", "avif"] as const;
 type Ext = (typeof EXTENSIONS)[number];
@@ -216,14 +217,23 @@ export async function copyProductImages(db: DB, fromId: number, toId: number, de
   drainSoon();
 }
 
-// ── Category image and brand logo ───────────────────────────────────────────
+// ── Category image, brand logo, and banner images ───────────────────────────
 
-async function storeSingle(target: "category" | "brand", id: number, file: UploadFile, deps: ImageDeps) {
+type SingleTarget = "category" | "brand" | "banner" | "bannerMobile";
+
+const SINGLE_FOLDER: Record<SingleTarget, string> = {
+  category: "categories",
+  brand: "brands",
+  banner: "banners",
+  bannerMobile: "banners",
+};
+
+async function storeSingle(target: SingleTarget, id: number, file: UploadFile, deps: ImageDeps, prefix = "") {
   const storage = deps.storage ?? getStorage();
   const queue = deps.queue ?? getQueue();
   const [ext] = checkFiles([file], 1);
-  const name = newName();
-  const folder = target === "category" ? "categories" : "brands";
+  const name = `${prefix}${newName()}`;
+  const folder = SINGLE_FOLDER[target];
   const originalKey = `originals/${folder}/${id}/${name}.${ext}`;
   await storage.put(originalKey, file.data);
   await queue.enqueue<ImageJobPayload>("image.process", { target, id, originalKey, storageKey: `${folder}/${id}/${name}` });
@@ -260,6 +270,65 @@ export async function removeBrandLogo(db: DB, actor: Actor, brandId: number, met
   db.update(brands).set({ logoPath: null, updatedAt: Date.now() }).where(eq(brands.id, brandId)).run();
   logActivity(db, actor, { action: "brand.logo_remove", entityType: "brand", entityId: String(brandId), ipAddress: meta.ipAddress });
   await removeFiles(deps.storage ?? getStorage(), sizeKeys("brand", brand.logoPath));
+}
+
+export async function setBannerImage(
+  db: DB,
+  actor: Actor,
+  bannerId: number,
+  slot: BannerImageSlot,
+  file: UploadFile,
+  meta: Meta = {},
+  deps: ImageDeps = {},
+) {
+  const banner = db.select({ id: banners.id, title: banners.title }).from(banners).where(eq(banners.id, bannerId)).get();
+  if (!banner) throw notFound("That banner doesn't exist.");
+  const target: SingleTarget = slot === "mobile" ? "bannerMobile" : "banner";
+  await storeSingle(target, bannerId, file, deps, `${slot}-`);
+  logActivity(db, actor, {
+    action: "banner.image_set",
+    entityType: "banner",
+    entityId: String(bannerId),
+    meta: { title: banner.title, slot },
+    ipAddress: meta.ipAddress,
+  });
+}
+
+export async function removeBannerImage(
+  db: DB,
+  actor: Actor,
+  bannerId: number,
+  slot: BannerImageSlot,
+  meta: Meta = {},
+  deps: ImageDeps = {},
+) {
+  const banner = db.select().from(banners).where(eq(banners.id, bannerId)).get();
+  if (!banner) throw notFound("That banner doesn't exist.");
+  const previous = slot === "mobile" ? banner.mobileImageKey : banner.imageKey;
+  if (!previous) return;
+  const patch = slot === "mobile" ? { mobileImageKey: null } : { imageKey: null };
+  db.update(banners).set({ ...patch, updatedAt: Date.now() }).where(eq(banners.id, bannerId)).run();
+  logActivity(db, actor, {
+    action: "banner.image_remove",
+    entityType: "banner",
+    entityId: String(bannerId),
+    meta: { title: banner.title, slot },
+    ipAddress: meta.ipAddress,
+  });
+  const target: ImageTarget = slot === "mobile" ? "bannerMobile" : "banner";
+  await removeFiles(deps.storage ?? getStorage(), sizeKeys(target, previous));
+}
+
+/** Removes any stored WebP files for a deleted banner. */
+export async function deleteBannerImageFiles(
+  banner: { imageKey: string | null; mobileImageKey: string | null },
+  deps: ImageDeps = {},
+) {
+  const keys: string[] = [];
+  if (banner.imageKey) keys.push(...sizeKeys("banner", banner.imageKey));
+  if (banner.mobileImageKey) keys.push(...sizeKeys("bannerMobile", banner.mobileImageKey));
+  if (keys.length === 0) return;
+  await removeFiles(deps.storage ?? getStorage(), keys);
 }
 
 // ── The image.process job ───────────────────────────────────────────────────
@@ -314,8 +383,14 @@ export async function processImageJob(db: DB, payload: ImageJobPayload, deps: Im
     return;
   }
 
-  const table = payload.target === "category" ? categories : brands;
-  const column = payload.target === "category" ? "imagePath" : "logoPath";
+  const targetSpec =
+    payload.target === "category"
+      ? { table: categories, column: "imagePath" as const }
+      : payload.target === "brand"
+        ? { table: brands, column: "logoPath" as const }
+        : payload.target === "banner"
+          ? { table: banners, column: "imageKey" as const }
+          : { table: banners, column: "mobileImageKey" as const };
   const input = await storage.get(payload.originalKey);
   if (!input) return;
   try {
@@ -327,15 +402,20 @@ export async function processImageJob(db: DB, payload: ImageJobPayload, deps: Im
     }
     throw error;
   }
-  const row = db.select().from(table).where(eq(table.id, payload.id)).get() as Record<string, unknown> | undefined;
+  const row = db.select().from(targetSpec.table).where(eq(targetSpec.table.id, payload.id)).get() as
+    | Record<string, unknown>
+    | undefined;
   if (!row) {
     await removeFiles(storage, [payload.originalKey, ...sizeKeys(payload.target, payload.storageKey)]);
     return;
   }
-  const previous = row[column] as string | null;
-  db.update(table)
-    .set({ [column]: payload.storageKey, updatedAt: Date.now() })
-    .where(eq(table.id, payload.id))
+  const previous = row[targetSpec.column] as string | null;
+  db.update(targetSpec.table)
+    .set({ [targetSpec.column]: payload.storageKey, updatedAt: Date.now() })
+    .where(eq(targetSpec.table.id, payload.id))
     .run();
-  await removeFiles(storage, [payload.originalKey, ...(previous && previous !== payload.storageKey ? sizeKeys(payload.target, previous) : [])]);
+  await removeFiles(storage, [
+    payload.originalKey,
+    ...(previous && previous !== payload.storageKey ? sizeKeys(payload.target, previous) : []),
+  ]);
 }

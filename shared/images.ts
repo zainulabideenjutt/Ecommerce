@@ -4,8 +4,15 @@ export const IMAGE_SIZES = {
   product: [320, 640, 1024],
   category: [320, 640],
   brand: [320],
+  banner: [640, 1280, 1920],
+  bannerMobile: [375, 768],
 } as const;
 export type ImageTarget = keyof typeof IMAGE_SIZES;
+
+export interface ImageSources {
+  src: string;
+  srcSet: string;
+}
 
 export const UPLOAD_MAX_BYTES = 15 * 1024 * 1024;
 export const UPLOAD_MAX_FILES = 10;
