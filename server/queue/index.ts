@@ -11,3 +11,8 @@ export function getQueue(): Queue {
   instance ??= new SqliteQueue(getDb());
   return instance;
 }
+
+/** Test helper: replace or reset the app-wide queue. */
+export function setQueue(queue: Queue | undefined): void {
+  instance = queue;
+}

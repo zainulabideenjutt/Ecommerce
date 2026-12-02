@@ -25,3 +25,9 @@ describe("sanitizeRichText (NFR-7)", () => {
     expect(sanitizeRichText('<p style="color:red" class="x">Red</p>')).toBe("<p>Red</p>");
   });
 });
+
+describe("editor output", () => {
+  it("turns the editor's <div> lines into paragraphs", () => {
+    expect(sanitizeRichText("Soft fleece<div>Zip pockets</div><div><b>Warm</b></div>")).toBe("Soft fleece<p>Zip pockets</p><p><b>Warm</b></p>");
+  });
+});

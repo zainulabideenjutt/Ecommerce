@@ -3,23 +3,45 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Wordmark } from "@/components/brand/logo";
 import { LoginForm } from "@/components/admin/login-form";
+import { ZipVisual } from "@/components/store/home/zip-visual";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { getStaffFromHeaders } from "@/server/auth/middleware";
 
 export const metadata: Metadata = { title: "Sign in" };
 export const dynamic = "force-dynamic";
 
+// shadcn "login" block: form on the left, brand panel on the right from 1024px.
 export default async function AdminLoginPage() {
   if (await getStaffFromHeaders(await headers())) redirect("/admin");
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-surface px-4 py-12">
-      <div className="w-full max-w-sm rounded-2xl border border-line bg-white p-6 sm:p-8">
-        <Wordmark className="text-4xl" />
-        <h1 className="mt-6 text-2xl text-ink">Admin sign in</h1>
-        <p className="mt-1 text-[0.9375rem] text-muted">For the Zain Wear team only.</p>
-        <div className="mt-6">
-          <LoginForm />
+    <div className="grid min-h-dvh lg:grid-cols-2">
+      <div className="flex flex-col gap-4 p-6 md:p-10">
+        <div className="flex items-center justify-between">
+          <Wordmark className="text-3xl" />
+          <ThemeToggle />
+        </div>
+        <main className="flex flex-1 items-center justify-center">
+          <div className="w-full max-w-sm">
+            <div className="mb-6 flex flex-col gap-1">
+              <h1 className="text-2xl font-semibold tracking-tight">Admin sign in</h1>
+              <p className="text-sm text-muted-foreground">Enter your work email and password to continue.</p>
+            </div>
+            <LoginForm />
+            <p className="mt-6 text-center text-xs text-muted-foreground">For the Zain Wear team only. Ask an admin if you need an account.</p>
+          </div>
+        </main>
+      </div>
+      {/* Brand panel: the zip artwork is dark in both themes, so its text stays light. */}
+      <div className="relative hidden overflow-hidden lg:block">
+        <ZipVisual className="absolute inset-0 size-full" />
+        <div className="absolute inset-0 flex flex-col justify-between bg-gradient-to-t from-black/80 via-black/20 to-black/40 p-10 text-white">
+          <Wordmark inverse className="text-4xl" />
+          <blockquote className="max-w-md space-y-2">
+            <p className="text-lg leading-relaxed">Products, stock and your team, in one place. Built to work just as well on your phone.</p>
+            <footer className="text-sm text-white/70">Zain Wear admin</footer>
+          </blockquote>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

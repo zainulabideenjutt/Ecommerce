@@ -1,149 +1,211 @@
-@layer ui-sdk;
-
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/geist/wght.css";
 @import "@fontsource/marcellus/latin-400.css";
-@import "@fontsource-variable/figtree/wght.css";
+
+@custom-variant dark (&:is(.dark *));
 
 /*
-  Zain Wear design tokens: black, white and greys.
-  The only colour is red (sale), reserved for sale prices, discount badges and errors.
-  Text pairs are ≥ 4.5:1 and control borders ≥ 3:1 on white.
+  Zain Wear design tokens (shadcn/ui), light and dark. Every text pair is ≥ 4.5:1 and field
+  borders ≥ 3:1 (WCAG AA), checked in both themes.
+  60-30-10: zinc neutrals carry the page; teal is the one brand colour (buttons, links, active
+  states); amber is the accent (featured, highlights). Meaning colours: red = sale and errors,
+  green = success, sky = info, amber = warning. Dark mode uses near-black, off-white text and
+  lighter, softer versions of each hue.
 */
-@theme {
-  --color-ink: #0a0a0a;
-  --color-muted: #595959;
-  --color-primary: #000000;
-  --color-primary-hover: #2b2b2b;
-  --color-primary-soft: #f0f0f0;
-  --color-sale: #c8102e;
-  --color-sale-soft: #fdecee;
-  --color-surface: #f5f5f5;
-  --color-line: #e3e3e3;
-  --color-line-strong: #8a8a8a;
-  --color-on-primary: #ffffff;
-  --color-on-primary-muted: #bdbdbd;
 
-  --font-display: "Marcellus", "Iowan Old Style", Georgia, serif;
-  --font-sans: "Figtree Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+@theme inline {
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-heading: var(--font-sans);
+  /* The Zain Wear wordmark only. */
+  --font-brand: "Marcellus", "Iowan Old Style", Georgia, serif;
 
-  --radius-control: 0.625rem;
-  --radius-sheet: 1.25rem;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-destructive-soft-foreground: var(--destructive-soft-foreground);
+  --color-sale: var(--destructive);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-soft-foreground: var(--success-soft-foreground);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-soft-foreground: var(--warning-soft-foreground);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-info-soft-foreground: var(--info-soft-foreground);
+  --color-highlight: var(--highlight);
+  --color-highlight-soft: var(--highlight-soft);
+  --color-highlight-soft-foreground: var(--highlight-soft-foreground);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-soft-foreground: var(--brand-soft-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  color-scheme: light;
+  --radius: 0.625rem;
+
+  --background: #ffffff;
+  --foreground: #09090b;
+  --card: #ffffff;
+  --card-foreground: #09090b;
+  --popover: #ffffff;
+  --popover-foreground: #09090b;
+  --primary: #0f766e;
+  --primary-foreground: #ffffff;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #18181b;
+  --muted: #f4f4f5;
+  --muted-foreground: #52525b;
+  --accent: #f4f4f5;
+  --accent-foreground: #18181b;
+  --border: #e4e4e7;
+  --input: #8e8e96;
+  --ring: #14b8a6;
+
+  --brand-soft: #f0fdfa;
+  --brand-soft-foreground: #115e59;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --destructive-soft: #fef2f2;
+  --destructive-soft-foreground: #b91c1c;
+  --success: #15803d;
+  --success-soft: #f0fdf4;
+  --success-soft-foreground: #15803d;
+  --warning: #b45309;
+  --warning-soft: #fffbeb;
+  --warning-soft-foreground: #92400e;
+  --info: #0369a1;
+  --info-soft: #f0f9ff;
+  --info-soft-foreground: #0369a1;
+  --highlight: #b45309;
+  --highlight-soft: #fef3c7;
+  --highlight-soft-foreground: #92400e;
+
+  --chart-1: #0f766e;
+  --chart-2: #d97706;
+  --chart-3: #0284c7;
+  --chart-4: #dc2626;
+  --chart-5: #71717a;
+
+  --sidebar: #fafafa;
+  --sidebar-foreground: #09090b;
+  --sidebar-primary: #0f766e;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f0fdfa;
+  --sidebar-accent-foreground: #115e59;
+  --sidebar-border: #e4e4e7;
+  --sidebar-ring: #14b8a6;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --background: #0a0a0b;
+  --foreground: #fafafa;
+  --card: #141416;
+  --card-foreground: #fafafa;
+  --popover: #18181b;
+  --popover-foreground: #fafafa;
+  --primary: #2dd4bf;
+  --primary-foreground: #042f2e;
+  --secondary: #232326;
+  --secondary-foreground: #fafafa;
+  --muted: #232326;
+  --muted-foreground: #a1a1aa;
+  --accent: #232326;
+  --accent-foreground: #fafafa;
+  --border: #2a2a2e;
+  --input: #66666f;
+  --ring: #2dd4bf;
+
+  --brand-soft: #0c2523;
+  --brand-soft-foreground: #5eead4;
+  --destructive: #f87171;
+  --destructive-foreground: #1f0507;
+  --destructive-soft: #2a1214;
+  --destructive-soft-foreground: #fca5a5;
+  --success: #4ade80;
+  --success-soft: #0d2416;
+  --success-soft-foreground: #86efac;
+  --warning: #fbbf24;
+  --warning-soft: #2a1d05;
+  --warning-soft-foreground: #fcd34d;
+  --info: #38bdf8;
+  --info-soft: #0b2130;
+  --info-soft-foreground: #7dd3fc;
+  --highlight: #fbbf24;
+  --highlight-soft: #2a1d05;
+  --highlight-soft-foreground: #fcd34d;
+
+  --chart-1: #2dd4bf;
+  --chart-2: #fbbf24;
+  --chart-3: #38bdf8;
+  --chart-4: #f87171;
+  --chart-5: #a1a1aa;
+
+  --sidebar: #0f0f11;
+  --sidebar-foreground: #fafafa;
+  --sidebar-primary: #2dd4bf;
+  --sidebar-primary-foreground: #042f2e;
+  --sidebar-accent: #0c2523;
+  --sidebar-accent-foreground: #5eead4;
+  --sidebar-border: #232326;
+  --sidebar-ring: #2dd4bf;
 }
 
 @layer base {
-  :root {
-    color-scheme: light;
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
     -webkit-tap-highlight-color: transparent;
   }
-
-  html {
-    background: var(--color-surface);
-  }
-
   body {
-    margin: 0;
-    min-height: 100dvh;
-    background: #ffffff;
-    color: var(--color-ink);
-    font-family: var(--font-sans);
-    font-size: 1rem;
-    line-height: 1.55;
-    text-rendering: optimizeLegibility;
-    -webkit-font-smoothing: antialiased;
+    @apply min-h-dvh bg-background text-foreground antialiased;
   }
-
-  h1,
-  h2,
-  h3 {
-    font-family: var(--font-display);
-    font-weight: 400;
-    line-height: 1.15;
-    letter-spacing: 0.005em;
-    text-wrap: balance;
-  }
-
-  a {
-    color: inherit;
-  }
-
-  :focus-visible {
-    outline: 2px solid var(--color-primary);
-    outline-offset: 2px;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
-      transition-duration: 0.01ms !important;
-      animation-duration: 0.01ms !important;
-    }
-  }
-}
-
-@layer components {
-
-  /* Toast stack (ui-sdk Toast), bottom-centre on phones, bottom-right on desktop. */
-  [data-slot="toast-region"] {
-    position: fixed;
-    z-index: 60;
-    inset-inline: 1rem;
-    bottom: calc(1rem + var(--keyboard-inset, 0px) + env(safe-area-inset-bottom));
-    height: var(--toast-front-height);
-  }
-
-  @media (min-width: 640px) {
-    [data-slot="toast-region"] {
-      inset-inline: auto 1.5rem;
-      width: 22rem;
-    }
-  }
-
-  [data-slot="toast-region"][data-expanded] {
-    height: calc(var(--toast-stack-height) + (var(--toast-count) - 1) * 10px);
-  }
-
-  [data-slot="toast"] {
-    --y: calc(var(--toast-index) * -10px);
-    position: absolute;
-    inset-inline: 0;
-    bottom: 0;
-    z-index: calc(100 - var(--toast-index));
-    overflow: hidden;
-    height: var(--toast-height);
-    translate: var(--toast-swipe-x, 0px) calc(var(--y) + var(--toast-swipe-y, 0px));
-    scale: calc(1 - var(--toast-index) * 0.05);
-    transition-property: translate, scale, opacity, height;
-    transition-duration: 350ms;
-    transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
-    user-select: none;
-  }
-
-  [data-slot="toast"]:not([data-front], [data-expanded]) {
-    height: var(--toast-front-height);
-  }
-
-  [data-slot="toast"][data-expanded] {
-    --y: calc(-1 * (var(--toast-offset) + var(--toast-index) * 10px));
-    scale: 1;
-  }
-
-  [data-slot="toast"][data-starting-style],
-  [data-slot="toast"][data-swiping] {
-    transition: none;
-  }
-
-  [data-slot="toast"][data-starting-style][data-front] {
-    --y: 100%;
-  }
-
-  [data-slot="toast"]:is([data-starting-style]:not([data-front]), [data-ending-style]) {
-    opacity: 0;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    [data-slot="toast"] {
-      transition-property: opacity;
-    }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
   }
 }

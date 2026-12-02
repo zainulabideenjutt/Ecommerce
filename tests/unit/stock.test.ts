@@ -51,7 +51,7 @@ describe("adjustStock (FR-A2.2)", () => {
     const v = p.variants[0]!;
     expect(adjust(v.id, { delta: 6, note: "New delivery" })).toMatchObject({ stock: 10, delta: 6 });
     const [last] = listStockMovements(db, v.id);
-    expect(last).toMatchObject({ delta: 6, stockAfter: 10, reason: "admin_adjust", note: "New delivery", actorUserId: actor.id });
+    expect(last).toMatchObject({ delta: 6, stockAfter: 10, reason: "admin_adjust", note: "New delivery", actorUserId: actor.id, actorName: actor.name });
     expect(getProduct(db, p.id).totalStock).toBe(12);
     const log = db.select().from(activityLog).all().find((l) => l.action === "stock.adjust");
     expect(log?.meta).toMatchObject({ sku: v.sku, from: 4, to: 10, delta: 6 });

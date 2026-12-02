@@ -5,7 +5,11 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { z } from "zod";
 import { FormField } from "@/components/admin/form-field";
+import CircleAlert from "lucide-react/icons/circle-alert";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { FieldGroup } from "@/components/ui/field";
+import { Spinner } from "@/components/ui/spinner";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/client/auth-client";
 
@@ -54,8 +58,8 @@ export function LoginForm() {
         e.preventDefault();
         void form.handleSubmit();
       }}
-      className="flex flex-col gap-5"
     >
+      <FieldGroup>
       <form.Field name="email">
         {(field) => (
           <FormField id="email" label="Email" errors={field.state.meta.errors}>
@@ -92,18 +96,21 @@ export function LoginForm() {
       </form.Field>
 
       {formError ? (
-        <p role="alert" className="rounded-(--radius-control) border border-sale/40 bg-sale-soft px-4 py-3 text-sm text-sale">
-          {formError}
-        </p>
+        <Alert variant="destructive" role="alert">
+          <CircleAlert />
+          <AlertDescription>{formError}</AlertDescription>
+        </Alert>
       ) : null}
 
       <form.Subscribe selector={(s) => s.isSubmitting}>
         {(isSubmitting) => (
-          <Button type="submit" size="lg" disabled={isSubmitting} className="w-full">
+          <Button type="submit" disabled={isSubmitting} className="w-full">
+            {isSubmitting ? <Spinner /> : null}
             {isSubmitting ? "Signing in…" : "Sign in"}
           </Button>
         )}
       </form.Subscribe>
+      </FieldGroup>
     </form>
   );
 }

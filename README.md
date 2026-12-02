@@ -4,7 +4,7 @@ A mobile-first online store for the Pakistan market, starting with tracksuits. P
 
 The storefront and the admin panel (`/admin`) are one app, built phase by phase with automated tests and a browser check at every step.
 
-> **Status:** Phases 0–2 of 21 built (project foundation, site shell, admin login and roles). See [Roadmap](#roadmap).
+> **Status:** Phases 0–3 of 21 built (project foundation, site shell, admin login and roles, catalog management). See [Roadmap](#roadmap).
 
 ---
 
@@ -44,12 +44,12 @@ Read these in this order. Together they define what gets built and how.
 
 ## Tech stack
 
-All versions are pinned exactly (no `^` or `~`, enforced by `.npmrc`). Upgrade vinext, UI SDK and TanStack DB only after the full checkout test suite passes (NFR-13).
+All versions are pinned exactly (no `^` or `~`, enforced by `.npmrc`). Upgrade vinext, shadcn/Radix and TanStack DB only after the full checkout test suite passes (NFR-13).
 
 | Layer | Choice | Version |
 | --- | --- | --- |
 | Framework | [vinext](https://vinext.dev) (Next.js App Router API on Vite), React | vinext 1.4.7 · React 19.3.1 · Vite 8.4.0 |
-| UI | [UI SDK](https://ui-sdk.dev) (headless components) + Tailwind CSS v4 + [lucide](https://lucide.dev) icons | UI SDK 0.1.0-beta.23 · Tailwind 4.3.5 |
+| UI | [shadcn/ui](https://ui.shadcn.com) (Radix) + Tailwind CSS v4 + [lucide](https://lucide.dev) icons | shadcn 4.23.1 · radix-ui 1.8.1 · Tailwind 4.3.5 |
 | Forms and tables | TanStack Form + Zod, TanStack Table | Form 1.33.6 · Table 9.3.1 · Zod 4.6.7 |
 | Client data | TanStack DB on TanStack Query (cart, wishlist; from Phase 6) | DB 1.0.0-rc.1.6 · Query 5.108.4 |
 | API | [Hono](https://hono.dev) mounted at `/api`, with a typed RPC client | 4.13.23 |
@@ -60,7 +60,7 @@ All versions are pinned exactly (no `^` or `~`, enforced by `.npmrc`). Upgrade v
 | Testing | Vitest (unit + API), Playwright (end-to-end in Chrome), agent-browser (manual browser checks) | Vitest 5.1.2 · Playwright 1.65.1 |
 | Tooling | TypeScript, oxlint (via `vinext lint`) | TypeScript 7.0.2 · oxlint 1.96.0 |
 
-**Design:** black and white, with one red used only for sale prices and errors. The fonts (Marcellus for headings, Figtree for body text) are bundled with the app, not loaded from Google. Light mode only.
+**Design:** shadcn/ui with light and dark themes (toggle in the header; follows the device by default). Zinc neutrals, teal as the brand colour, amber as the accent, and red / green / sky only for meaning (sale and errors, success, info). Every colour pair meets WCAG AA in both themes. The fonts (Geist for all text, Marcellus for the wordmark) are bundled with the app, not loaded from Google.
 
 ---
 
@@ -73,7 +73,7 @@ All versions are pinned exactly (no `^` or `~`, enforced by `.npmrc`). Upgrade v
 | **Node.js 22.12+** and npm | Runtime and package manager (`engines` in `package.json`) |
 | **Google Chrome** | Playwright runs the end-to-end tests in the installed Chrome (`channel: "chrome"`), so no browser download is needed |
 | Git | Version control |
-| Python 3 *(optional)* | Only for the `ui-ux-pro-max` agent skill's search script |
+| Python 3 *(optional)* | Only for the `ui-styling` / `design` agent skills' helper scripts |
 | [agent-browser](https://github.com/vercel-labs/agent-browser) *(optional)* | Only for the per-phase browser checks: `npm i -g agent-browser && agent-browser install` |
 
 ### Setup
@@ -167,7 +167,7 @@ Don't add `--adapter` to that command: it would bypass the Drizzle relations-v2 
 .
 ├── app/                         # Pages and route handlers (vinext App Router). No business rules here.
 │   ├── (store)/                 # Storefront: home page, account placeholder
-│   ├── admin/                   # Admin panel: login/, (panel)/ dashboard, Team, Activity log
+│   ├── admin/                   # Admin panel: login/, (panel)/ dashboard, products, categories, brands, attributes, inventory, team, activity log
 │   ├── api/[[...route]]/        # Mounts the Hono API at /api
 │   ├── uploads/[...key]/        # Serves uploaded files from UPLOADS_DIR
 │   ├── dev/ui/                  # Component preview (returns 404 in production)
@@ -177,7 +177,7 @@ Don't add `--adapter` to that command: it would bypass the Drizzle relations-v2 
 ├── server/                      # ALL business rules live here (NFR-15)
 │   ├── app.ts                   # Hono app: middleware + routes; exports AppType for the RPC client
 │   ├── routes/                  # Thin routers: validate → call a service → respond
-│   ├── services/                # Business logic (settings, store config, team, activity log …)
+│   ├── services/                # Business logic (products, taxonomy, stock, images, settings, store config, team, activity log …)
 │   ├── auth/                    # Better Auth setup, roles and permissions, route/page guards
 │   ├── db/                      # Drizzle client, schema/, migrations/, seed/
 │   ├── lib/                     # env, error shape, validation, encryption, rate limiting
@@ -186,7 +186,7 @@ Don't add `--adapter` to that command: it would bypass the Drizzle relations-v2 
 ├── shared/                      # Code used by both server and browser: money, phone, settings, schemas
 ├── client/                      # Browser-side API clients (Hono RPC, Better Auth)
 ├── components/
-│   ├── ui/                      # Styled wrappers around UI SDK parts (button, input, dialog …)
+│   ├── ui/                      # shadcn/ui components, added with `npx shadcn@latest add`
 │   ├── store/                   # Storefront pieces (header, footer, mobile menu, home sections)
 │   ├── admin/                   # Admin pieces (shell, forms, tables)
 │   └── brand/                   # Zain Wear logo
@@ -247,11 +247,11 @@ This project is built with [Claude Code](https://claude.com/claude-code). Skills
 | Skill | Used for |
 | --- | --- |
 | **frontend-design** | Visual direction for every UI change. The Zain Wear brand is fixed: extend it, don't replace it. |
-| **ui-sdk** | Building and testing components with UI SDK (reads the docs bundled in `node_modules/@ui-sdk/react/docs`). |
-| **ui-ux-pro-max** | UX checks for new pages: accessibility, forms, navigation, layout, performance. Its colour, font and component-library suggestions are ignored, because the brand and UI SDK come first. |
+| **ui-styling** | Building UI with shadcn/ui and Tailwind: picking and composing components. |
+| **design** | Brand assets (logo, banners, social images) when asked; not for screens. |
 | **agent-browser** | Driving a real Chrome for the per-phase browser checks and screenshots. Needs the `agent-browser` CLI. |
 
-When skills disagree, the order is: CLAUDE.md → frontend-design → ui-sdk → ui-ux-pro-max.
+When skills disagree, the order is: CLAUDE.md → frontend-design → ui-styling → design.
 
 ---
 
@@ -315,7 +315,7 @@ Hosting is decided later (see the requirements doc). Either way:
 
 | Stage | Phases | Status |
 | --- | --- | --- |
-| **1. Catalog, cart, COD checkout, basic admin** | 0 Foundation · 1 Design and site shell · 2 Admin login and roles · 3 Products admin · 4 Storefront catalog · 5 Search · 6 Cart · 7 COD checkout · 8 Order management · 9 Dashboard, content, settings | Phases 0–2 built |
+| **1. Catalog, cart, COD checkout, basic admin** | 0 Foundation · 1 Design and site shell · 2 Admin login and roles · 3 Products admin · 4 Storefront catalog · 5 Search · 6 Cart · 7 COD checkout · 8 Order management · 9 Dashboard, content, settings | Phases 0–3 built |
 | **2. Accounts and marketing** | 10 Customer accounts (WhatsApp OTP) · 11 Notifications · 12 Coupons · 13 Delivery zones | — |
 | **3. Payments, courier, returns** | 14 JazzCash and Easypaisa · 15 Leopards Courier · 16 Returns, refunds, exchanges | — |
 | **4. Launch** | 17 Reviews · 18 Reports and CSV · 19 SEO and analytics · 20 Launch hardening | — |

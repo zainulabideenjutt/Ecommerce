@@ -4,11 +4,14 @@ import { useForm } from "@tanstack/react-form";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { FormField } from "@/components/admin/form-field";
-import { Button, buttonClass } from "@/components/ui/button";
-import { Dialog, DialogPanel, DialogTrigger } from "@/components/ui/dialog";
+import Plus from "lucide-react/icons/plus";
+import { OptionSelect } from "@/components/admin/fields";
+import { FormSheet } from "@/components/admin/form-sheet";
+import { Button } from "@/components/ui/button";
+import { FieldGroup } from "@/components/ui/field";
+import { Spinner } from "@/components/ui/spinner";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
-import { toast } from "@/components/ui/toaster";
+import { toast } from "sonner";
 import { createStaffUserSchema } from "@/shared/team";
 
 const roleOptions = [
@@ -54,17 +57,26 @@ export function AddTeamMember() {
   ];
 
   return (
-    <Dialog open={open} onOpenChange={(next) => setOpen(next)}>
-      <DialogTrigger className={buttonClass("primary", "md")}>Add team member</DialogTrigger>
-      <DialogPanel title="Add team member" description="They'll sign in at /admin/login with this email and password.">
+    <FormSheet
+      open={open}
+      onOpenChange={setOpen}
+      trigger={
+        <Button>
+          <Plus />
+          Add team member
+        </Button>
+      }
+      title="Add team member"
+      description="They'll sign in at /admin/login with this email and password."
+    >
         <form
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
             void form.handleSubmit();
           }}
-          className="flex flex-col gap-4"
         >
+          <FieldGroup>
           <form.Field name="name">
             {(field) => (
               <FormField id="tm-name" label="Full name" errors={errorsFor("name", field.state.meta.errors)}>
@@ -93,29 +105,29 @@ export function AddTeamMember() {
           </form.Field>
           <form.Field name="role">
             {(field) => (
-              <div className="flex flex-col gap-1.5">
-                <Select
-                  label="Role"
-                  options={roleOptions}
-                  value={field.state.value}
-                  onValueChange={(v) => v && field.handleChange(v as "staff" | "admin")}
-                />
-                <p className="text-sm text-muted">Staff can't see settings, reports or the team.</p>
-              </div>
+              <OptionSelect
+                id="tm-role"
+                label="Role"
+                options={roleOptions}
+                value={field.state.value}
+                onValueChange={(v) => field.handleChange(v as "staff" | "admin")}
+                hint="Staff can't see settings, reports or the team."
+              />
             )}
           </form.Field>
 
-          {formError ? <p role="alert" className="text-sm text-sale">{formError}</p> : null}
+          {formError ? <p role="alert" className="text-sm text-destructive">{formError}</p> : null}
 
           <form.Subscribe selector={(s) => s.isSubmitting}>
             {(isSubmitting) => (
-              <Button type="submit" size="lg" disabled={isSubmitting} className="mt-2 w-full">
+              <Button type="submit" disabled={isSubmitting} className="w-full">
+                {isSubmitting ? <Spinner /> : null}
                 {isSubmitting ? "Adding…" : "Add team member"}
               </Button>
             )}
           </form.Subscribe>
+          </FieldGroup>
         </form>
-      </DialogPanel>
-    </Dialog>
+    </FormSheet>
   );
 }

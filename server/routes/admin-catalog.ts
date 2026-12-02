@@ -1,4 +1,5 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import {
   attributeInputSchema,
@@ -18,8 +19,13 @@ import {
 } from "@/shared/catalog";
 import { requestIp, requirePermission, type AdminEnv } from "../auth/middleware";
 import { getDb } from "../db/client";
+import { AppError, validationError } from "../lib/errors";
 import { validate } from "../lib/validate";
+import { UPLOAD_MAX_BYTES, UPLOAD_MAX_FILES } from "@/shared/images";
+import { logActivity } from "../services/activity-log";
+import * as images from "../services/images";
 import * as products from "../services/products";
+import { setSettings } from "../services/settings";
 import * as stock from "../services/stock";
 import * as taxonomy from "../services/taxonomy";
 
@@ -33,6 +39,23 @@ const valueParam = validate(
   z.object({ id: z.coerce.number().int().positive(), valueId: z.coerce.number().int().positive() }),
 );
 
+const uploadLimit = bodyLimit({
+  maxSize: UPLOAD_MAX_BYTES * UPLOAD_MAX_FILES + 1024 * 1024,
+  onError: () => {
+    throw new AppError(413, "UPLOAD_TOO_LARGE", "These photos are too large to upload together. Try fewer at a time.");
+  },
+});
+
+// Reads the "files" (or "file") fields of a multipart form.
+async function readFiles(c: Context, field: "files" | "file"): Promise<images.UploadFile[]> {
+  const body = await c.req.parseBody({ all: true }).catch(() => {
+    throw validationError({ [field]: ["Choose a photo to upload."] });
+  });
+  const raw = body[field];
+  const list = (Array.isArray(raw) ? raw : raw === undefined ? [] : [raw]).filter((v): v is File => typeof v !== "string");
+  return Promise.all(list.map(async (f) => ({ name: f.name || "photo", data: new Uint8Array(await f.arrayBuffer()) })));
+}
+
 export const adminCatalogRoutes = new Hono<AdminEnv>()
   // Categories (one sub-level)
   .get("/categories", canRead, (c) => c.json({ categories: taxonomy.listCategoryTree(getDb()) }, 200))
@@ -45,6 +68,16 @@ export const adminCatalogRoutes = new Hono<AdminEnv>()
       200,
     ),
   )
+  .post("/categories/:id/image", canEdit, idParam, uploadLimit, async (c) => {
+    const [file] = await readFiles(c, "file");
+    if (!file) throw validationError({ file: ["Choose a photo to upload."] });
+    await images.setCategoryImage(getDb(), c.get("staff"), c.req.valid("param").id, file, { ipAddress: requestIp(c) });
+    return c.json({ status: "processing" as const }, 202);
+  })
+  .delete("/categories/:id/image", canEdit, idParam, async (c) => {
+    await images.removeCategoryImage(getDb(), c.get("staff"), c.req.valid("param").id, { ipAddress: requestIp(c) });
+    return c.body(null, 204);
+  })
   .delete("/categories/:id", canEdit, idParam, (c) => {
     taxonomy.deleteCategory(getDb(), c.get("staff"), c.req.valid("param").id, { ipAddress: requestIp(c) });
     return c.body(null, 204);
@@ -58,6 +91,16 @@ export const adminCatalogRoutes = new Hono<AdminEnv>()
   .patch("/brands/:id", canEdit, idParam, validate("json", brandUpdateSchema), (c) =>
     c.json(taxonomy.updateBrand(getDb(), c.get("staff"), c.req.valid("param").id, c.req.valid("json"), { ipAddress: requestIp(c) }), 200),
   )
+  .post("/brands/:id/logo", canEdit, idParam, uploadLimit, async (c) => {
+    const [file] = await readFiles(c, "file");
+    if (!file) throw validationError({ file: ["Choose a logo to upload."] });
+    await images.setBrandLogo(getDb(), c.get("staff"), c.req.valid("param").id, file, { ipAddress: requestIp(c) });
+    return c.json({ status: "processing" as const }, 202);
+  })
+  .delete("/brands/:id/logo", canEdit, idParam, async (c) => {
+    await images.removeBrandLogo(getDb(), c.get("staff"), c.req.valid("param").id, { ipAddress: requestIp(c) });
+    return c.body(null, 204);
+  })
   .delete("/brands/:id", canEdit, idParam, (c) => {
     taxonomy.deleteBrand(getDb(), c.get("staff"), c.req.valid("param").id, { ipAddress: requestIp(c) });
     return c.body(null, 204);
@@ -128,9 +171,38 @@ export const adminCatalogRoutes = new Hono<AdminEnv>()
     products.deleteProduct(getDb(), c.get("staff"), c.req.valid("param").id, { ipAddress: requestIp(c) });
     return c.body(null, 204);
   })
-  .post("/products/:id/duplicate", canEdit, idParam, (c) =>
-    c.json(products.duplicateProduct(getDb(), c.get("staff"), c.req.valid("param").id, { ipAddress: requestIp(c) }), 201),
+  .post("/products/:id/duplicate", canEdit, idParam, async (c) => {
+    const db = getDb();
+    const from = c.req.valid("param").id;
+    const copy = products.duplicateProduct(db, c.get("staff"), from, { ipAddress: requestIp(c) });
+    await images.copyProductImages(db, from, copy.id);
+    return c.json(products.getProduct(db, copy.id), 201);
+  })
+
+  // Photos (WebP sizes are made by the image.process job)
+  .get("/products/:id/images", canRead, idParam, (c) =>
+    c.json({ images: images.listProductImages(getDb(), c.req.valid("param").id) }, 200),
   )
+  .post("/products/:id/images", canEdit, idParam, uploadLimit, async (c) => {
+    const files = await readFiles(c, "files");
+    const list = await images.addProductImages(getDb(), c.get("staff"), c.req.valid("param").id, files, { ipAddress: requestIp(c) });
+    return c.json({ images: list }, 201);
+  })
+  .patch(
+    "/products/:id/images/order",
+    canEdit,
+    idParam,
+    validate("json", z.object({ ids: z.array(z.number().int().positive()).max(50) })),
+    (c) =>
+      c.json(
+        { images: images.reorderProductImages(getDb(), c.get("staff"), c.req.valid("param").id, c.req.valid("json").ids, { ipAddress: requestIp(c) }) },
+        200,
+      ),
+  )
+  .delete("/product-images/:id", canEdit, idParam, async (c) => {
+    await images.deleteProductImage(getDb(), c.get("staff"), c.req.valid("param").id, { ipAddress: requestIp(c) });
+    return c.body(null, 204);
+  })
 
   // Stock (every change is logged in stock_movements)
   .patch("/variants/:id/stock", canEdit, idParam, validate("json", stockAdjustSchema), (c) =>
@@ -139,4 +211,17 @@ export const adminCatalogRoutes = new Hono<AdminEnv>()
   .get("/variants/:id/stock-movements", canRead, idParam, (c) =>
     c.json({ movements: stock.listStockMovements(getDb(), c.req.valid("param").id) }, 200),
   )
-  .get("/inventory/low-stock", canRead, (c) => c.json(stock.listLowStock(getDb()), 200));
+  .get("/inventory/low-stock", canRead, (c) => c.json(stock.listLowStock(getDb()), 200))
+  // FR-A2.4: the admin sets the low-stock threshold.
+  .patch(
+    "/inventory/threshold",
+    canEdit,
+    validate("json", z.object({ threshold: z.number().int().min(0, "Use 0 or more").max(10000) })),
+    (c) => {
+      const db = getDb();
+      const { threshold } = c.req.valid("json");
+      setSettings(db, { "inventory.low_stock_threshold": threshold }, { updatedBy: c.get("staff").id });
+      logActivity(db, c.get("staff"), { action: "inventory.threshold", meta: { threshold }, ipAddress: requestIp(c) });
+      return c.json(stock.listLowStock(db), 200);
+    },
+  );

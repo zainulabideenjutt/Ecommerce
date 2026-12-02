@@ -333,7 +333,7 @@ Staff sees only: Dashboard (order cards, no sales), Orders, Returns, Blacklist (
 - **D6 Free-delivery threshold:** compared against the **original subtotal, before** the coupon discount.
 - **D7 WhatsApp instead of SMS:** OTP (FR-7.2, FR-7.3) and order notifications (FR-10.1/10.2) go out over **WhatsApp** (plus email where an address is given). There is no SMS channel. A `WhatsAppProvider` interface with a console/dev driver comes first; the real WhatsApp Business API driver is added once an account exists. Better Auth's phone-number plugin `sendOTP` hook calls the WhatsApp provider.
 - **D8 Payment methods:** Cash on Delivery + **JazzCash** + **Easypaisa** only. No card gateway (Safepay, PayFast, bank). Bank transfer (a "nice to have" in the doc) is also left out; it can be added later as one more `PaymentGateway` class.
-- **D9 UI SDK:** headless `@ui-sdk/react` pinned to `0.1.0-beta.23`; all styling in Tailwind CSS.
+- **D9 UI library:** shadcn/ui (Radix, `radix-nova` style), set up with the official `shadcn` CLI; `radix-ui` 1.8.1 and `shadcn` 4.23.1 pinned; all styling in Tailwind CSS. Replaced UI SDK on 2026-12-02 at the owner's request (Phase 3).
 - **D10 GST:** prices GST-inclusive by default; setting `tax.prices_include_tax` (default `true`) allows exclusive pricing; invoices show a per-product GST breakdown.
 
 No open questions remain.

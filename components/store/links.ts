@@ -1,3 +1,5 @@
+import type { MessageKey } from "@/i18n";
+
 // Storefront routes used by the shell. Pages are built in later phases (see docs/PHASES.md).
 export const routes = {
   home: "/",
@@ -10,16 +12,16 @@ export const routes = {
   page: (slug: string) => `/pages/${slug}`,
 } as const;
 
-export const helpLinks = [
-  { href: routes.trackOrder, label: "Track your order" },
-  { href: routes.page("shipping-policy"), label: "Shipping policy" },
-  { href: routes.page("return-exchange-policy"), label: "Returns and exchanges" },
-  { href: routes.faqs, label: "FAQs" },
-  { href: routes.contact, label: "Contact us" },
-] as const;
+export const helpLinks: ReadonlyArray<{ href: string; labelKey: MessageKey }> = [
+  { href: routes.trackOrder, labelKey: "nav.trackYourOrder" },
+  { href: routes.page("shipping-policy"), labelKey: "nav.shippingPolicy" },
+  { href: routes.page("return-exchange-policy"), labelKey: "nav.returnsExchanges" },
+  { href: routes.faqs, labelKey: "nav.faqs" },
+  { href: routes.contact, labelKey: "nav.contactUs" },
+];
 
-export const companyLinks = [
-  { href: routes.page("about-us"), label: "About us" },
-  { href: routes.page("privacy-policy"), label: "Privacy policy" },
-  { href: routes.page("terms-and-conditions"), label: "Terms and conditions" },
-] as const;
+export const companyLinks: ReadonlyArray<{ href: string; labelKey: MessageKey }> = [
+  { href: routes.page("about-us"), labelKey: "nav.aboutUs" },
+  { href: routes.page("privacy-policy"), labelKey: "nav.privacyPolicy" },
+  { href: routes.page("terms-and-conditions"), labelKey: "nav.termsConditions" },
+];

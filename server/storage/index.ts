@@ -12,6 +12,11 @@ export function getStorage(): Storage {
   return instance;
 }
 
+/** Test helper: replace or reset the app-wide storage. */
+export function setStorage(storage: Storage | undefined): void {
+  instance = storage;
+}
+
 const CONTENT_TYPES: Record<string, string> = {
   webp: "image/webp",
   jpg: "image/jpeg",

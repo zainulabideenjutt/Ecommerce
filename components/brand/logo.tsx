@@ -1,4 +1,4 @@
-import { cx } from "@/components/ui/cx";
+import { cn } from "@/lib/utils";
 
 // Zain Wear lockup: "Zain" in Marcellus with the i's dot drawn as a small diamond,
 // followed by the rest of the name ("Wear") as small spaced capitals.
@@ -9,7 +9,7 @@ export function Wordmark({
   className,
 }: {
   name?: string;
-  /** White logo for dark backgrounds (footer). */
+  /** White logo on dark imagery (same in both themes). */
   inverse?: boolean;
   className?: string;
 }) {
@@ -18,9 +18,9 @@ export function Wordmark({
   const index = first.indexOf("i");
 
   return (
-    <span className={cx("inline-flex items-baseline whitespace-nowrap leading-none", inverse ? "text-on-primary" : "text-primary", className)}>
+    <span className={cn("inline-flex items-baseline whitespace-nowrap leading-none", inverse ? "text-white" : "text-foreground", className)}>
       <span className="sr-only">{name}</span>
-      <span aria-hidden className="font-display tracking-[0.04em]">
+      <span aria-hidden className="font-brand tracking-[0.04em]">
         {index === -1 ? (
           first
         ) : (

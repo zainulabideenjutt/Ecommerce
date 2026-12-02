@@ -2,9 +2,10 @@ import Link from "next/link";
 import ShoppingBag from "lucide-react/icons/shopping-bag";
 import UserRound from "lucide-react/icons/user-round";
 import { Wordmark } from "@/components/brand/logo";
-import { Badge } from "@/components/ui/badge";
-import { buttonClass } from "@/components/ui/button";
-import { SearchField } from "@/components/ui/input";
+import { SearchForm } from "@/components/search-form";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 import type { PublicStoreConfig } from "@/shared/settings";
 import { AnnouncementBar } from "./announcement-bar";
 import { routes } from "./links";
@@ -12,46 +13,54 @@ import { MobileMenu } from "./mobile-menu";
 
 // FR-1.3. The bag count comes from the cart in Phase 6; until then it is 0 and the badge is hidden.
 export function SiteHeader({ config, cartCount = 0 }: { config: PublicStoreConfig; cartCount?: number }) {
-  const search = { label: "Search products", placeholder: "Search tracksuits…" };
+  const search = { label: t("header.searchLabel"), placeholder: t("header.searchPlaceholder") };
+  const homeLabel = t("header.homeLabel", { name: config.store.name });
+  const bagLabel =
+    cartCount === 0
+      ? t("header.bagEmpty")
+      : cartCount === 1
+        ? t("header.bagOne")
+        : t("header.bagMany", { count: cartCount });
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-white">
+    <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/80">
       <AnnouncementBar deliveryMessage={config.delivery.message} openParcel={config.openParcelText} />
       <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-x-3 px-4 pt-2 pb-2 sm:px-6 lg:grid-cols-[auto_minmax(0,36rem)_1fr] lg:gap-x-10 lg:py-3">
         <div className="flex items-center">
           <MobileMenu config={config} />
-          <Link href={routes.home} className="hidden min-h-11 items-center rounded-md no-underline lg:inline-flex" aria-label={`${config.store.name} home`}>
-            <Wordmark name={config.store.name} className="text-[2.125rem]" />
+          <Link href={routes.home} className="hidden min-h-11 items-center rounded-md lg:inline-flex" aria-label={homeLabel}>
+            <Wordmark name={config.store.name} className="text-[1.875rem]" />
           </Link>
         </div>
 
-        <Link href={routes.home} className="inline-flex min-h-11 items-center rounded-md no-underline lg:hidden" aria-label={`${config.store.name} home`}>
-          <Wordmark name={config.store.name} className="text-[1.875rem]" />
+        <Link href={routes.home} className="inline-flex min-h-11 items-center rounded-md lg:hidden" aria-label={homeLabel}>
+          <Wordmark name={config.store.name} className="text-[1.75rem]" />
         </Link>
 
-        <SearchField {...search} className="hidden w-full lg:block" />
+        <SearchForm action="/search" {...search} className="hidden lg:block" />
 
-        <nav aria-label="Account and bag" className="flex items-center justify-end gap-1">
-          <Link href={routes.trackOrder} className="hidden min-h-11 items-center px-3 text-[0.9375rem] text-ink no-underline hover:text-primary xl:inline-flex">
-            Track order
-          </Link>
-          <Link href={routes.account} aria-label="Your account" className={buttonClass("ghost", "icon")}>
-            <UserRound aria-hidden className="size-6" />
-          </Link>
-          <Link
-            href={routes.cart}
-            aria-label={cartCount > 0 ? `Bag, ${cartCount} ${cartCount === 1 ? "item" : "items"}` : "Bag, empty"}
-            className={buttonClass("ghost", "icon", "relative -me-2")}
-          >
-            <ShoppingBag aria-hidden className="size-6" />
-            {cartCount > 0 ? (
-              <Badge tone="count" aria-hidden className="absolute top-1 end-0.5">
-                {cartCount > 99 ? "99+" : cartCount}
-              </Badge>
-            ) : null}
-          </Link>
+        <nav aria-label={t("header.accountAndBag")} className="flex items-center justify-end gap-1">
+          <Button variant="ghost" asChild className="hidden lg:h-11 xl:inline-flex">
+            <Link href={routes.trackOrder}>{t("nav.trackOrder")}</Link>
+          </Button>
+          <ThemeToggle className="hidden sm:inline-flex lg:size-11" />
+          <Button variant="ghost" size="icon" asChild className="lg:size-11">
+            <Link href={routes.account} aria-label={t("nav.account")}>
+              <UserRound aria-hidden className="size-5" />
+            </Link>
+          </Button>
+          <Button variant="ghost" size="icon" asChild className="relative -me-2 lg:size-11">
+            <Link href={routes.cart} aria-label={bagLabel}>
+              <ShoppingBag aria-hidden className="size-5" />
+              {cartCount > 0 ? (
+                <span aria-hidden className="absolute top-1 end-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-sale px-1 text-[0.625rem] font-semibold text-destructive-foreground tabular-nums">
+                  {cartCount > 99 ? "99+" : cartCount}
+                </span>
+              ) : null}
+            </Link>
+          </Button>
         </nav>
 
-        <SearchField {...search} className="col-span-3 pt-1 lg:hidden" />
+        <SearchForm action="/search" {...search} className="col-span-3 pt-1 lg:hidden" />
       </div>
     </header>
   );

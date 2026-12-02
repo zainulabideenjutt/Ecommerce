@@ -7,6 +7,7 @@ import {
   attributeValues,
   brands,
   categories,
+  productImages,
   products,
   productTags,
   productVariants,
@@ -16,6 +17,7 @@ import {
 import { conflict, notFound, validationError } from "../lib/errors";
 import { sanitizeRichText } from "../lib/sanitize";
 import { logActivity, type Actor } from "./activity-log";
+import { listProductImages, type ProductImageRow } from "./images";
 import { resolveSlug } from "./slugs";
 import { changeStock, refreshProductTotals } from "./stock";
 
@@ -48,6 +50,7 @@ export type AdminProduct = ProductRow & {
   brand: { id: number; name: string } | null;
   tags: { id: number; name: string; slug: string }[];
   variants: AdminVariant[];
+  images: ProductImageRow[];
 };
 
 function variantOptions(conn: Conn, variantIds: number[]) {
@@ -116,6 +119,7 @@ export function getProduct(conn: Conn, id: number): AdminProduct {
       const opts = options.get(v.id) ?? [];
       return { ...v, optionValueIds: opts.map((o) => o.valueId), options: opts };
     }),
+    images: listProductImages(conn, id),
   };
 }
 
@@ -162,6 +166,7 @@ export function listProducts(conn: Conn, query: z.output<typeof productListQuery
       categoryName: categories.name,
       variantCount: sql<number>`(select count(*) from ${productVariants} where ${productVariants.productId} = ${products.id} and ${productVariants.isActive} = 1)`.mapWith(Number),
       updatedAt: products.updatedAt,
+      thumbKey: sql<string | null>`(select ${productImages.storageKey} from ${productImages} where ${productImages.productId} = ${products.id} and ${productImages.status} = 'ready' order by ${productImages.sortOrder}, ${productImages.id} limit 1)`,
     })
     .from(products)
     .innerJoin(categories, eq(categories.id, products.categoryId))
@@ -530,6 +535,7 @@ export function duplicateProduct(db: DB, actor: Actor, id: number, meta: Meta = 
       brand: _b,
       tags: sourceTags,
       variants,
+      images: _images,
       slug: _s,
       name: _n,
       totalStock: _t,

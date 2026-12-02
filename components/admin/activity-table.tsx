@@ -1,6 +1,9 @@
 "use client";
 
 import { createColumnHelper, tableFeatures, useTable } from "@tanstack/react-table";
+import History from "lucide-react/icons/history";
+import { DataTable } from "@/components/admin/data-table";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { formatDateTime } from "@/shared/format";
 
 export interface ActivityRow {
@@ -19,70 +22,83 @@ const actionLabels: Record<string, string> = {
   "user.role_change": "Changed a role",
   "user.disable": "Disabled a team member",
   "user.enable": "Enabled a team member",
+  "category.create": "Added a category",
+  "category.update": "Edited a category",
+  "category.delete": "Deleted a category",
+  "category.image_set": "Changed a category photo",
+  "category.image_remove": "Removed a category photo",
+  "brand.create": "Added a brand",
+  "brand.update": "Edited a brand",
+  "brand.delete": "Deleted a brand",
+  "brand.logo_set": "Changed a brand logo",
+  "brand.logo_remove": "Removed a brand logo",
+  "tag.create": "Added a tag",
+  "tag.update": "Edited a tag",
+  "tag.delete": "Deleted a tag",
+  "attribute.create": "Added an option type",
+  "attribute.update": "Edited an option type",
+  "attribute.delete": "Deleted an option type",
+  "attribute_value.create": "Added a size or colour",
+  "attribute_value.update": "Edited a size or colour",
+  "attribute_value.delete": "Deleted a size or colour",
+  "product.create": "Added a product",
+  "product.update": "Edited a product",
+  "product.duplicate": "Duplicated a product",
+  "product.delete": "Deleted a product",
+  "product.images_add": "Added product photos",
+  "product.images_reorder": "Reordered product photos",
+  "product.image_delete": "Deleted a product photo",
+  "stock.adjust": "Adjusted stock",
+  "inventory.threshold": "Changed the low-stock level",
 };
 
 function details(row: ActivityRow): string {
   const m = row.meta ?? {};
   if (row.action === "user.create") return `${m.email} as ${m.role}`;
   if (row.action === "user.role_change") return `${m.from} → ${m.to}`;
+  if (row.action === "stock.adjust") return `${m.sku}: ${m.from} → ${m.to}${m.note ? ` (${m.note})` : ""}`;
+  if (row.action === "inventory.threshold") return `${m.threshold} or fewer`;
+  if (typeof m.name === "string") return m.name;
   return "";
 }
 
 const features = tableFeatures({});
 const helper = createColumnHelper<typeof features, ActivityRow>();
 const columns = helper.columns([
-  helper.accessor("createdAt", { header: "When", cell: (info) => <span className="whitespace-nowrap text-muted">{formatDateTime(info.getValue())}</span> }),
-  helper.accessor("userName", { header: "Who", cell: (info) => <span className="font-medium text-ink">{info.getValue()}</span> }),
+  helper.accessor("createdAt", { header: "When", cell: (info) => <span className="whitespace-nowrap text-muted-foreground">{formatDateTime(info.getValue())}</span> }),
+  helper.accessor("userName", { header: "Who", cell: (info) => <span className="font-medium text-foreground">{info.getValue()}</span> }),
   helper.accessor("action", { header: "What", cell: (info) => actionLabels[info.getValue()] ?? info.getValue() }),
-  helper.display({ id: "details", header: "Details", cell: (info) => <span className="text-muted">{details(info.row.original)}</span> }),
+  helper.display({ id: "details", header: "Details", cell: (info) => <span className="text-muted-foreground">{details(info.row.original)}</span> }),
 ]);
 
 export function ActivityTable({ rows }: { rows: ActivityRow[] }) {
   const table = useTable({ features, columns, data: rows, getRowId: (row) => String(row.id) });
   if (rows.length === 0) {
-    return <p className="rounded-2xl border border-line bg-white p-6 text-muted">No activity yet. Sign-ins and team changes will show up here.</p>;
+    return (
+      <Empty className="border">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <History />
+          </EmptyMedia>
+          <EmptyTitle>No activity yet</EmptyTitle>
+          <EmptyDescription>Sign-ins and team changes will show up here.</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
   }
   return (
     <>
-      <div className="hidden overflow-hidden rounded-2xl border border-line bg-white md:block">
-        <table className="w-full text-left text-[0.9375rem]">
-          <thead className="border-b border-line bg-surface text-sm text-muted">
-            {table.getHeaderGroups().map((group) => (
-              <tr key={group.id}>
-                {group.headers.map((header) => (
-                  <th key={header.id} scope="col" className="px-4 py-3 font-medium">
-                    {header.isPlaceholder ? null : <table.FlexRender header={header} />}
-                  </th>
-                ))}
-              </tr>
-            ))}
-          </thead>
-          <tbody>
-            {table.getRowModel().rows.map((row) => (
-              <tr key={row.id} className="border-b border-line last:border-0">
-                {row.getAllCells().map((cell) => (
-                  <td key={cell.id} className="px-4 py-3">
-                    <table.FlexRender cell={cell} />
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <ul className="flex flex-col divide-y divide-line rounded-2xl border border-line bg-white md:hidden" aria-label="Activity">
-        {table.getRowModel().rows.map((row) => {
-          const r = row.original;
-          return (
-            <li key={row.id} className="p-4">
-              <p className="text-ink">
-                <span className="font-medium">{r.userName}</span> {(actionLabels[r.action] ?? r.action).toLowerCase()}
-              </p>
-              {details(r) ? <p className="text-sm text-muted">{details(r)}</p> : null}
-              <p className="mt-1 text-sm text-muted">{formatDateTime(r.createdAt)}</p>
-            </li>
-          );
-        })}
+      <DataTable table={table} label="Activity" className="hidden lg:block" />
+      <ul className="flex flex-col divide-y rounded-xl border bg-card lg:hidden" aria-label="Activity">
+        {rows.map((r) => (
+          <li key={r.id} className="px-4 py-3">
+            <p className="text-sm">
+              <span className="font-medium">{r.userName}</span> {(actionLabels[r.action] ?? r.action).toLowerCase()}
+            </p>
+            {details(r) ? <p className="text-sm text-muted-foreground">{details(r)}</p> : null}
+            <p className="mt-1 text-xs text-muted-foreground">{formatDateTime(r.createdAt)}</p>
+          </li>
+        ))}
       </ul>
     </>
   );

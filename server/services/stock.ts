@@ -2,7 +2,7 @@ import { and, asc, eq, isNull, lte, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { StockMovementReason, stockAdjustSchema } from "@/shared/catalog";
 import type { Conn, DB } from "../db/client";
-import { products, productVariants, stockMovements } from "../db/schema";
+import { products, productVariants, stockMovements, user } from "../db/schema";
 import { AppError, notFound } from "../lib/errors";
 import { logActivity, type Actor } from "./activity-log";
 import { getSetting } from "./settings";
@@ -120,8 +120,20 @@ export function adjustStock(
 
 export function listStockMovements(db: Conn, variantId: number, limit = 50) {
   return db
-    .select()
+    .select({
+      id: stockMovements.id,
+      variantId: stockMovements.variantId,
+      delta: stockMovements.delta,
+      stockAfter: stockMovements.stockAfter,
+      reason: stockMovements.reason,
+      note: stockMovements.note,
+      orderId: stockMovements.orderId,
+      actorUserId: stockMovements.actorUserId,
+      actorName: user.name,
+      createdAt: stockMovements.createdAt,
+    })
     .from(stockMovements)
+    .leftJoin(user, eq(user.id, stockMovements.actorUserId))
     .where(eq(stockMovements.variantId, variantId))
     .orderBy(sql`${stockMovements.createdAt} desc, ${stockMovements.id} desc`)
     .limit(limit)

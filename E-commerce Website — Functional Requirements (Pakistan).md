@@ -257,7 +257,7 @@ Keep v1 lean: ship the features above, then add the items below once real orders
 | Layer | Choice |
 | --- | --- |
 | Framework | [vinext](https://vinext.io/) (Next.js App Router API on Vite); storefront and admin (/admin) in one app, server-side rendering for SEO |
-| UI | [UI SDK](https://ui-sdk.dev/) components + Tailwind CSS |
+| UI | [shadcn/ui](https://ui.shadcn.com/) components (Radix) + Tailwind CSS |
 | Client data | [TanStack DB](https://tanstack.com/db/latest) collections (cart, wishlist, admin lists) on TanStack Query; TanStack Table for admin tables; TanStack Form + Zod for forms |
 | Backend / API | [Hono](https://hono.dev/) mounted inside the vinext app at /api; Zod validation; Hono RPC client for type-safe calls from the frontend |
 | Auth | Better Auth (email/phone + password, sessions, Admin/Staff roles) |
@@ -271,7 +271,7 @@ Keep v1 lean: ship the features above, then add the items below once real orders
 
 **Hosting note:** Two paths fit this stack. (a) A Hostinger plan that runs Node.js apps (Business or Cloud), using vinext's Node.js output; the SQLite file and /uploads must sit outside the deploy folder so a redeploy never wipes them. (b) Cloudflare Workers, vinext's main target, with D1 in place of the SQLite file and R2 in place of local disk. vinext is labelled experimental and TanStack DB is in beta, so business logic lives in the Hono API where it does not depend on the frontend framework.
 
-- NFR-13 Pin exact versions of vinext, UI SDK and TanStack DB; run the full checkout test suite before any upgrade.
+- NFR-13 Pin exact versions of vinext, shadcn/ui (radix-ui, shadcn) and TanStack DB; run the full checkout test suite before any upgrade.
 - NFR-14 SQLite file and /uploads folder are backed up daily to off-server storage.
 - NFR-15 Prices, stock, coupons, delivery fees and order status are calculated and enforced in the Hono API, never only in the client store.
 
@@ -287,7 +287,7 @@ Keep v1 lean: ship the features above, then add the items below once real orders
 ```text
 You are a senior full-stack engineer. Build a production-ready, mobile-first responsive e-commerce website for the Pakistan market (currency PKR, +92 phone numbers, Pakistani cities).
 
-Stack: vinext (Next.js App Router API on Vite) for storefront and admin panel (/admin), UI SDK (ui-sdk.dev) + Tailwind CSS, TanStack DB + TanStack Query/Table/Form, Hono API mounted at /api with Zod validation and Hono RPC client, Better Auth, SQLite (WAL) via Drizzle ORM, background jobs in a SQLite jobs table behind a queue interface (swappable to Redis + BullMQ later), local disk file storage behind a storage interface (Cloudflare R2 later). All business rules must live in the Hono API.
+Stack: vinext (Next.js App Router API on Vite) for storefront and admin panel (/admin), shadcn/ui (Radix) + Tailwind CSS, TanStack DB + TanStack Query/Table/Form, Hono API mounted at /api with Zod validation and Hono RPC client, Better Auth, SQLite (WAL) via Drizzle ORM, background jobs in a SQLite jobs table behind a queue interface (swappable to Redis + BullMQ later), local disk file storage behind a storage interface (Cloudflare R2 later). All business rules must live in the Hono API.
 
 Delivery is free by default (admin toggle to charge), orders start as Pending confirmation until staff confirm by phone, and customers can open the parcel before paying. Implement exactly the functional and non-functional requirements in the attached document (FR-* and NFR-* IDs). Do not add features listed under "Not in v1".
 

@@ -1,6 +1,10 @@
 import type { ReactNode } from "react";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 
-// Label + control + error text. Errors from TanStack Form (Standard Schema issues) or the API.
+type Issue = string | { message?: string } | undefined;
+
+// shadcn Field: label + control + hint or error. Errors come from TanStack Form (Standard
+// Schema issues) or the API. Give the control `aria-invalid` and `aria-describedby={`${id}-error`}`.
 export function FormField({
   id,
   label,
@@ -10,26 +14,18 @@ export function FormField({
 }: {
   id: string;
   label: string;
-  errors?: Array<string | { message?: string } | undefined>;
+  errors?: Issue[];
   hint?: string;
   children: ReactNode;
 }) {
-  const messages = (errors ?? [])
-    .map((e) => (typeof e === "string" ? e : e?.message))
-    .filter((m): m is string => Boolean(m));
-  const unique = [...new Set(messages)];
+  const issues = (errors ?? []).map((e) => (typeof e === "string" ? { message: e } : e)).filter((e) => e?.message);
+  const invalid = issues.length > 0;
   return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium text-ink">
-        {label}
-      </label>
+    <Field data-invalid={invalid || undefined}>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
       {children}
-      {hint && unique.length === 0 ? <p className="text-sm text-muted">{hint}</p> : null}
-      {unique.length > 0 ? (
-        <p id={`${id}-error`} role="alert" className="text-sm text-sale">
-          {unique[0]}
-        </p>
-      ) : null}
-    </div>
+      {hint && !invalid ? <FieldDescription id={`${id}-hint`}>{hint}</FieldDescription> : null}
+      {invalid ? <FieldError id={`${id}-error`} role="alert" errors={issues.slice(0, 1)} /> : null}
+    </Field>
   );
 }

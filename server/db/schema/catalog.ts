@@ -1,12 +1,11 @@
 import { sql } from "drizzle-orm";
 import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
-import { ATTRIBUTE_KINDS, PRODUCT_STATUSES, STOCK_MOVEMENT_REASONS, type ProductSpec } from "@/shared/catalog";
+import { ATTRIBUTE_KINDS, IMAGE_STATUSES, PRODUCT_STATUSES, STOCK_MOVEMENT_REASONS, type ProductSpec } from "@/shared/catalog";
 import { user } from "./auth";
 
 // Catalog (docs/PLAN.md §1.2). Money is integer paisa, time is unix ms.
 // Every product has at least one variant; stock and SKU always live on the variant.
-// Still to come: product_images (Phase 3 part 2), products_fts (Phase 5),
-// size_chart_page_id (Phase 9, with the pages table).
+// Still to come: products_fts (Phase 5), size_chart_page_id (Phase 9, with the pages table).
 
 const timestamps = {
   createdAt: integer("created_at").notNull(),
@@ -205,4 +204,25 @@ export const stockMovements = sqliteTable(
     index("stock_movements_variant_created_idx").on(t.variantId, t.createdAt),
     index("stock_movements_order_idx").on(t.orderId),
   ],
+);
+
+// Product photos (FR-A2.1, NFR-4). The upload is kept under original_key; the image.process
+// job writes WebP sizes as `${storage_key}-{width}.webp` and marks the row ready.
+export const productImages = sqliteTable(
+  "product_images",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    productId: integer("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    storageKey: text("storage_key").notNull(),
+    originalKey: text("original_key").notNull(),
+    status: text("status", { enum: IMAGE_STATUSES }).notNull().default("processing"),
+    width: integer("width"),
+    height: integer("height"),
+    alt: text("alt"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [index("product_images_product_sort_idx").on(t.productId, t.sortOrder)],
 );

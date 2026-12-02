@@ -20,6 +20,9 @@ export const STOCK_MOVEMENT_REASONS = [
 ] as const;
 export type StockMovementReason = (typeof STOCK_MOVEMENT_REASONS)[number];
 
+export const IMAGE_STATUSES = ["processing", "ready", "failed"] as const;
+export type ImageStatus = (typeof IMAGE_STATUSES)[number];
+
 export interface ProductSpec {
   label: string;
   value: string;
@@ -200,3 +203,9 @@ export const productListQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
 });
 export type ProductListQuery = z.input<typeof productListQuerySchema>;
+
+// Admin forms keep an empty text box for "make the URL name from the name".
+export const optionalSlugSchema = z.union([z.literal(""), slugSchema]);
+export const categoryFormSchema = categoryInputSchema.extend({ slug: optionalSlugSchema });
+export const brandFormSchema = brandInputSchema.extend({ slug: optionalSlugSchema });
+export const attributeFormSchema = attributeInputSchema.extend({ slug: optionalSlugSchema });

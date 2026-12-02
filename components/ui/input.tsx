@@ -1,58 +1,18 @@
-import { Input as InputPart, InputClear, InputGroup } from "@ui-sdk/react/input";
-import Search from "lucide-react/icons/search";
-import X from "lucide-react/icons/x";
-import type { ComponentProps } from "react";
-import { cx } from "./cx";
+import * as React from "react"
+import { cn } from "cn"
 
-export const inputClass =
-  "min-h-11 w-full rounded-(--radius-control) border border-line-strong bg-white px-3.5 text-base text-ink placeholder:text-muted " +
-  "focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary " +
-  "data-invalid:border-sale data-disabled:bg-surface data-disabled:opacity-70";
-
-type InputProps = Omit<ComponentProps<typeof InputPart>, "className"> & { className?: string };
-
-export function Input({ className, ...props }: InputProps) {
-  return <InputPart {...props} className={cx(inputClass, className)} />;
-}
-
-// Search box with an icon and a clear button. Submits as a plain GET form, so it works before hydration.
-export function SearchField({
-  action = "/search",
-  label,
-  placeholder,
-  defaultValue,
-  className,
-}: {
-  action?: string;
-  label: string;
-  placeholder: string;
-  defaultValue?: string;
-  className?: string;
-}) {
+function Input({ className, type, ...props }: React.ComponentProps<"input">) {
   return (
-    <form action={action} method="get" role="search" className={className}>
-      <InputGroup className="relative flex items-center">
-        <Search aria-hidden className="pointer-events-none absolute start-3.5 size-[1.125rem] text-muted" />
-        <InputPart
-          type="search"
-          name="q"
-          aria-label={label}
-          placeholder={placeholder}
-          defaultValue={defaultValue}
-          enterKeyHint="search"
-          autoComplete="off"
-          className={cx(
-            inputClass,
-            "bg-surface ps-10 pe-11 [&::-webkit-search-cancel-button]:appearance-none",
-          )}
-        />
-        <InputClear
-          aria-label="Clear search"
-          className="absolute end-0.5 inline-flex size-10 items-center justify-center rounded-(--radius-control) text-muted hover:text-ink not-data-filled:hidden"
-        >
-          <X aria-hidden className="size-4" />
-        </InputClear>
-      </InputGroup>
-    </form>
-  );
+    <input
+      type={type}
+      data-slot="input"
+      className={cn(
+        "h-11 lg:h-9 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
+        className
+      )}
+      {...props}
+    />
+  )
 }
+
+export { Input }

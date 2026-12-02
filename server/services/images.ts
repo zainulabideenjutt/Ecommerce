@@ -1,0 +1,341 @@
+import { randomBytes } from "node:crypto";
+import { and, asc, count, eq, isNull, max } from "drizzle-orm";
+import { sharp } from "../lib/sharp";
+import {
+  IMAGE_SIZES,
+  PRODUCT_MAX_IMAGES,
+  UPLOAD_MAX_BYTES,
+  UPLOAD_MAX_FILES,
+  imageSources,
+  type ImageTarget,
+} from "@/shared/images";
+import type { Conn, DB } from "../db/client";
+import { brands, categories, productImages, products } from "../db/schema";
+import { AppError, notFound, validationError } from "../lib/errors";
+import { getQueue, type Queue } from "../queue";
+import { drainSoon } from "../queue/drain";
+import { getStorage, type Storage } from "../storage";
+import { logActivity, type Actor } from "./activity-log";
+
+// Photo uploads (FR-A2.1, FR-A2.6, NFR-4). The request only checks the file, stores the
+// original and enqueues image.process; the job writes the WebP sizes.
+
+export interface UploadFile {
+  name: string;
+  data: Uint8Array;
+}
+
+export interface ImageDeps {
+  storage?: Storage;
+  queue?: Queue;
+}
+
+interface Meta {
+  ipAddress?: string | null;
+}
+
+export type ImageJobPayload =
+  | { target: "product"; id: number }
+  | { target: "category" | "brand"; id: number; originalKey: string; storageKey: string };
+
+const EXTENSIONS = ["jpg", "png", "webp", "avif"] as const;
+type Ext = (typeof EXTENSIONS)[number];
+
+/** Recognises the file from its first bytes; the browser's content type isn't trusted. */
+export function detectImageType(data: Uint8Array): Ext | null {
+  const ascii = (from: number, to: number) => String.fromCharCode(...data.subarray(from, to));
+  if (data.length < 12) return null;
+  if (data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff) return "jpg";
+  if (data[0] === 0x89 && ascii(1, 4) === "PNG") return "png";
+  if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return "webp";
+  if (ascii(4, 8) === "ftyp" && ["avif", "avis"].includes(ascii(8, 12))) return "avif";
+  return null;
+}
+
+function checkFiles(files: UploadFile[], room = UPLOAD_MAX_FILES): Ext[] {
+  if (files.length === 0) throw validationError({ files: ["Choose at least one photo."] });
+  if (files.length > Math.min(room, UPLOAD_MAX_FILES)) {
+    throw validationError({ files: [`You can add ${Math.max(0, Math.min(room, UPLOAD_MAX_FILES))} more photo(s).`] });
+  }
+  return files.map((f) => {
+    if (f.data.byteLength > UPLOAD_MAX_BYTES) {
+      throw validationError({ files: [`${f.name} is larger than ${UPLOAD_MAX_BYTES / 1024 / 1024} MB.`] });
+    }
+    const ext = detectImageType(f.data);
+    if (!ext) throw validationError({ files: [`${f.name} isn't a JPG, PNG, WebP or AVIF photo.`] });
+    return ext;
+  });
+}
+
+const newName = () => randomBytes(8).toString("hex");
+
+function sizeKeys(target: ImageTarget, storageKey: string) {
+  return IMAGE_SIZES[target].map((w) => `${storageKey}-${w}.webp`);
+}
+
+async function removeFiles(storage: Storage, keys: string[]) {
+  await Promise.all(keys.map((k) => storage.delete(k)));
+}
+
+// ── Product photos ──────────────────────────────────────────────────────────
+
+export type ProductImageRow = typeof productImages.$inferSelect & { src: string | null; srcSet: string | null };
+
+export function listProductImages(conn: Conn, productId: number): ProductImageRow[] {
+  return conn
+    .select()
+    .from(productImages)
+    .where(eq(productImages.productId, productId))
+    .orderBy(asc(productImages.sortOrder), asc(productImages.id))
+    .all()
+    .map((img) => {
+      const urls = img.status === "ready" ? imageSources(img.storageKey) : null;
+      return { ...img, src: urls?.src ?? null, srcSet: urls?.srcSet ?? null };
+    });
+}
+
+function liveProduct(conn: Conn, productId: number) {
+  const row = conn
+    .select({ id: products.id, name: products.name })
+    .from(products)
+    .where(and(eq(products.id, productId), isNull(products.deletedAt)))
+    .get();
+  if (!row) throw notFound("That product doesn't exist.");
+  return row;
+}
+
+export async function addProductImages(
+  db: DB,
+  actor: Actor,
+  productId: number,
+  files: UploadFile[],
+  meta: Meta = {},
+  deps: ImageDeps = {},
+): Promise<ProductImageRow[]> {
+  const storage = deps.storage ?? getStorage();
+  const queue = deps.queue ?? getQueue();
+  const product = liveProduct(db, productId);
+  const existing = db.select({ n: count() }).from(productImages).where(eq(productImages.productId, productId)).get()?.n ?? 0;
+  const room = PRODUCT_MAX_IMAGES - existing;
+  if (room <= 0) throw validationError({ files: [`A product can have up to ${PRODUCT_MAX_IMAGES} photos.`] });
+  const exts = checkFiles(files, room);
+
+  const stored = await Promise.all(
+    files.map(async (file, i) => {
+      const name = newName();
+      const originalKey = `originals/products/${productId}/${name}.${exts[i]}`;
+      await storage.put(originalKey, file.data);
+      return { originalKey, storageKey: `products/${productId}/${name}` };
+    }),
+  );
+
+  const now = Date.now();
+  const ids = db.transaction((tx) => {
+    const last = tx.select({ m: max(productImages.sortOrder) }).from(productImages).where(eq(productImages.productId, productId)).get()?.m ?? -1;
+    const rows = stored.map((s, i) =>
+      tx
+        .insert(productImages)
+        .values({ productId, ...s, status: "processing", sortOrder: last + 1 + i, createdAt: now, updatedAt: now })
+        .returning({ id: productImages.id })
+        .get(),
+    );
+    logActivity(tx, actor, {
+      action: "product.images_add",
+      entityType: "product",
+      entityId: String(productId),
+      meta: { name: product.name, count: rows.length },
+      ipAddress: meta.ipAddress,
+    });
+    return rows.map((r) => r.id);
+  });
+
+  for (const id of ids) await queue.enqueue<ImageJobPayload>("image.process", { target: "product", id });
+  drainSoon();
+  return listProductImages(db, productId);
+}
+
+export function reorderProductImages(db: DB, actor: Actor, productId: number, ids: number[], meta: Meta = {}): ProductImageRow[] {
+  return db.transaction((tx) => {
+    liveProduct(tx, productId);
+    const current = tx.select({ id: productImages.id }).from(productImages).where(eq(productImages.productId, productId)).all();
+    const same = current.length === ids.length && new Set(ids).size === ids.length && current.every((c) => ids.includes(c.id));
+    if (!same) throw new AppError(422, "IMAGE_ORDER_MISMATCH", "The photo list changed. Reload the page and try again.");
+    ids.forEach((id, sortOrder) => {
+      tx.update(productImages).set({ sortOrder, updatedAt: Date.now() }).where(eq(productImages.id, id)).run();
+    });
+    logActivity(tx, actor, { action: "product.images_reorder", entityType: "product", entityId: String(productId), ipAddress: meta.ipAddress });
+    return listProductImages(tx, productId);
+  });
+}
+
+export async function deleteProductImage(db: DB, actor: Actor, imageId: number, meta: Meta = {}, deps: ImageDeps = {}) {
+  const storage = deps.storage ?? getStorage();
+  const row = db.select().from(productImages).where(eq(productImages.id, imageId)).get();
+  if (!row) throw notFound("That photo doesn't exist.");
+  db.transaction((tx) => {
+    tx.delete(productImages).where(eq(productImages.id, imageId)).run();
+    logActivity(tx, actor, {
+      action: "product.image_delete",
+      entityType: "product",
+      entityId: String(row.productId),
+      meta: { imageId },
+      ipAddress: meta.ipAddress,
+    });
+  });
+  await removeFiles(storage, [row.originalKey, ...sizeKeys("product", row.storageKey)]);
+}
+
+/** Copies a product's photos to another product (duplicate). The copies are re-processed. */
+export async function copyProductImages(db: DB, fromId: number, toId: number, deps: ImageDeps = {}) {
+  const storage = deps.storage ?? getStorage();
+  const queue = deps.queue ?? getQueue();
+  const now = Date.now();
+  for (const img of listProductImages(db, fromId)) {
+    const data = await storage.get(img.originalKey);
+    if (!data) continue;
+    const name = newName();
+    const ext = img.originalKey.split(".").pop();
+    const originalKey = `originals/products/${toId}/${name}.${ext}`;
+    await storage.put(originalKey, data);
+    const row = db
+      .insert(productImages)
+      .values({
+        productId: toId,
+        storageKey: `products/${toId}/${name}`,
+        originalKey,
+        status: "processing",
+        alt: img.alt,
+        sortOrder: img.sortOrder,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning({ id: productImages.id })
+      .get();
+    await queue.enqueue<ImageJobPayload>("image.process", { target: "product", id: row.id });
+  }
+  drainSoon();
+}
+
+// ── Category image and brand logo ───────────────────────────────────────────
+
+async function storeSingle(target: "category" | "brand", id: number, file: UploadFile, deps: ImageDeps) {
+  const storage = deps.storage ?? getStorage();
+  const queue = deps.queue ?? getQueue();
+  const [ext] = checkFiles([file], 1);
+  const name = newName();
+  const folder = target === "category" ? "categories" : "brands";
+  const originalKey = `originals/${folder}/${id}/${name}.${ext}`;
+  await storage.put(originalKey, file.data);
+  await queue.enqueue<ImageJobPayload>("image.process", { target, id, originalKey, storageKey: `${folder}/${id}/${name}` });
+  drainSoon();
+}
+
+export async function setCategoryImage(db: DB, actor: Actor, categoryId: number, file: UploadFile, meta: Meta = {}, deps: ImageDeps = {}) {
+  const cat = db.select({ id: categories.id, name: categories.name }).from(categories).where(eq(categories.id, categoryId)).get();
+  if (!cat) throw notFound("That category doesn't exist.");
+  await storeSingle("category", categoryId, file, deps);
+  logActivity(db, actor, { action: "category.image_set", entityType: "category", entityId: String(categoryId), meta: { name: cat.name }, ipAddress: meta.ipAddress });
+}
+
+export async function setBrandLogo(db: DB, actor: Actor, brandId: number, file: UploadFile, meta: Meta = {}, deps: ImageDeps = {}) {
+  const brand = db.select({ id: brands.id, name: brands.name }).from(brands).where(eq(brands.id, brandId)).get();
+  if (!brand) throw notFound("That brand doesn't exist.");
+  await storeSingle("brand", brandId, file, deps);
+  logActivity(db, actor, { action: "brand.logo_set", entityType: "brand", entityId: String(brandId), meta: { name: brand.name }, ipAddress: meta.ipAddress });
+}
+
+export async function removeCategoryImage(db: DB, actor: Actor, categoryId: number, meta: Meta = {}, deps: ImageDeps = {}) {
+  const cat = db.select().from(categories).where(eq(categories.id, categoryId)).get();
+  if (!cat) throw notFound("That category doesn't exist.");
+  if (!cat.imagePath) return;
+  db.update(categories).set({ imagePath: null, updatedAt: Date.now() }).where(eq(categories.id, categoryId)).run();
+  logActivity(db, actor, { action: "category.image_remove", entityType: "category", entityId: String(categoryId), ipAddress: meta.ipAddress });
+  await removeFiles(deps.storage ?? getStorage(), sizeKeys("category", cat.imagePath));
+}
+
+export async function removeBrandLogo(db: DB, actor: Actor, brandId: number, meta: Meta = {}, deps: ImageDeps = {}) {
+  const brand = db.select().from(brands).where(eq(brands.id, brandId)).get();
+  if (!brand) throw notFound("That brand doesn't exist.");
+  if (!brand.logoPath) return;
+  db.update(brands).set({ logoPath: null, updatedAt: Date.now() }).where(eq(brands.id, brandId)).run();
+  logActivity(db, actor, { action: "brand.logo_remove", entityType: "brand", entityId: String(brandId), ipAddress: meta.ipAddress });
+  await removeFiles(deps.storage ?? getStorage(), sizeKeys("brand", brand.logoPath));
+}
+
+// ── The image.process job ───────────────────────────────────────────────────
+
+class BadImageError extends Error {}
+
+/** Writes `${storageKey}-${w}.webp` for each width; returns the largest size written. */
+export async function renderWebp(storage: Storage, input: Uint8Array, storageKey: string, widths: readonly number[]) {
+  let largest = { width: 0, height: 0 };
+  for (const width of widths) {
+    let out: Awaited<ReturnType<ReturnType<typeof sharp>["toBuffer"]>>;
+    try {
+      out = await sharp(input, { failOn: "warning", limitInputPixels: 50_000_000 })
+        .autoOrient()
+        .resize({ width, withoutEnlargement: true })
+        .webp({ quality: 80 })
+        .toBuffer({ resolveWithObject: true });
+    } catch (error) {
+      throw new BadImageError((error as Error).message);
+    }
+    await storage.put(`${storageKey}-${width}.webp`, new Uint8Array(out.data));
+    if (out.info.width >= largest.width) largest = { width: out.info.width, height: out.info.height };
+  }
+  return largest;
+}
+
+/**
+ * Handler for image.process. A file sharp can't read marks the photo failed (no retry);
+ * storage errors throw so the queue retries.
+ */
+export async function processImageJob(db: DB, payload: ImageJobPayload, deps: ImageDeps = {}): Promise<void> {
+  const storage = deps.storage ?? getStorage();
+  if (payload.target === "product") {
+    const img = db.select().from(productImages).where(eq(productImages.id, payload.id)).get();
+    if (!img) return;
+    const input = await storage.get(img.originalKey);
+    const setStatus = (values: Partial<typeof productImages.$inferInsert>) =>
+      db.update(productImages).set({ ...values, updatedAt: Date.now() }).where(eq(productImages.id, img.id)).run();
+    if (!input) return void setStatus({ status: "failed" });
+    try {
+      const size = await renderWebp(storage, input, img.storageKey, IMAGE_SIZES.product);
+      // The photo may have been deleted while it was being processed.
+      if (!db.select({ id: productImages.id }).from(productImages).where(eq(productImages.id, img.id)).get()) {
+        await removeFiles(storage, sizeKeys("product", img.storageKey));
+        return;
+      }
+      setStatus({ status: "ready", ...size });
+    } catch (error) {
+      if (error instanceof BadImageError) return void setStatus({ status: "failed" });
+      throw error;
+    }
+    return;
+  }
+
+  const table = payload.target === "category" ? categories : brands;
+  const column = payload.target === "category" ? "imagePath" : "logoPath";
+  const input = await storage.get(payload.originalKey);
+  if (!input) return;
+  try {
+    await renderWebp(storage, input, payload.storageKey, IMAGE_SIZES[payload.target]);
+  } catch (error) {
+    if (error instanceof BadImageError) {
+      await storage.delete(payload.originalKey);
+      return;
+    }
+    throw error;
+  }
+  const row = db.select().from(table).where(eq(table.id, payload.id)).get() as Record<string, unknown> | undefined;
+  if (!row) {
+    await removeFiles(storage, [payload.originalKey, ...sizeKeys(payload.target, payload.storageKey)]);
+    return;
+  }
+  const previous = row[column] as string | null;
+  db.update(table)
+    .set({ [column]: payload.storageKey, updatedAt: Date.now() })
+    .where(eq(table.id, payload.id))
+    .run();
+  await removeFiles(storage, [payload.originalKey, ...(previous && previous !== payload.storageKey ? sizeKeys(payload.target, previous) : [])]);
+}

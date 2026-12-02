@@ -3,6 +3,7 @@ import { csrf } from "hono/csrf";
 import { secureHeaders } from "hono/secure-headers";
 import { getAuth } from "./auth";
 import { handleError, handleNotFound } from "./lib/errors";
+import { trustedOrigins } from "./lib/origins";
 import { adminRoutes } from "./routes/admin";
 import { healthRoutes } from "./routes/health";
 import { storeRoutes } from "./routes/store";
@@ -15,7 +16,9 @@ import { storeRoutes } from "./routes/store";
 const app = new Hono()
   .basePath("/api")
   .use(secureHeaders())
-  .use(csrf())
+  // Form-style posts (multipart photo uploads) must come from our own site. Checked against the
+  // configured origins, not the request URL, which is http:// behind a TLS proxy.
+  .use(csrf({ origin: (origin) => trustedOrigins().includes(origin) }))
   // Better Auth (www.better-auth.com/docs/integrations/hono): sign-in, sign-out, session.
   .all("/auth/*", (c) => getAuth().handler(c.req.raw))
   .route("/health", healthRoutes)

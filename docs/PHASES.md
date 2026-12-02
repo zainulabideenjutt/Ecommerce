@@ -8,9 +8,9 @@ The doc's 4 build phases are kept as **Stages 1–4**. Each stage is split into 
 - A phase is done only when its **test gate** passes:
   1. `npm run typecheck`, `npm run lint` and `npm test` (Vitest) are green.
   2. The phase's own automated tests (listed below) exist and pass.
-  3. **agent-browser check:** Claude runs the app and walks the phase's "You check" steps in a real browser at **375px, 768px and 1280px**: no horizontal scroll, touch targets ≥ 44px, no console/page errors. Screenshots are saved and shared for review. (Phase 0 just loads `/` and `/api/health`.)
+  3. **agent-browser check:** once, after the tests pass, Claude walks the phase's "You check" steps in a real browser at **375px, 768px and 1280px**, light and dark: no horizontal scroll, touch targets ≥ 44px, no console/page errors, checked by text (rules in `docs/TESTING.md`). Screenshots are saved for review. (Phase 0 just loads `/` and `/api/health`.)
   4. Earlier phases' tests still pass (no regressions).
-- At the end of each phase: report which FR/NFR IDs are done, show the screenshots and any bugs found (and fixed), wait for approval, then commit.
+- At the end of each phase: report which FR/NFR IDs are done, give the screenshot folder and any bugs found (and fixed), wait for approval, then commit.
 - At the end of each **stage**: full Playwright suite + an agent-browser exploratory QA pass (dogfood) over the whole site, with a bug report.
 
 **Phase report format**
@@ -30,13 +30,13 @@ Your check:  the "You check" steps below
 ## Stage 1 — Catalog, cart, checkout with COD, basic admin
 
 ### Phase 0 — Project foundation
-- **Build:** vinext app with pinned versions; Tailwind v4; `@ui-sdk/react`; Hono mounted at `/api` with `GET /api/health`; Hono RPC client; Drizzle + SQLite (WAL, foreign keys, busy timeout) with `DATA_DIR`; migration + seed scripts; `lib/` (money in paisa, +92 phone normalize/validate, error shape, AES-GCM secret encryption, slug, rate limiter); `Queue` interface + SQLite `jobs` driver + worker; `Storage` interface + local-disk driver (`UPLOADS_DIR`); i18n helper; Vitest + Playwright config; `.env.example`; `.npmrc` with `save-exact`.
+- **Build:** vinext app with pinned versions; Tailwind v4; shadcn/ui (replaced `@ui-sdk/react` in Phase 3); Hono mounted at `/api` with `GET /api/health`; Hono RPC client; Drizzle + SQLite (WAL, foreign keys, busy timeout) with `DATA_DIR`; migration + seed scripts; `lib/` (money in paisa, +92 phone normalize/validate, error shape, AES-GCM secret encryption, slug, rate limiter); `Queue` interface + SQLite `jobs` driver + worker; `Storage` interface + local-disk driver (`UPLOADS_DIR`); i18n helper; Vitest + Playwright config; `.env.example`; `.npmrc` with `save-exact`.
 - **Covers:** NFR-13, NFR-14 (paths outside the deploy folder), NFR-15 (structure)
 - **Tests:** unit tests for money formatting, phone validation, encryption round-trip, queue enqueue → run → retry → fail; API test for `/api/health`; Playwright smoke opens `/`.
 - **You check:** `npm run dev` starts; `/api/health` returns OK.
 
 ### Phase 1 — Design system and site shell
-- **Build:** design direction via the frontend-design skill (colour, type, spacing tokens); `components/ui` wrappers over UI SDK (button, input, select, dialog, bottom sheet, drawer, badge, toast); storefront layout (announcement bar "Free delivery all over Pakistan", header with logo/search/cart count/account, hamburger menu on mobile, footer with contact, WhatsApp, social links, policy links); `settings` table + `GET /api/store/config`; seed store settings, delivery toggle **off**, Pakistani cities.
+- **Build:** design direction via the frontend-design skill (colour, type, spacing tokens); `components/ui` (shadcn/ui since Phase 3: button, input, select, dialog, sheet, badge, sonner toast); storefront layout (announcement bar "Free delivery all over Pakistan", header with logo/search/cart count/account, hamburger menu on mobile, footer with contact, WhatsApp, social links, policy links); `settings` table + `GET /api/store/config`; seed store settings, delivery toggle **off**, Pakistani cities.
 - **Covers:** FR-1.3, FR-1.4, FR-S.0, FR-S.3 (off state), NFR-1
 - **Tests:** API test for store config; Playwright: header/footer render, hamburger opens on 375px, no horizontal scroll at 3 widths.
 - **You check:** look and feel of the shell at 375 / 768 / 1280.

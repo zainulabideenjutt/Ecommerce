@@ -9,6 +9,7 @@ import { consumeRateLimit } from "../lib/rate-limit";
 import { eq } from "drizzle-orm";
 import { user as userTable } from "../db/schema";
 import { logActivity } from "../services/activity-log";
+import { trustedOrigins } from "../lib/origins";
 import { ac, isStaffRole, roles } from "./permissions";
 
 // Better Auth (www.better-auth.com/docs): email + password, admin plugin roles,
@@ -20,10 +21,7 @@ export function createAuth(db: DB) {
     baseURL: process.env.BETTER_AUTH_URL ?? appUrl,
     secret: process.env.BETTER_AUTH_SECRET,
     // Extra origins (comma-separated), e.g. the LAN URL used to test on a phone during development.
-    trustedOrigins: [
-      process.env.BETTER_AUTH_URL ?? appUrl,
-      ...(process.env.BETTER_AUTH_TRUSTED_ORIGINS ?? "").split(",").map((o) => o.trim()).filter(Boolean),
-    ],
+    trustedOrigins: trustedOrigins(),
     database: drizzleAdapter(db, { provider: "sqlite", schema }),
     emailAndPassword: {
       enabled: true,

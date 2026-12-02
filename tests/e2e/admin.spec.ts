@@ -36,10 +36,14 @@ test.describe('signed in as admin', () => {
     await page.waitForLoadState('networkidle');
     await expect(page.getByRole('heading', { level: 1, name: /^Welcome/ })).toBeVisible();
 
-    if ((viewport?.width ?? 0) < 1024) await page.getByRole('button', { name: 'Open admin menu' }).click();
+    // The shadcn sidebar is a sheet below 768px.
+    if ((viewport?.width ?? 0) < 768) await page.getByRole('button', { name: 'Toggle admin menu' }).click();
     await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Team', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Team' })).toBeVisible();
     await expect(page.getByText(email).filter({ visible: true }).first()).toBeVisible();
+    // Regression: the table and the phone cards both render role dropdowns; each visible one must keep its label.
+    const roles = page.getByRole('combobox').filter({ visible: true });
+    for (let i = 0; i < (await roles.count()); i++) await expect(roles.nth(i)).toHaveAccessibleName(/^Role for /);
     expect(await page.evaluate(noOverflow)).toBe(0);
 
     await page.goto('/admin/activity');
@@ -67,7 +71,8 @@ test('admin can sign out (own session, desktop only)', async ({ page }, testInfo
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { level: 1, name: /^Welcome/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: /^Account:/ }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/admin\/login$/);
   await page.goto('/admin');
   await expect(page).toHaveURL(/\/admin\/login$/);

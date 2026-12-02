@@ -14,6 +14,8 @@ const OPTIONS: sanitizeHtml.IOptions = {
   allowProtocolRelative: false,
   disallowedTagsMode: "discard",
   transformTags: {
+    // Browsers make <div>s for new lines in an editable box.
+    div: "p",
     a: sanitizeHtml.simpleTransform("a", { rel: "noopener noreferrer" }),
   },
 };
