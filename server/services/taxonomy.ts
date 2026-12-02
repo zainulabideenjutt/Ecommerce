@@ -15,9 +15,10 @@ import {
   type tagUpdateSchema,
 } from "@/shared/catalog";
 import type { Conn, DB } from "../db/client";
-import { attributes, attributeValues, brands, categories, products, tags, variantOptionValues } from "../db/schema";
+import { attributes, attributeValues, brands, categories, products, productTags, tags, variantOptionValues } from "../db/schema";
 import { AppError, conflict, notFound } from "../lib/errors";
 import { logActivity, type Actor } from "./activity-log";
+import { syncBrandProductsFts, syncCategoryProductsFts, syncTagProductsFts } from "./search";
 import { resolveSlug } from "./slugs";
 
 // Taxonomy management (FR-A2.6): categories (one sub-level, FR-2.1), brands,
@@ -137,6 +138,7 @@ export function updateCategory(db: DB, actor: Actor, id: number, input: In<typeo
       .where(eq(categories.id, id))
       .returning()
       .get()!;
+    syncCategoryProductsFts(tx, id);
     logActivity(tx, actor, {
       action: "category.update",
       entityType: "category",
@@ -176,12 +178,18 @@ export function reorderCategories(db: DB, actor: Actor, input: In<typeof categor
       if (pId === catId) throw tooDeep("A category can't be inside itself.");
     }
 
+    const prevParent = new Map<number, number | null>(existing.map((c) => [c.id, c.parentId]));
     const now = Date.now();
     for (const item of input.items) {
       tx.update(categories)
         .set({ parentId: item.parentId, sortOrder: item.sortOrder, updatedAt: now })
         .where(eq(categories.id, item.id))
         .run();
+    }
+    for (const item of input.items) {
+      if (item.parentId !== prevParent.get(item.id)) {
+        syncCategoryProductsFts(tx, item.id);
+      }
     }
     logActivity(tx, actor, {
       action: "category.reorder",
@@ -257,6 +265,7 @@ export function updateBrand(db: DB, actor: Actor, id: number, input: In<typeof b
       .where(eq(brands.id, id))
       .returning()
       .get()!;
+    syncBrandProductsFts(tx, id);
     logActivity(tx, actor, { action: "brand.update", entityType: "brand", entityId: String(id), meta: { changes: Object.keys(input) }, ipAddress: meta.ipAddress });
     return row;
   });
@@ -310,6 +319,13 @@ export function updateTag(db: DB, actor: Actor, id: number, input: In<typeof tag
         ? resolveSlug(tx, tags, { explicit: input.slug, name: current.name, excludeId: id })
         : current.slug;
     const row = tx.update(tags).set({ name: input.name ?? current.name, slug, updatedAt: Date.now() }).where(eq(tags.id, id)).returning().get()!;
+    const taggedProductIds = tx
+      .select({ productId: productTags.productId })
+      .from(productTags)
+      .where(eq(productTags.tagId, id))
+      .all()
+      .map((r) => r.productId);
+    syncTagProductsFts(tx, taggedProductIds);
     logActivity(tx, actor, { action: "tag.update", entityType: "tag", entityId: String(id), meta: { changes: Object.keys(input) }, ipAddress: meta.ipAddress });
     return row;
   });
@@ -319,7 +335,14 @@ export function updateTag(db: DB, actor: Actor, id: number, input: In<typeof tag
 export function deleteTag(db: DB, actor: Actor, id: number, meta: Meta = {}) {
   db.transaction((tx) => {
     const current = getTag(tx, id);
+    const taggedProductIds = tx
+      .select({ productId: productTags.productId })
+      .from(productTags)
+      .where(eq(productTags.tagId, id))
+      .all()
+      .map((r) => r.productId);
     tx.delete(tags).where(eq(tags.id, id)).run();
+    syncTagProductsFts(tx, taggedProductIds);
     logActivity(tx, actor, { action: "tag.delete", entityType: "tag", entityId: String(id), meta: { name: current.name }, ipAddress: meta.ipAddress });
   });
 }

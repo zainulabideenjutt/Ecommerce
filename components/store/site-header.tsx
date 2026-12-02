@@ -2,7 +2,6 @@ import Link from "next/link";
 import ShoppingBag from "lucide-react/icons/shopping-bag";
 import UserRound from "lucide-react/icons/user-round";
 import { Wordmark } from "@/components/brand/logo";
-import { SearchForm } from "@/components/search-form";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
@@ -12,6 +11,7 @@ import { AnnouncementBar } from "./announcement-bar";
 import { routes } from "./links";
 import { MegaMenu } from "./mega-menu";
 import { MobileMenu } from "./mobile-menu";
+import { SearchAutocomplete } from "./search-autocomplete";
 
 // FR-1.3. The bag count comes from the cart in Phase 6; until then it is 0 and the badge is hidden.
 export function SiteHeader({
@@ -46,7 +46,7 @@ export function SiteHeader({
           <Wordmark name={config.store.name} className="text-[1.75rem]" />
         </Link>
 
-        <SearchForm action="/search" {...search} className="hidden lg:block" />
+        <SearchAutocomplete idPrefix="header-search-desktop" action="/search" {...search} className="hidden lg:block" />
 
         <nav aria-label={t("header.accountAndBag")} className="flex items-center justify-end gap-1">
           <Button variant="ghost" asChild className="hidden lg:h-11 xl:inline-flex">
@@ -70,7 +70,7 @@ export function SiteHeader({
           </Button>
         </nav>
 
-        <SearchForm action="/search" {...search} className="col-span-3 pt-1 lg:hidden" />
+        <SearchAutocomplete idPrefix="header-search-mobile" action="/search" {...search} className="col-span-3 pt-1 lg:hidden" />
       </div>
       {categories.length > 0 ? <MegaMenu categories={categories} /> : null}
     </header>

@@ -11,6 +11,9 @@ export type HomeSectionKey = (typeof HOME_SECTION_KEYS)[number];
 export const PRODUCT_SORT_OPTIONS = ["newest", "price_asc", "price_desc", "best_selling"] as const;
 export type ProductSortOption = (typeof PRODUCT_SORT_OPTIONS)[number];
 
+export const SEARCH_SORT_OPTIONS = ["relevance", "newest", "price_asc", "price_desc", "best_selling"] as const;
+export type SearchSortOption = (typeof SEARCH_SORT_OPTIONS)[number];
+
 export const BANNER_IMAGE_SLOTS = ["desktop", "mobile"] as const;
 export type BannerImageSlot = (typeof BANNER_IMAGE_SLOTS)[number];
 
@@ -126,6 +129,40 @@ export const storefrontProductQuerySchema = z.object({
 });
 export type StorefrontProductQuery = z.output<typeof storefrontProductQuerySchema>;
 export type StorefrontProductQueryInput = z.input<typeof storefrontProductQuerySchema>;
+
+// Phase 5 search query schemas (GET /api/search, /api/search/facets, /api/search/suggest).
+const storefrontSearchFilterFields = {
+  q: z.string().trim().max(100).default(""),
+  category: optionalSlugParam,
+  brand: slugListParam,
+  size: slugListParam,
+  color: slugListParam,
+  /** Minimum effective price in integer paisa. */
+  min: optionalPaisaParam,
+  /** Maximum effective price in integer paisa. */
+  max: optionalPaisaParam,
+  inStock: optionalBoolParam,
+  onSale: optionalBoolParam,
+};
+
+export const storefrontSearchFacetsQuerySchema = z.object(storefrontSearchFilterFields);
+export type StorefrontSearchFacetsQuery = z.output<typeof storefrontSearchFacetsQuerySchema>;
+export type StorefrontSearchFacetsQueryInput = z.input<typeof storefrontSearchFacetsQuerySchema>;
+
+export const storefrontSearchQuerySchema = z.object({
+  ...storefrontSearchFilterFields,
+  sort: z.enum(SEARCH_SORT_OPTIONS).default("relevance"),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(12).max(24).default(12),
+});
+export type StorefrontSearchQuery = z.output<typeof storefrontSearchQuerySchema>;
+export type StorefrontSearchQueryInput = z.input<typeof storefrontSearchQuerySchema>;
+
+export const storefrontSuggestQuerySchema = z.object({
+  q: z.string().trim().max(100).default(""),
+});
+export type StorefrontSuggestQuery = z.output<typeof storefrontSuggestQuerySchema>;
+export type StorefrontSuggestQueryInput = z.input<typeof storefrontSuggestQuerySchema>;
 
 // ── Public DTOs ─────────────────────────────────────────────────────────────
 
@@ -324,4 +361,35 @@ export type StorefrontHomeSection =
 export interface StorefrontHomeData {
   banners: StorefrontBanner[];
   sections: StorefrontHomeSection[];
+}
+
+// ── Search DTOs (Phase 5, FR-3.1–3.3) ───────────────────────────────────────
+
+export interface SearchSuggestionItem {
+  id: number;
+  name: string;
+  slug: string;
+  categorySlug: string;
+  categoryName: string;
+  effectivePrice: number;
+  listPrice: number;
+  onSale: boolean;
+  discountPercent: number | null;
+  inStock: boolean;
+  image: ImageSources | null;
+}
+
+export interface StorefrontSuggestResult {
+  query: string;
+  suggestions: SearchSuggestionItem[];
+}
+
+export interface StorefrontSearchResult {
+  query: string;
+  items: StorefrontProductCard[];
+  total: number;
+  page: number;
+  limit: number;
+  hasMore: boolean;
+  popular: StorefrontProductCard[];
 }

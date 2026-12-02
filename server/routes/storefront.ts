@@ -1,10 +1,17 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { storefrontFacetsQuerySchema, storefrontProductQuerySchema } from "@/shared/storefront";
+import {
+  storefrontFacetsQuerySchema,
+  storefrontProductQuerySchema,
+  storefrontSearchFacetsQuerySchema,
+  storefrontSearchQuerySchema,
+  storefrontSuggestQuerySchema,
+} from "@/shared/storefront";
 import { getDb } from "../db/client";
 import { notFound } from "../lib/errors";
 import { validate } from "../lib/validate";
 import { getStorefrontHome } from "../services/home";
+import { getSearchFacets, searchStorefrontProducts, suggestProducts } from "../services/search";
 import {
   getPublicCategoryBySlug,
   getRelatedProducts,
@@ -53,4 +60,13 @@ export const storefrontRoutes = new Hono()
     const product = getStorefrontProductDetail(getDb(), c.req.valid("param").slug);
     if (!product) throw notFound("That product doesn't exist.");
     return c.json(product, 200);
-  });
+  })
+  .get("/search", validate("query", storefrontSearchQuerySchema), (c) =>
+    c.json(searchStorefrontProducts(getDb(), c.req.valid("query")), 200),
+  )
+  .get("/search/facets", validate("query", storefrontSearchFacetsQuerySchema), (c) =>
+    c.json(getSearchFacets(getDb(), c.req.valid("query")), 200),
+  )
+  .get("/search/suggest", validate("query", storefrontSuggestQuerySchema), (c) =>
+    c.json(suggestProducts(getDb(), c.req.valid("query").q), 200),
+  );

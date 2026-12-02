@@ -4,7 +4,7 @@ A mobile-first online store for the Pakistan market, starting with tracksuits. P
 
 The storefront and the admin panel (`/admin`) are one app, built phase by phase with automated tests and a browser check at every step.
 
-> **Status:** Phases 0–4 of 21 built (project foundation, site shell, admin login and roles, catalog management, storefront catalog). See [Roadmap](#roadmap).
+> **Status:** Phases 0–5 of 21 built (project foundation, site shell, admin login and roles, catalog management, storefront catalog, search). See [Roadmap](#roadmap).
 
 ---
 
@@ -166,7 +166,7 @@ Don't add `--adapter` to that command: it would bypass the Drizzle relations-v2 
 ```
 .
 ├── app/                         # Pages and route handlers (vinext App Router). No business rules here.
-│   ├── (store)/                 # Storefront: home page, /[category] listing, /[category]/[product] detail, account placeholder
+│   ├── (store)/                 # Storefront: home page, /search, /[category] listing, /[category]/[product] detail, account placeholder
 │   ├── admin/                   # Admin panel: login/, (panel)/ dashboard, products, categories, brands, attributes, inventory, banners, home sections, team, activity log
 │   ├── api/[[...route]]/        # Mounts the Hono API at /api
 │   ├── uploads/[...key]/        # Serves uploaded files from UPLOADS_DIR
@@ -315,7 +315,7 @@ Hosting is decided later (see the requirements doc). Either way:
 
 | Stage | Phases | Status |
 | --- | --- | --- |
-| **1. Catalog, cart, COD checkout, basic admin** | 0 Foundation · 1 Design and site shell · 2 Admin login and roles · 3 Products admin · 4 Storefront catalog · 5 Search · 6 Cart · 7 COD checkout · 8 Order management · 9 Dashboard, content, settings | Phases 0–4 built |
+| **1. Catalog, cart, COD checkout, basic admin** | 0 Foundation · 1 Design and site shell · 2 Admin login and roles · 3 Products admin · 4 Storefront catalog · 5 Search · 6 Cart · 7 COD checkout · 8 Order management · 9 Dashboard, content, settings | Phases 0–5 built |
 | **2. Accounts and marketing** | 10 Customer accounts (WhatsApp OTP) · 11 Notifications · 12 Coupons · 13 Delivery zones | — |
 | **3. Payments, courier, returns** | 14 JazzCash and Easypaisa · 15 Leopards Courier · 16 Returns, refunds, exchanges | — |
 | **4. Launch** | 17 Reviews · 18 Reports and CSV · 19 SEO and analytics · 20 Launch hardening | — |

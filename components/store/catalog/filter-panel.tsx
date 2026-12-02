@@ -32,6 +32,9 @@ export interface FilterPanelProps {
   filters: ActiveCatalogFilters;
   hasActiveFilters: boolean;
   disabled?: boolean;
+  /** Optional category slug filter (used on `/search` to filter by category instead of navigating). */
+  selectedCategory?: string;
+  onSelectCategory?: (slug: string | undefined) => void;
   onToggleBrand: (slug: string) => void;
   onToggleSize: (slug: string) => void;
   onToggleColor: (slug: string) => void;
@@ -81,6 +84,8 @@ export function FilterPanel({
   filters,
   hasActiveFilters,
   disabled = false,
+  selectedCategory,
+  onSelectCategory,
   onToggleBrand,
   onToggleSize,
   onToggleColor,
@@ -148,22 +153,70 @@ export function FilterPanel({
       ) : null}
 
       {facets.categories.length > 0 ? (
-        <FilterSection title={t("catalog.filter.subcategories")}>
-          <ul className="flex flex-col gap-0.5">
-            {facets.categories.map((cat) => (
-              <li key={cat.slug}>
-                <Link
-                  href={`/${cat.slug}`}
-                  className="flex min-h-11 items-center justify-between gap-2 rounded-lg px-2 text-sm text-foreground transition-colors hover:bg-muted lg:min-h-8"
-                >
-                  <span className="truncate">{cat.label}</span>
-                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                    {cat.count}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+        <FilterSection
+          title={onSelectCategory ? t("search.filter.category") : t("catalog.filter.subcategories")}
+        >
+          {onSelectCategory ? (
+            <ul className="flex flex-col gap-0.5">
+              {selectedCategory ? (
+                <li>
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => onSelectCategory(undefined)}
+                    className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-2 text-left text-sm text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 lg:min-h-8"
+                  >
+                    <span className="truncate">{t("search.filter.allCategories")}</span>
+                  </button>
+                </li>
+              ) : null}
+              {facets.categories.map((cat) => {
+                const selected = selectedCategory === cat.slug;
+                return (
+                  <li key={cat.slug}>
+                    <button
+                      type="button"
+                      aria-pressed={selected}
+                      disabled={disabled}
+                      onClick={() => onSelectCategory(selected ? undefined : cat.slug)}
+                      className={cn(
+                        "flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-2 text-left text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 lg:min-h-8",
+                        selected
+                          ? "bg-brand-soft font-medium text-brand-soft-foreground"
+                          : "text-foreground hover:bg-muted",
+                      )}
+                    >
+                      <span className="truncate">{cat.label}</span>
+                      <span
+                        className={cn(
+                          "shrink-0 text-xs tabular-nums",
+                          selected ? "text-brand-soft-foreground/80" : "text-muted-foreground",
+                        )}
+                      >
+                        {cat.count}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <ul className="flex flex-col gap-0.5">
+              {facets.categories.map((cat) => (
+                <li key={cat.slug}>
+                  <Link
+                    href={`/${cat.slug}`}
+                    className="flex min-h-11 items-center justify-between gap-2 rounded-lg px-2 text-sm text-foreground transition-colors hover:bg-muted lg:min-h-8"
+                  >
+                    <span className="truncate">{cat.label}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                      {cat.count}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </FilterSection>
       ) : null}
 

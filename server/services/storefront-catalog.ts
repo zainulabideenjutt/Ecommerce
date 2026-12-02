@@ -60,16 +60,16 @@ export function computeEffectivePrice(input: PriceWindowInput, now = Date.now())
 
 // ── Internal SQL helpers ────────────────────────────────────────────────────
 
-const baseListPriceSql = () =>
+export const baseListPriceSql = () =>
   sql<number>`CASE WHEN ${products.minPrice} > 0 THEN ${products.minPrice} ELSE ${products.price} END`;
 
-const isOnSaleSql = (now: number) =>
+export const isOnSaleSql = (now: number) =>
   sql`${products.salePrice} IS NOT NULL AND ${products.salePrice} < (${baseListPriceSql()}) AND (${products.saleStartsAt} IS NULL OR ${products.saleStartsAt} <= ${now}) AND (${products.saleEndsAt} IS NULL OR ${products.saleEndsAt} >= ${now})`;
 
-const effectivePriceSql = (now: number) =>
+export const effectivePriceSql = (now: number) =>
   sql<number>`CASE WHEN ${isOnSaleSql(now)} THEN ${products.salePrice} ELSE (${baseListPriceSql()}) END`;
 
-interface ActiveCategoryRow {
+export interface ActiveCategoryRow {
   id: number;
   parentId: number | null;
   name: string;
@@ -80,7 +80,7 @@ interface ActiveCategoryRow {
   metaDescription: string | null;
 }
 
-interface ActiveCategoryIndex {
+export interface ActiveCategoryIndex {
   all: ActiveCategoryRow[];
   byId: Map<number, ActiveCategoryRow>;
   bySlug: Map<string, ActiveCategoryRow>;
@@ -90,7 +90,7 @@ interface ActiveCategoryIndex {
 }
 
 /** Loads active categories whose parent (if any) is also active. */
-function loadActiveCategories(conn: Conn): ActiveCategoryIndex {
+export function loadActiveCategories(conn: Conn): ActiveCategoryIndex {
   const rows = conn
     .select({
       id: categories.id,
@@ -147,7 +147,7 @@ function categoryScopeIds(cats: ActiveCategoryIndex, slug: string): number[] | n
 }
 
 /** Hydrates raw product rows into public StorefrontProductCard objects in 2 batched queries max. */
-function hydrateProductCards(
+export function hydrateProductCards(
   conn: Conn,
   rows: Array<{
     id: number;
@@ -238,7 +238,7 @@ function hydrateProductCards(
 
 // ── Filter resolution ───────────────────────────────────────────────────────
 
-interface ResolvedFilters {
+export interface ResolvedFilters {
   impossible: boolean;
   categoryIds: number[];
   brandIds: number[] | null;
@@ -251,7 +251,7 @@ interface ResolvedFilters {
   featured?: boolean;
 }
 
-function resolveFilters(conn: Conn, cats: ActiveCategoryIndex, query: StorefrontFacetsQuery): ResolvedFilters {
+export function resolveFilters(conn: Conn, cats: ActiveCategoryIndex, query: StorefrontFacetsQuery): ResolvedFilters {
   const empty: ResolvedFilters = {
     impossible: true,
     categoryIds: [],
@@ -318,7 +318,7 @@ function resolveFilters(conn: Conn, cats: ActiveCategoryIndex, query: Storefront
   };
 }
 
-interface BuildWhereOptions {
+export interface BuildWhereOptions {
   skipBrand?: boolean;
   skipSize?: boolean;
   skipColor?: boolean;
@@ -327,7 +327,7 @@ interface BuildWhereOptions {
   useAllActiveCategories?: boolean;
 }
 
-function buildProductWhere(
+export function buildProductWhere(
   filters: ResolvedFilters,
   allActiveCategoryIds: number[],
   now: number,
@@ -528,7 +528,7 @@ export interface ListStorefrontProductsQuery extends Partial<StorefrontProductQu
   limit?: number;
 }
 
-const cardColumns = {
+export const cardColumns = {
   id: products.id,
   name: products.name,
   slug: products.slug,

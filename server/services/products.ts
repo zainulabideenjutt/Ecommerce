@@ -18,6 +18,7 @@ import { conflict, notFound, validationError } from "../lib/errors";
 import { sanitizeRichText } from "../lib/sanitize";
 import { logActivity, type Actor } from "./activity-log";
 import { listProductImages, type ProductImageRow } from "./images";
+import { removeProductFts, syncProductFts } from "./search";
 import { resolveSlug } from "./slugs";
 import { changeStock, refreshProductTotals } from "./stock";
 
@@ -392,6 +393,7 @@ export function createProduct(db: DB, actor: Actor, input: ProductInput, meta: M
     setDefaultVariant(tx, product.id);
     writeTags(tx, product.id, input.tagIds ?? []);
     refreshProductTotals(tx, product.id, now);
+    syncProductFts(tx, product.id);
 
     logActivity(tx, actor, {
       action: "product.create",
@@ -502,6 +504,7 @@ export function updateProduct(db: DB, actor: Actor, id: number, input: ProductUp
     }
     if (input.tagIds) writeTags(tx, id, input.tagIds);
     refreshProductTotals(tx, id, now);
+    syncProductFts(tx, id);
 
     logActivity(tx, actor, {
       action: "product.update",
@@ -575,6 +578,7 @@ export function duplicateProduct(db: DB, actor: Actor, id: number, meta: Meta = 
       sourceTags.map((t) => t.id),
     );
     refreshProductTotals(tx, copy.id, now);
+    syncProductFts(tx, copy.id);
     logActivity(tx, actor, {
       action: "product.duplicate",
       entityType: "product",
@@ -604,6 +608,7 @@ export function deleteProduct(db: DB, actor: Actor, id: number, meta: Meta = {})
       .set({ sku: sql`${productVariants.sku} || '~deleted-' || ${productVariants.id}`, isActive: false, updatedAt: now })
       .where(eq(productVariants.productId, id))
       .run();
+    removeProductFts(tx, id);
     logActivity(tx, actor, {
       action: "product.delete",
       entityType: "product",
