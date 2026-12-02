@@ -7,12 +7,15 @@ export const routes = {
   cart: "/cart",
   account: "/account",
   trackOrder: "/orders/track",
+  recentOrders: "/orders/recent",
+  checkout: "/checkout",
   contact: "/contact",
   faqs: "/faqs",
   page: (slug: string) => `/pages/${slug}`,
 } as const;
 
 export const helpLinks: ReadonlyArray<{ href: string; labelKey: MessageKey }> = [
+  { href: routes.recentOrders, labelKey: "orders.ui.navMyOrders" },
   { href: routes.trackOrder, labelKey: "nav.trackYourOrder" },
   { href: routes.page("shipping-policy"), labelKey: "nav.shippingPolicy" },
   { href: routes.page("return-exchange-policy"), labelKey: "nav.returnsExchanges" },

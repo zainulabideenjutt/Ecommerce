@@ -11,7 +11,7 @@ Single-vendor, mobile-first e-commerce store for Pakistan ("Zain Wear": PKR, +92
 4. Browser check once per UI phase, after tests pass: changed pages only, checked by text (`eval`, `errors`, `snapshot`); open at most ~4 screenshots.
 5. Pipe long command output through `tail`/`grep`. Don't paste whole logs or files into replies.
 6. Install or configure any library from its official docs; pin exact versions.
-7. Never stop or restart the user's dev server on :3000 without asking; if new packages make Vite return 504 "Outdated Optimize Dep", ask for a restart.
+7. If the dev server on :3000 is down, start it yourself in the background (`npm run dev`) without asking. Never stop or restart a running one without asking; if new packages make Vite return 504 "Outdated Optimize Dep", ask for a restart.
 8. End each phase with the report from `docs/PHASES.md` and wait for approval before committing.
 
 ## Stack (don't swap)

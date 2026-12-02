@@ -1,5 +1,5 @@
 import { inArray } from "drizzle-orm";
-import type { DB } from "../db/client";
+import type { Conn, DB } from "../db/client";
 import { settings } from "../db/schema";
 import {
   settingDefinitions,
@@ -10,7 +10,7 @@ import {
 } from "@/shared/settings";
 
 // Reads settings, falling back to the default when a row is missing or no longer valid.
-export function getSettings<K extends SettingKey>(db: DB, keys: readonly K[] = settingKeys as K[]) {
+export function getSettings<K extends SettingKey>(db: Conn, keys: readonly K[] = settingKeys as K[]) {
   const rows = keys.length
     ? db.select().from(settings).where(inArray(settings.key, [...keys])).all()
     : [];
@@ -24,7 +24,7 @@ export function getSettings<K extends SettingKey>(db: DB, keys: readonly K[] = s
   return result;
 }
 
-export function getSetting<K extends SettingKey>(db: DB, key: K): SettingValue<K> {
+export function getSetting<K extends SettingKey>(db: Conn, key: K): SettingValue<K> {
   return getSettings(db, [key])[key];
 }
 

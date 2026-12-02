@@ -10,7 +10,9 @@ import { FormField } from "@/components/admin/form-field";
 import { RichTextEditor } from "@/components/admin/rich-text-editor";
 import { SortableGrid, SortableHandle } from "@/components/admin/sortable-grid";
 import { SearchForm } from "@/components/search-form";
+import { OrderStatusBadge } from "@/components/store/orders/order-parts";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -169,6 +171,24 @@ export function UiPreview() {
             </>
           )}
         </SortableGrid>
+      </Section>
+
+      <Section title="Order status and payment (Phase 7)">
+        <OrderStatusBadge status="pending_confirmation" label="Pending confirmation" />
+        <OrderStatusBadge status="confirmed" label="Confirmed" />
+        <OrderStatusBadge status="shipped" label="Shipped" />
+        <OrderStatusBadge status="delivered" label="Delivered" />
+        <OrderStatusBadge status="cancelled" label="Cancelled" />
+        <RadioGroup defaultValue="cod" aria-label="Payment" className="w-full gap-3">
+          <label htmlFor="dev-pay-cod" className="flex min-h-11 items-center gap-3 rounded-lg border p-4 has-data-checked:border-primary">
+            <RadioGroupItem id="dev-pay-cod" value="cod" />
+            Cash on Delivery
+          </label>
+          <label htmlFor="dev-pay-off" className="flex min-h-11 items-center gap-3 rounded-lg border p-4 opacity-70">
+            <RadioGroupItem id="dev-pay-off" value="off" disabled />
+            Unavailable method
+          </label>
+        </RadioGroup>
       </Section>
     </main>
   );

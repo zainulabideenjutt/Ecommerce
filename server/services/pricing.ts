@@ -9,7 +9,7 @@ import {
 } from "@/shared/cart";
 import { imageSources } from "@/shared/images";
 import type { StorefrontProductImage } from "@/shared/storefront";
-import type { DB } from "../db/client";
+import type { Conn } from "../db/client";
 import {
   attributes,
   attributeValues,
@@ -120,7 +120,7 @@ export function computeDeliveryQuote(
  * Resolves a guest cart (variant IDs + quantities) against live catalog prices, sale windows,
  * stock availability, delivery settings, and GST rules. Client-supplied prices are ignored.
  */
-export function quoteCart(db: DB, input: CartQuoteRequest, now = Date.now()): CartQuoteResult {
+export function quoteCart(db: Conn, input: CartQuoteRequest, now = Date.now()): CartQuoteResult {
   const s = getSettings(db, [
     "delivery.charge_enabled",
     "delivery.free_above_enabled",

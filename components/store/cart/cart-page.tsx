@@ -13,6 +13,7 @@ import TriangleAlert from "lucide-react/icons/triangle-alert";
 import X from "lucide-react/icons/x";
 import { toast } from "sonner";
 import { reconcileCartWithQuote, removeCartItem, setCartItemQuantity, useCartItems } from "@/client/cart-store";
+import { routes } from "@/components/store/links";
 import { ProductCard } from "@/components/store/product-card";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -417,15 +418,15 @@ function OrderSummary({ quote, refreshing }: { quote: CartQuoteResult; refreshin
       ) : null}
 
       <div className="flex flex-col gap-2">
-        <Button
-          type="button"
-          size="lg"
-          className="h-11 w-full"
-          disabled={!quote.canCheckout || refreshing}
-          onClick={() => toast.info(t("cart.summary.checkoutSoon"))}
-        >
-          {t("cart.summary.checkout")}
-        </Button>
+        {quote.canCheckout && !refreshing ? (
+          <Button size="lg" asChild className="h-11 w-full">
+            <Link href={routes.checkout}>{t("cart.summary.checkout")}</Link>
+          </Button>
+        ) : (
+          <Button type="button" size="lg" className="h-11 w-full" disabled>
+            {t("cart.summary.checkout")}
+          </Button>
+        )}
         {!quote.canCheckout && hasOos ? (
           <p className="text-xs text-destructive">{t("cart.summary.removeOosToCheckout")}</p>
         ) : null}

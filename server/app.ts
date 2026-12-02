@@ -7,6 +7,7 @@ import { trustedOrigins } from "./lib/origins";
 import { adminRoutes } from "./routes/admin";
 import { cartRoutes } from "./routes/cart";
 import { healthRoutes } from "./routes/health";
+import { checkoutRoutes, orderRoutes } from "./routes/orders";
 import { storeRoutes } from "./routes/store";
 import { storefrontRoutes } from "./routes/storefront";
 
@@ -26,6 +27,8 @@ const app = new Hono()
   .route("/health", healthRoutes)
   .route("/store", storeRoutes)
   .route("/cart", cartRoutes)
+  .route("/checkout", checkoutRoutes)
+  .route("/orders", orderRoutes)
   .route("/admin", adminRoutes)
   .route("/", storefrontRoutes);
 
