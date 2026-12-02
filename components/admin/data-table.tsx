@@ -9,10 +9,13 @@ export function DataTable<TFeatures extends TableFeatures, TData extends RowData
   table,
   label,
   className,
+  rowTestId,
 }: {
   table: ReactTable<TFeatures, TData>;
   label: string;
   className?: string;
+  /** Optional data-testid per row (e.g. `order-row-<number>`). */
+  rowTestId?: (row: TData) => string;
 }) {
   return (
     <div className={cn("overflow-hidden rounded-xl border bg-card", className)}>
@@ -30,7 +33,7 @@ export function DataTable<TFeatures extends TableFeatures, TData extends RowData
         </TableHeader>
         <TableBody>
           {table.getRowModel().rows.map((row) => (
-            <TableRow key={row.id}>
+            <TableRow key={row.id} data-testid={rowTestId?.(row.original)}>
               {row.getAllCells().map((cell) => (
                 <TableCell key={cell.id} className="px-4 py-3">
                   <table.FlexRender cell={cell} />

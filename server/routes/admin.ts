@@ -5,6 +5,7 @@ import { getDb } from "../db/client";
 import { validate } from "../lib/validate";
 import { adminCatalogRoutes } from "./admin-catalog";
 import { adminHomeRoutes } from "./admin-home";
+import { adminOrderRoutes } from "./admin-orders";
 import { listActivity } from "../services/activity-log";
 import {
   createStaffUser,
@@ -21,6 +22,7 @@ export const adminRoutes = new Hono<AdminEnv>()
   .get("/me", (c) => c.json(c.get("staff"), 200))
   .route("/", adminCatalogRoutes)
   .route("/", adminHomeRoutes)
+  .route("/", adminOrderRoutes)
 
   .get("/users", requireAdmin, (c) => c.json({ users: listStaffUsers(getDb()) }, 200))
   .post("/users", requireAdmin, validate("json", createStaffUserSchema), async (c) => {

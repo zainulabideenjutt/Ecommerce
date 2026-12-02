@@ -341,7 +341,7 @@ export function transition(db: Conn, input: TransitionInput): Order {
       logActivity(
         tx,
         { id: input.actor.userId, name: input.actor.name ?? "" },
-        { action: `order.${input.to}`, entityType: "order", entityId: order.orderNumber, meta: { from, to: input.to, note: input.note ?? null }, ipAddress: input.ipAddress },
+        { action: `order.${input.to}`, entityType: "order", entityId: order.orderNumber, meta: { from, to: input.to, note: input.note ?? null, via: input.contactMethod ?? null }, ipAddress: input.ipAddress },
         now,
       );
     }
@@ -368,7 +368,7 @@ export function lookupOrder(db: Conn, orderNumber: string, phone: string) {
   return { orderNumber: order.orderNumber, token: tokenFor(order) };
 }
 
-function imagesByKey(db: Conn, keys: string[]): Map<string, StorefrontProductImage> {
+export function imagesByKey(db: Conn, keys: string[]): Map<string, StorefrontProductImage> {
   const map = new Map<string, StorefrontProductImage>();
   if (!keys.length) return map;
   const rows = db

@@ -25,6 +25,7 @@ export function ConfirmDialog({
   cancelLabel = "Cancel",
   danger,
   onConfirm,
+  children,
 }: {
   trigger: ReactNode;
   title: string;
@@ -34,6 +35,8 @@ export function ConfirmDialog({
   cancelLabel?: string;
   danger?: boolean;
   onConfirm: () => Promise<void>;
+  /** Extra content (e.g. a reason field) between the description and the buttons. */
+  children?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
@@ -67,6 +70,7 @@ export function ConfirmDialog({
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
+        {children}
         {error ? (
           <p role="alert" className="text-sm text-destructive">
             {error}

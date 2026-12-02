@@ -11,6 +11,7 @@ export interface ActivityRow {
   userName: string;
   action: string;
   entityType: string | null;
+  entityId?: string | null;
   meta: Record<string, unknown> | null;
   ipAddress: string | null;
   createdAt: number;
@@ -61,6 +62,16 @@ const actionLabels: Record<string, string> = {
   "banner.image_set": "Changed a banner photo",
   "banner.image_remove": "Removed a banner photo",
   "home_sections.update": "Updated home page sections",
+  "order.confirmed": "Confirmed an order",
+  "order.packed": "Marked an order packed",
+  "order.shipped": "Marked an order shipped",
+  "order.delivered": "Marked an order delivered",
+  "order.cancelled": "Cancelled an order",
+  "order.returned": "Marked an order returned",
+  "order.refunded": "Refunded an order",
+  "order.edit": "Edited an order",
+  "blacklist.add": "Blacklisted a phone number",
+  "blacklist.remove": "Removed a number from the blacklist",
 };
 
 function details(row: ActivityRow): string {
@@ -75,6 +86,11 @@ function details(row: ActivityRow): string {
     const slot = typeof m.slot === "string" ? m.slot : "";
     return title && slot ? `${title} (${slot})` : title || slot;
   }
+  if (row.action.startsWith("order.")) {
+    const extra = row.action === "order.cancelled" ? m.note : row.action === "order.confirmed" ? m.via : null;
+    return `#${row.entityId ?? ""}${typeof extra === "string" && extra ? ` (${extra})` : ""}`;
+  }
+  if (row.action.startsWith("blacklist.")) return `${m.phone ?? row.entityId ?? ""}${typeof m.reason === "string" && m.reason ? ` (${m.reason})` : ""}`;
   if (typeof m.name === "string") return m.name;
   if (typeof m.title === "string") return m.title;
   return "";

@@ -10,10 +10,12 @@ import LogOut from "lucide-react/icons/log-out";
 import Package from "lucide-react/icons/package";
 import PackageMinus from "lucide-react/icons/package-minus";
 import Ruler from "lucide-react/icons/ruler";
+import ShieldX from "lucide-react/icons/shield-x";
+import ShoppingBag from "lucide-react/icons/shopping-bag";
 import Store from "lucide-react/icons/store";
 import Tag from "lucide-react/icons/tag";
 import Users from "lucide-react/icons/users";
-import type { ComponentType } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Wordmark } from "@/components/brand/logo";
@@ -34,20 +36,29 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { adminOrdersApi } from "@/client/admin-orders";
 import { authClient } from "@/client/auth-client";
 import { t, type MessageKey } from "@/i18n";
 
 type Role = "admin" | "staff";
-type Item = { href: string; labelKey: MessageKey; icon: ComponentType<{ className?: string }>; adminOnly?: boolean };
+type Item = { href: string; labelKey: MessageKey; icon: ComponentType<{ className?: string }>; adminOnly?: boolean; pendingBadge?: boolean };
 
 // Sections grow phase by phase (orders, settings…). Staff never see admin-only ones.
 const groups: Array<{ labelKey: MessageKey; items: Item[] }> = [
   { labelKey: "admin.group.overview", items: [{ href: "/admin", labelKey: "admin.nav.dashboard", icon: LayoutDashboard }] },
+  {
+    labelKey: "adminOrders.ui.nav.group",
+    items: [
+      { href: "/admin/orders", labelKey: "adminOrders.ui.nav.orders", icon: ShoppingBag, pendingBadge: true },
+      { href: "/admin/blacklist", labelKey: "adminOrders.ui.nav.blacklist", icon: ShieldX },
+    ],
+  },
   {
     labelKey: "admin.group.catalog",
     items: [
@@ -89,6 +100,18 @@ export function AppSidebar({ name, email, role }: { name: string; email: string;
   const router = useRouter();
   const { setOpenMobile } = useSidebar();
   const isActive = (href: string) => (href === "/admin" ? pathname === "/admin" : pathname.startsWith(href));
+  // Pending-confirmation count for the Orders badge; refreshed on every navigation.
+  const [pending, setPending] = useState(0);
+  useEffect(() => {
+    let live = true;
+    adminOrdersApi
+      .pendingCount()
+      .then((n) => live && setPending(n))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [pathname]);
 
   return (
     <Sidebar collapsible="icon">
@@ -133,6 +156,15 @@ export function AppSidebar({ name, email, role }: { name: string; email: string;
                             <span>{label}</span>
                           </Link>
                         </SidebarMenuButton>
+                        {item.pendingBadge && pending > 0 ? (
+                          <SidebarMenuBadge
+                            data-testid="orders-pending-badge"
+                            className="-translate-y-1/2 bg-warning-soft text-warning-soft-foreground peer-data-[size=default]/menu-button:top-1/2 peer-hover/menu-button:text-warning-soft-foreground peer-data-active/menu-button:text-warning-soft-foreground"
+                          >
+                            {pending}
+                            <span className="sr-only">{t("adminOrders.ui.nav.pendingSr")}</span>
+                          </SidebarMenuBadge>
+                        ) : null}
                       </SidebarMenuItem>
                     );
                   })}
