@@ -91,6 +91,18 @@ export const categoryInputSchema = z.object({
   metaDescription: optionalText(170),
 });
 export const categoryUpdateSchema = categoryInputSchema.partial();
+export const categoryReorderSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        id,
+        parentId: id.nullable(),
+        sortOrder,
+      }),
+    )
+    .min(1)
+    .max(500),
+});
 
 export const brandInputSchema = z.object({ name: name(), slug: slugSchema.optional() });
 export const brandUpdateSchema = brandInputSchema.partial();

@@ -12,10 +12,28 @@ export const createStaffUserSchema = z.object({
 
 export const updateStaffUserSchema = z
   .object({
+    name: z.string().trim().min(2, "Enter a name").max(80).optional(),
+    email: z.email("Enter a valid email address").trim().toLowerCase().optional(),
+    password: z.string().min(10, "Use at least 10 characters").max(128).optional(),
     role: staffRoleSchema.optional(),
     disabled: z.boolean().optional(),
   })
-  .refine((v) => v.role !== undefined || v.disabled !== undefined, "Nothing to update");
+  .refine(
+    (v) =>
+      v.name !== undefined ||
+      v.email !== undefined ||
+      v.password !== undefined ||
+      v.role !== undefined ||
+      v.disabled !== undefined,
+    "Nothing to update",
+  );
+
+export const editStaffUserFormSchema = z.object({
+  name: z.string().trim().min(2, "Enter a name").max(80),
+  email: z.email("Enter a valid email address").trim().toLowerCase(),
+  password: z.union([z.literal(""), z.string().min(10, "Use at least 10 characters").max(128)]),
+  role: staffRoleSchema,
+});
 
 export interface StaffUserRow {
   id: string;

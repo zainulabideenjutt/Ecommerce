@@ -9,6 +9,7 @@ import {
   type brandInputSchema,
   type brandUpdateSchema,
   type categoryInputSchema,
+  type categoryReorderSchema,
   type categoryUpdateSchema,
   type tagInputSchema,
   type tagUpdateSchema,
@@ -144,6 +145,51 @@ export function updateCategory(db: DB, actor: Actor, id: number, input: In<typeo
       ipAddress: meta.ipAddress,
     });
     return row;
+  });
+}
+
+/**
+ * Reorder categories and/or move sub-categories across parents in one atomic transaction.
+ * Enforces the one-sub-level nesting rule (FR-2.1) on the resulting tree.
+ */
+export function reorderCategories(db: DB, actor: Actor, input: In<typeof categoryReorderSchema>, meta: Meta = {}): CategoryTreeNode[] {
+  return db.transaction((tx) => {
+    const existing = tx.select({ id: categories.id, parentId: categories.parentId }).from(categories).all();
+    const existingIds = new Set(existing.map((c) => c.id));
+    const seen = new Set<number>();
+    const nextParent = new Map<number, number | null>(existing.map((c) => [c.id, c.parentId]));
+
+    for (const item of input.items) {
+      if (!existingIds.has(item.id)) throw notFound("One of those categories doesn't exist.");
+      if (seen.has(item.id)) throw new AppError(422, "DUPLICATE_CATEGORY", "Duplicate category in reorder list.");
+      seen.add(item.id);
+      if (item.parentId === item.id) throw tooDeep("A category can't be inside itself.");
+      if (item.parentId !== null && !existingIds.has(item.parentId)) throw tooDeep("The parent category doesn't exist.");
+      nextParent.set(item.id, item.parentId);
+    }
+
+    for (const [catId, pId] of nextParent) {
+      if (pId === null) continue;
+      if (nextParent.get(pId) !== null) {
+        throw tooDeep("Sub-categories can't have their own sub-categories. Move them into a main category instead.");
+      }
+      if (pId === catId) throw tooDeep("A category can't be inside itself.");
+    }
+
+    const now = Date.now();
+    for (const item of input.items) {
+      tx.update(categories)
+        .set({ parentId: item.parentId, sortOrder: item.sortOrder, updatedAt: now })
+        .where(eq(categories.id, item.id))
+        .run();
+    }
+    logActivity(tx, actor, {
+      action: "category.reorder",
+      entityType: "category",
+      meta: { count: input.items.length },
+      ipAddress: meta.ipAddress,
+    });
+    return listCategoryTree(tx);
   });
 }
 

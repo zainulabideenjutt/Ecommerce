@@ -101,6 +101,33 @@ describe("categories (FR-2.1, FR-A2.6)", () => {
     tx.deleteCategory(db, actor, empty.id);
     expect(tx.listCategoryTree(db).find((c) => c.id === empty.id)).toBeUndefined();
   });
+
+  it("reorders categories and moves a sub-category across parents while enforcing 1-level nesting", () => {
+    const men = tx.createCategory(db, actor, { name: "Men", sortOrder: 0 });
+    const women = tx.createCategory(db, actor, { name: "Women", sortOrder: 1 });
+    const fleece = tx.createCategory(db, actor, { name: "Fleece", parentId: men.id, sortOrder: 0 });
+
+    // Move Fleece under Women and swap Women before Men.
+    const tree = tx.reorderCategories(db, actor, {
+      items: [
+        { id: women.id, parentId: null, sortOrder: 0 },
+        { id: fleece.id, parentId: women.id, sortOrder: 0 },
+        { id: men.id, parentId: null, sortOrder: 1 },
+      ],
+    });
+    expect(tree.map((c) => c.name)).toEqual(["Women", "Men"]);
+    expect(tree[0]!.children.map((c) => c.name)).toEqual(["Fleece"]);
+    expect(tree[1]!.children).toEqual([]);
+
+    // Trying to nest Men under Fleece (which is a sub-category) is rejected.
+    expect(
+      err(() =>
+        tx.reorderCategories(db, actor, {
+          items: [{ id: men.id, parentId: fleece.id, sortOrder: 0 }],
+        }),
+      ).code,
+    ).toBe("CATEGORY_TOO_DEEP");
+  });
 });
 
 describe("brands and tags", () => {

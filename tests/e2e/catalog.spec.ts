@@ -27,15 +27,16 @@ test('admin adds a product with sizes, a photo and stock, then deletes it (FR-A2
 
   await page.goto('/admin/products/new');
   await page.waitForLoadState('networkidle');
+  await expect(page.getByRole('link', { name: 'Back to products' })).toBeVisible();
   await page.getByLabel('Name', { exact: true }).fill(name);
   // On touch screens the select opens as a bottom sheet on a tap.
   const press = (l: ReturnType<Page['getByRole']>) => (hasTouch ? l.tap() : l.click());
   // networkidle can come before hydration finishes on the first dev compile, so retry the open.
   await expect(async () => {
     await press(page.getByRole('combobox', { name: 'Category' }));
-    await expect(page.getByRole('option', { name: 'E2E tests' })).toBeVisible({ timeout: 1500 });
+    await expect(page.getByRole('option', { name: 'E2E tests', exact: true })).toBeVisible({ timeout: 1500 });
   }).toPass({ timeout: 20_000 });
-  await press(page.getByRole('option', { name: 'E2E tests' }));
+  await press(page.getByRole('option', { name: 'E2E tests', exact: true }));
   await expect(page.getByRole('combobox', { name: 'Category' })).toContainText('E2E tests');
   await page.getByLabel('Price (Rs.)').fill('4999');
   await page.getByRole('switch', { name: /Comes in different sizes/ }).click();
@@ -49,6 +50,7 @@ test('admin adds a product with sizes, a photo and stock, then deletes it (FR-A2
   await page.getByRole('button', { name: 'Add product' }).click();
   await expect(page).toHaveURL(/\/admin\/products\/\d+$/, { timeout: 20_000 });
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Back to products' })).toBeVisible();
 
   // Photo: uploaded, turned into WebP by the queue, then shown.
   const photo = await (sharpModule as unknown as Maker)({ create: { width: 800, height: 1000, channels: 3, background: '#333333' } }).jpeg().toBuffer();
@@ -87,7 +89,7 @@ test('admin adds a product with sizes, a photo and stock, then deletes it (FR-A2
   expect(errors).toEqual([]);
 });
 
-test('catalog pages fit every screen without errors', async ({ page }) => {
+test('catalog pages fit every screen and use dedicated new/back pages with photo picker', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   for (const path of ['/admin/products', '/admin/categories', '/admin/brands', '/admin/attributes', '/admin/inventory']) {
@@ -96,5 +98,28 @@ test('catalog pages fit every screen without errors', async ({ page }) => {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     expect(await page.evaluate(noOverflow), path).toBe(0);
   }
+
+  // Categories: Add category -> dedicated page with Back button + photo picker before saving.
+  await page.goto('/admin/categories');
+  await page.waitForLoadState('networkidle');
+  await page.getByRole('link', { name: 'Add category' }).click();
+  await expect(page).toHaveURL(/\/admin\/categories\/new$/);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Choose photo' })).toBeVisible();
+  expect(await page.evaluate(noOverflow)).toBe(0);
+  await page.getByRole('link', { name: 'Back to categories' }).click();
+  await expect(page).toHaveURL(/\/admin\/categories$/);
+
+  // Brands & Attributes dedicated new pages with Back buttons.
+  await page.goto('/admin/brands/new');
+  await page.waitForLoadState('networkidle');
+  await expect(page.getByRole('link', { name: 'Back to brands' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Choose photo' })).toBeVisible();
+  expect(await page.evaluate(noOverflow)).toBe(0);
+
+  await page.goto('/admin/attributes/new');
+  await page.waitForLoadState('networkidle');
+  await expect(page.getByRole('link', { name: 'Back to sizes & colours' })).toBeVisible();
+  expect(await page.evaluate(noOverflow)).toBe(0);
   expect(errors).toEqual([]);
 });

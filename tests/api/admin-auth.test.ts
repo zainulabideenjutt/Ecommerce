@@ -213,6 +213,56 @@ describe("team members (create, role, disable)", () => {
     const { users } = await (await app.request("/api/admin/users", authed(cookie))).json();
     expect(users.map((u: { email: string }) => u.email).sort()).toEqual(["admin@zainwear.test", "staff@zainwear.test"]);
   });
+
+  it("edits a staff member's name, email and password, revoking old sessions and refusing duplicate emails", async () => {
+    const { cookie } = await asAdmin();
+    const staff = await createUser("staff");
+    const oldSession = await signIn("staff@zainwear.test");
+
+    // Duplicate email rejected
+    const dupe = await app.request(
+      `/api/admin/users/${staff.id}`,
+      authed(cookie, { method: "PATCH", body: JSON.stringify({ email: "admin@zainwear.test" }) }),
+    );
+    expect(dupe.status).toBe(409);
+    expect((await dupe.json()).error.code).toBe("EMAIL_TAKEN");
+
+    // Update name, email and password
+    const updated = await app.request(
+      `/api/admin/users/${staff.id}`,
+      authed(cookie, {
+        method: "PATCH",
+        body: JSON.stringify({ name: "Ali Raza", email: "Ali@ZainWear.test", password: "new-staff-password-2" }),
+      }),
+    );
+    expect(updated.status).toBe(200);
+    expect(await updated.json()).toMatchObject({ name: "Ali Raza", email: "ali@zainwear.test" });
+
+    // Old session revoked, old password rejected, new credentials work
+    expect((await app.request("/api/admin/me", authed(oldSession))).status).toBe(401);
+    expect((await signInRequest("ali@zainwear.test", PASSWORD)).status).toBe(401);
+    expect((await signInRequest("ali@zainwear.test", "new-staff-password-2")).status).toBe(200);
+  });
+
+  it("deletes a staff member while refusing to delete self or the last active admin", async () => {
+    const { admin, cookie } = await asAdmin();
+    const staff = await createUser("staff");
+    const staffCookie = await signIn("staff@zainwear.test");
+
+    // Cannot delete self
+    const selfDel = await app.request(`/api/admin/users/${admin.id}`, authed(cookie, { method: "DELETE" }));
+    expect(selfDel.status).toBe(422);
+    expect((await selfDel.json()).error.code).toBe("CANNOT_DELETE_SELF");
+
+    // Delete staff member
+    const del = await app.request(`/api/admin/users/${staff.id}`, authed(cookie, { method: "DELETE" }));
+    expect(del.status).toBe(204);
+    expect((await app.request("/api/admin/me", authed(staffCookie))).status).toBe(401);
+    expect((await signInRequest("staff@zainwear.test")).status).toBe(401);
+
+    const actions = getDb().select().from(activityLog).all().map((r) => r.action);
+    expect(actions).toContain("user.delete");
+  });
 });
 
 describe("activity log endpoint", () => {

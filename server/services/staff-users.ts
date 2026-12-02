@@ -74,7 +74,8 @@ export async function createStaffUser(
   return listStaffUsers(db).find((u) => u.id === created.id)!;
 }
 
-// Change role or disable/enable. An admin can't change or disable their own account,
+// Edit details (name, email, password), change role, or disable/enable.
+// An admin can't change their own role or disable their own account,
 // and the store always keeps at least one active admin.
 export async function updateStaffUser(
   db: DB,
@@ -85,7 +86,9 @@ export async function updateStaffUser(
 ): Promise<StaffUserRow> {
   const target = listStaffUsers(db).find((u) => u.id === id);
   if (!target) throw notFound("That team member doesn't exist.");
-  if (id === actor.id) {
+  const changingOwnRoleOrStatus =
+    id === actor.id && ((input.role !== undefined && input.role !== target.role) || input.disabled !== undefined);
+  if (changingOwnRoleOrStatus) {
     throw new AppError(422, "CANNOT_CHANGE_SELF", "You can't change your own role or disable your own account.");
   }
   const losesAdmin = target.role === "admin" && !target.disabled && (input.role === "staff" || input.disabled === true);
@@ -93,7 +96,50 @@ export async function updateStaffUser(
     throw new AppError(422, "LAST_ADMIN", "The store needs at least one active admin.");
   }
 
+  const profileData: { name?: string; email?: string } = {};
+  if (input.name !== undefined && input.name !== target.name) {
+    profileData.name = input.name;
+  }
+  if (input.email !== undefined && input.email !== target.email) {
+    const taken = db.select({ id: user.id }).from(user).where(and(eq(user.email, input.email), ne(user.id, id))).get();
+    if (taken) {
+      throw new AppError(409, "EMAIL_TAKEN", "An account with this email already exists.", {
+        email: ["An account with this email already exists."],
+      });
+    }
+    profileData.email = input.email;
+  }
+
   const auth = getAuth();
+  if (Object.keys(profileData).length > 0) {
+    await auth.api.adminUpdateUser({ body: { userId: id, data: profileData }, headers: meta.headers });
+    logActivity(db, actor, {
+      action: "user.update",
+      entityType: "user",
+      entityId: id,
+      meta: {
+        changes: Object.keys(profileData),
+        ...(profileData.email ? { email: profileData.email } : {}),
+      },
+      ipAddress: meta.ipAddress,
+    });
+  }
+
+  if (input.password !== undefined) {
+    await auth.api.setUserPassword({ body: { userId: id, newPassword: input.password }, headers: meta.headers });
+    logActivity(db, actor, {
+      action: "user.password_reset",
+      entityType: "user",
+      entityId: id,
+      ipAddress: meta.ipAddress,
+    });
+  }
+
+  // Revoke existing sessions when another member's email or password changes.
+  if (id !== actor.id && (profileData.email !== undefined || input.password !== undefined)) {
+    await auth.api.revokeUserSessions({ body: { userId: id }, headers: meta.headers });
+  }
+
   if (input.role !== undefined && input.role !== target.role) {
     await auth.api.setRole({ body: { userId: id, role: input.role }, headers: meta.headers });
     logActivity(db, actor, {
@@ -118,6 +164,30 @@ export async function updateStaffUser(
     });
   }
   return listStaffUsers(db).find((u) => u.id === id)!;
+}
+
+export async function deleteStaffUser(
+  db: DB,
+  actor: Actor,
+  id: string,
+  meta: { headers: Headers; ipAddress?: string | null },
+): Promise<void> {
+  const target = listStaffUsers(db).find((u) => u.id === id);
+  if (!target) throw notFound("That team member doesn't exist.");
+  if (id === actor.id) {
+    throw new AppError(422, "CANNOT_DELETE_SELF", "You can't delete your own account.");
+  }
+  if (target.role === "admin" && !target.disabled && activeAdminCount(db, id) === 0) {
+    throw new AppError(422, "LAST_ADMIN", "The store needs at least one active admin.");
+  }
+  await getAuth().api.removeUser({ body: { userId: id }, headers: meta.headers });
+  logActivity(db, actor, {
+    action: "user.delete",
+    entityType: "user",
+    entityId: id,
+    meta: { email: target.email, name: target.name, role: target.role },
+    ipAddress: meta.ipAddress,
+  });
 }
 
 export { createStaffUserSchema, updateStaffUserSchema, type StaffUserRow };

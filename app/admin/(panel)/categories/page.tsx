@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import Plus from "lucide-react/icons/plus";
 import { NoAccess, PageHeader } from "@/components/admin/admin-shell";
 import { CategoryManager } from "@/components/admin/catalog/category-manager";
+import { Button } from "@/components/ui/button";
 import { requireStaffPage } from "@/server/auth/page";
 import { getDb } from "@/server/db/client";
 import { listCategoryTree } from "@/server/services/taxonomy";
@@ -13,7 +16,18 @@ export default async function CategoriesPage() {
   if (staff.role !== "admin") return <NoAccess />;
   return (
     <>
-      <PageHeader title="Categories" description="How products are grouped in the shop. A main category can have sub-categories, one level deep." />
+      <PageHeader
+        title="Categories"
+        description="How products are grouped in the shop. A main category can have sub-categories, one level deep."
+        action={
+          <Button asChild>
+            <Link href="/admin/categories/new">
+              <Plus />
+              Add category
+            </Link>
+          </Button>
+        }
+      />
       <CategoryManager tree={listCategoryTree(getDb())} />
     </>
   );

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { NoAccess, PageHeader } from "@/components/admin/admin-shell";
-import { Crumbs } from "@/components/admin/crumbs";
+import { BackBar } from "@/components/admin/crumbs";
 import { editorLookups } from "@/components/admin/catalog/lookups";
 import { ProductActions } from "@/components/admin/catalog/product-actions";
 import { ProductEditor } from "@/components/admin/catalog/product-editor";
@@ -31,7 +31,11 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
   }
   return (
     <>
-      <Crumbs items={[{ label: "Products", href: "/admin/products" }, { label: product.name }]} />
+      <BackBar
+        href="/admin/products"
+        label="Back to products"
+        crumbs={[{ label: "Products", href: "/admin/products" }, { label: product.name }]}
+      />
       <PageHeader
         title={product.name}
         description={

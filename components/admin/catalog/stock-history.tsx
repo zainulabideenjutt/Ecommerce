@@ -7,7 +7,7 @@ import { FormSheet } from "@/components/admin/form-sheet";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { Spinner } from "@/components/ui/spinner";
+import { Skeleton } from "@/components/ui/skeleton";
 import { t, type MessageKey } from "@/i18n";
 import type { StockMovementReason } from "@/shared/catalog";
 import { formatDateTime } from "@/shared/format";
@@ -73,9 +73,19 @@ export function StockHistoryButton({ variantId, label }: { variantId: number; la
       }
     >
       {loading && !items ? (
-        <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
-          <Spinner />
-          <span>{t("admin.stockHistory.loading")}</span>
+        <div role="status" aria-label={t("admin.stockHistory.loading")} className="flex flex-col divide-y rounded-xl border bg-card">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="flex flex-col gap-2 p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Skeleton className="h-5 w-10 rounded-full" />
+                  <Skeleton className="h-4 w-28" />
+                </div>
+                <Skeleton className="h-3.5 w-16" />
+              </div>
+              <Skeleton className="h-3.5 w-44" />
+            </div>
+          ))}
         </div>
       ) : error ? (
         <div className="flex flex-col items-start gap-3 py-4">

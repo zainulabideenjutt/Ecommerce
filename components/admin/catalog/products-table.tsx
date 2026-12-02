@@ -2,12 +2,14 @@
 
 import { createColumnHelper, tableFeatures, useTable } from "@tanstack/react-table";
 import Link from "next/link";
+import { useState } from "react";
 import Package from "lucide-react/icons/package";
 import Plus from "lucide-react/icons/plus";
 import { DataTable } from "@/components/admin/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Spinner } from "@/components/ui/spinner";
 import type { listProducts } from "@/server/services/products";
 import { imageUrl } from "@/shared/images";
 import { formatPKR } from "@/shared/money";
@@ -44,35 +46,47 @@ function Stock({ item }: { item: Item }) {
   return item.totalStock === 0 ? <Badge variant="destructive">Out of stock</Badge> : <span className="tabular-nums">{item.totalStock} in stock</span>;
 }
 
-const columns = helper.columns([
-  helper.accessor("name", {
-    header: "Product",
-    cell: (info) => (
-      <Link href={`/admin/products/${info.row.original.id}`} className="group flex items-center gap-3">
-        <Thumb item={info.row.original} />
-        <span>
-          <span className="block font-medium underline-offset-4 group-hover:underline">{info.getValue()}</span>
-          <span className="block text-xs text-muted-foreground">
-            {info.row.original.categoryName} · {info.row.original.variantCount} {info.row.original.variantCount === 1 ? "variant" : "variants"}
-          </span>
-        </span>
-      </Link>
-    ),
-  }),
-  helper.accessor("status", {
-    header: "Status",
-    cell: (info) => (
-      <span className="flex flex-wrap gap-1">
-        <Badge variant={info.getValue() === "published" ? "success" : info.getValue() === "hidden" ? "outline" : "secondary"}>{statusLabel[info.getValue()]}</Badge>
-        {info.row.original.isFeatured ? <Badge variant="highlight">Featured</Badge> : null}
-      </span>
-    ),
-  }),
-  helper.display({ id: "price", header: "Price", cell: (info) => <Price item={info.row.original} /> }),
-  helper.accessor("totalStock", { header: "Stock", cell: (info) => <Stock item={info.row.original} /> }),
-]);
-
 export function ProductsTable({ items, query }: { items: Item[]; query?: string }) {
+  const [openingId, setOpeningId] = useState<number | null>(null);
+  const columns = helper.columns([
+    helper.accessor("name", {
+      header: "Product",
+      cell: (info) => {
+        const item = info.row.original;
+        const opening = openingId === item.id;
+        return (
+          <Link
+            href={`/admin/products/${item.id}`}
+            onClick={() => setOpeningId(item.id)}
+            aria-busy={opening || undefined}
+            className="group flex items-center gap-3"
+          >
+            <Thumb item={item} />
+            <span className="min-w-0">
+              <span className="flex items-center gap-2 font-medium underline-offset-4 group-hover:underline">
+                <span className="truncate">{info.getValue()}</span>
+                {opening ? <Spinner className="size-3.5 text-muted-foreground" /> : null}
+              </span>
+              <span className="block text-xs text-muted-foreground">
+                {item.categoryName} · {item.variantCount} {item.variantCount === 1 ? "variant" : "variants"}
+              </span>
+            </span>
+          </Link>
+        );
+      },
+    }),
+    helper.accessor("status", {
+      header: "Status",
+      cell: (info) => (
+        <span className="flex flex-wrap gap-1">
+          <Badge variant={info.getValue() === "published" ? "success" : info.getValue() === "hidden" ? "outline" : "secondary"}>{statusLabel[info.getValue()]}</Badge>
+          {info.row.original.isFeatured ? <Badge variant="highlight">Featured</Badge> : null}
+        </span>
+      ),
+    }),
+    helper.display({ id: "price", header: "Price", cell: (info) => <Price item={info.row.original} /> }),
+    helper.accessor("totalStock", { header: "Stock", cell: (info) => <Stock item={info.row.original} /> }),
+  ]);
   const table = useTable({ features, columns, data: items, getRowId: (r) => String(r.id) });
   if (items.length === 0) {
     return (
@@ -101,22 +115,33 @@ export function ProductsTable({ items, query }: { items: Item[]; query?: string 
     <>
       <DataTable table={table} label="Products" className="hidden lg:block" />
       <ul className="flex flex-col gap-2 lg:hidden" aria-label="Products">
-        {items.map((item) => (
-          <li key={item.id}>
-            <Link href={`/admin/products/${item.id}`} className="flex gap-3 rounded-xl border bg-card p-3">
-              <Thumb item={item} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{item.name}</p>
-                <p className="truncate text-xs text-muted-foreground">{item.categoryName}</p>
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                  <Badge variant={item.status === "published" ? "success" : item.status === "hidden" ? "outline" : "secondary"}>{statusLabel[item.status]}</Badge>
-                  <Price item={item} />
-                  <Stock item={item} />
+        {items.map((item) => {
+          const opening = openingId === item.id;
+          return (
+            <li key={item.id}>
+              <Link
+                href={`/admin/products/${item.id}`}
+                onClick={() => setOpeningId(item.id)}
+                aria-busy={opening || undefined}
+                className="flex gap-3 rounded-xl border bg-card p-3 transition-opacity aria-busy:opacity-70"
+              >
+                <Thumb item={item} />
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-2 text-sm font-medium">
+                    <span className="truncate">{item.name}</span>
+                    {opening ? <Spinner className="size-3.5 shrink-0 text-muted-foreground" /> : null}
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">{item.categoryName}</p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                    <Badge variant={item.status === "published" ? "success" : item.status === "hidden" ? "outline" : "secondary"}>{statusLabel[item.status]}</Badge>
+                    <Price item={item} />
+                    <Stock item={item} />
+                  </div>
                 </div>
-              </div>
-            </Link>
-          </li>
-        ))}
+              </Link>
+            </li>
+          );
+        })}
       </ul>
     </>
   );

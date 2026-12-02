@@ -19,11 +19,15 @@ export interface ActivityRow {
 const actionLabels: Record<string, string> = {
   "auth.sign_in": "Signed in",
   "user.create": "Added a team member",
+  "user.update": "Updated a team member",
+  "user.password_reset": "Changed a team member's password",
   "user.role_change": "Changed a role",
   "user.disable": "Disabled a team member",
   "user.enable": "Enabled a team member",
+  "user.delete": "Deleted a team member",
   "category.create": "Added a category",
   "category.update": "Edited a category",
+  "category.reorder": "Reordered categories",
   "category.delete": "Deleted a category",
   "category.image_set": "Changed a category photo",
   "category.image_remove": "Removed a category photo",
@@ -55,6 +59,7 @@ const actionLabels: Record<string, string> = {
 function details(row: ActivityRow): string {
   const m = row.meta ?? {};
   if (row.action === "user.create") return `${m.email} as ${m.role}`;
+  if (row.action === "user.delete") return `${m.name} (${m.email})`;
   if (row.action === "user.role_change") return `${m.from} → ${m.to}`;
   if (row.action === "stock.adjust") return `${m.sku}: ${m.from} → ${m.to}${m.note ? ` (${m.note})` : ""}`;
   if (row.action === "inventory.threshold") return `${m.threshold} or fewer`;

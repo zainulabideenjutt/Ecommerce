@@ -52,14 +52,18 @@ test.describe('signed in as admin', () => {
     expect(errors).toEqual([]);
   });
 
-  test('adding a team member shows field errors for an empty form', async ({ page }) => {
+  test('adding a team member opens its own page, validates empty form, and navigates back', async ({ page }) => {
     await page.goto('/admin/users');
     await page.waitForLoadState('networkidle');
+    await page.getByRole('link', { name: 'Add team member' }).click();
+    await expect(page).toHaveURL(/\/admin\/users\/new$/);
+    await expect(page.getByRole('link', { name: 'Back to team' })).toBeVisible();
     await page.getByRole('button', { name: 'Add team member' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Add team member' });
-    await dialog.getByRole('button', { name: 'Add team member' }).click();
-    await expect(dialog.getByText('Enter a name')).toBeVisible();
-    await expect(dialog.getByText('Use at least 10 characters')).toBeVisible();
+    await expect(page.getByText('Enter a name')).toBeVisible();
+    await expect(page.getByText('Use at least 10 characters')).toBeVisible();
+    expect(await page.evaluate(noOverflow)).toBe(0);
+    await page.getByRole('link', { name: 'Back to team' }).click();
+    await expect(page).toHaveURL(/\/admin\/users$/);
   });
 });
 

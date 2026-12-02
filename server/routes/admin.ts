@@ -8,6 +8,7 @@ import { listActivity } from "../services/activity-log";
 import {
   createStaffUser,
   createStaffUserSchema,
+  deleteStaffUser,
   listStaffUsers,
   updateStaffUser,
   updateStaffUserSchema,
@@ -35,6 +36,18 @@ export const adminRoutes = new Hono<AdminEnv>()
         ipAddress: requestIp(c),
       });
       return c.json(updated, 200);
+    },
+  )
+  .delete(
+    "/users/:id",
+    requireAdmin,
+    validate("param", z.object({ id: z.string().min(1) })),
+    async (c) => {
+      await deleteStaffUser(getDb(), c.get("staff"), c.req.valid("param").id, {
+        headers: c.req.raw.headers,
+        ipAddress: requestIp(c),
+      });
+      return c.body(null, 204);
     },
   )
 

@@ -41,7 +41,7 @@ Top-level `app/` (UI only, no business rules), `server/` (all business rules: `r
 - Sanitize admin rich text on save; escape user content (NFR-7). Schema changes only via drizzle-kit migrations; never edit an applied one.
 
 ## Frontend (details in `docs/FRONTEND.md`)
-shadcn/ui only, mobile-first (375/768/1280, no horizontal scroll, 44px targets below `lg`). Light + dark themes; tokens only in `app/globals.css`, never hard-coded colours. No form modals (use `FormSheet`, inline or `Popover`; dialogs only for confirmations). Lucide icons one file each (`lucide-react/icons/<name>`). Strings through `t()`.
+shadcn/ui only, mobile-first (375/768/1280, no horizontal scroll, 44px targets below `lg`). Light + dark themes; tokens only in `app/globals.css`, never hard-coded colours. No form modals or side-drawer forms (all admin add/edit forms use dedicated `/new` and `/[id]` pages with a Back button and `loading.tsx` skeletons; `Popover` for quick edits; dialogs only for destructive confirmations). Lucide icons one file each (`lucide-react/icons/<name>`). Strings through `t()`.
 
 ## Decisions (`docs/PLAN.md` D1–D10)
 WhatsApp (+ email) for OTP and notifications, no SMS (D7). Payments: COD, JazzCash, Easypaisa only (D8). Free-delivery threshold uses subtotal before coupon (D6). Prices GST-inclusive by default (D10).

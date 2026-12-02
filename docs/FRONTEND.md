@@ -20,7 +20,7 @@ Order when they disagree: CLAUDE.md → frontend-design → ui-styling → desig
 - `Select` opens under its trigger (`position="popper"` default in `components/ui/select.tsx`).
 - shadcn `Button` has no default `type`: every non-submit button inside a `<form>` needs `type="button"` (Radix triggers already set it).
 - Admin layout: shadcn `Sidebar` (`components/admin/app-sidebar.tsx`). Forms: shadcn `Field` + TanStack Form via `FormField`, `OptionSelect`, `SwitchField`, `ChoiceChips` (`components/admin/fields.tsx`).
-- **No form modals.** Add/edit forms use `FormSheet` (right-side panel, full width on phones); small edits inline or in a `Popover` (stock adjust); quick adds inline (sizes/colours). Centred dialogs only for confirmations (`ConfirmDialog`).
+- **No form modals or side-drawer forms.** All admin add/edit flows (products, categories, brands, attributes, team) use dedicated pages (`/new`, `/[id]`) with a clear `BackBar` (`← Back to …`) and matching `loading.tsx` skeletons; small quick controls use inline inputs (quick attribute value add) or a `Popover` (stock adjust). Side sheets (`FormSheet`) are only for read-only panels like stock history. Centred dialogs only for destructive confirmations (`ConfirmDialog`).
 - Server components can render shadcn components but must not pass functions to them.
 - Icons: `import Menu from "lucide-react/icons/menu"`, never `from "lucide-react"` (lint blocks it; vinext can't optimize the barrel). `lucide-react` stays in `optimizeDeps.exclude`.
 - `/dev/ui` previews shared parts (404 in production). Add new shared parts to it.

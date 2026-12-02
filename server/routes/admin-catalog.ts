@@ -9,6 +9,7 @@ import {
   brandInputSchema,
   brandUpdateSchema,
   categoryInputSchema,
+  categoryReorderSchema,
   categoryUpdateSchema,
   productInputSchema,
   productListQuerySchema,
@@ -61,6 +62,9 @@ export const adminCatalogRoutes = new Hono<AdminEnv>()
   .get("/categories", canRead, (c) => c.json({ categories: taxonomy.listCategoryTree(getDb()) }, 200))
   .post("/categories", canEdit, validate("json", categoryInputSchema), (c) =>
     c.json(taxonomy.createCategory(getDb(), c.get("staff"), c.req.valid("json"), { ipAddress: requestIp(c) }), 201),
+  )
+  .patch("/categories/reorder", canEdit, validate("json", categoryReorderSchema), (c) =>
+    c.json({ categories: taxonomy.reorderCategories(getDb(), c.get("staff"), c.req.valid("json"), { ipAddress: requestIp(c) }) }, 200),
   )
   .patch("/categories/:id", canEdit, idParam, validate("json", categoryUpdateSchema), (c) =>
     c.json(

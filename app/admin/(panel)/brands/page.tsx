@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import Plus from "lucide-react/icons/plus";
 import { NoAccess, PageHeader } from "@/components/admin/admin-shell";
 import { BrandManager } from "@/components/admin/catalog/brand-manager";
+import { Button } from "@/components/ui/button";
 import { requireStaffPage } from "@/server/auth/page";
 import { getDb } from "@/server/db/client";
 import { listBrands } from "@/server/services/taxonomy";
@@ -13,7 +16,18 @@ export default async function BrandsPage() {
   if (staff.role !== "admin") return <NoAccess />;
   return (
     <>
-      <PageHeader title="Brands" description="Brands you sell. Shoppers can filter products by brand." />
+      <PageHeader
+        title="Brands"
+        description="Brands you sell. Shoppers can filter products by brand."
+        action={
+          <Button asChild>
+            <Link href="/admin/brands/new">
+              <Plus />
+              Add brand
+            </Link>
+          </Button>
+        }
+      />
       <BrandManager brands={listBrands(getDb())} />
     </>
   );
