@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import Banknote from "lucide-react/icons/banknote";
 import Check from "lucide-react/icons/check";
 import Copy from "lucide-react/icons/copy";
@@ -14,6 +15,7 @@ import Ruler from "lucide-react/icons/ruler";
 import ShoppingBag from "lucide-react/icons/shopping-bag";
 import Truck from "lucide-react/icons/truck";
 import { toast } from "sonner";
+import { addCartItem, getCartItemQuantity } from "@/client/cart-store";
 import { ProductCard } from "@/components/store/product-card";
 import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
 import { Badge } from "@/components/ui/badge";
@@ -92,6 +94,7 @@ function findVariantForSelection(
 }
 
 export function ProductDetail({ product, related }: ProductDetailProps) {
+  const router = useRouter();
   const initialVariant = React.useMemo(
     () => pickInitialVariant(product.variants),
     [product.variants],
@@ -185,13 +188,32 @@ export function ProductDetail({ product, related }: ProductDetailProps) {
   };
 
   const handleAddToCart = () => {
-    if (outOfStock) return;
-    toast.info(t("product.addedToCartSoon"));
+    if (outOfStock || !selectedVariant) return;
+    const existingQty = getCartItemQuantity(selectedVariant.id);
+    if (existingQty >= availableStock) {
+      toast.warning(t("cart.toast.maxInBag", { count: availableStock }));
+      return;
+    }
+    const result = addCartItem(selectedVariant.id, clampedQty, availableStock);
+    if (result.addedQuantity === 0) {
+      toast.warning(t("cart.toast.maxInBag", { count: availableStock }));
+      return;
+    }
+    toast.success(t("cart.toast.added", { name: product.name }), {
+      description: result.capped
+        ? t("product.qty.maxReached", { count: availableStock })
+        : undefined,
+      action: {
+        label: t("cart.toast.viewBag"),
+        onClick: () => router.push("/cart"),
+      },
+    });
   };
 
   const handleBuyNow = () => {
-    if (outOfStock) return;
-    toast.info(t("product.addedToCartSoon"));
+    if (outOfStock || !selectedVariant) return;
+    addCartItem(selectedVariant.id, clampedQty, availableStock);
+    router.push("/cart");
   };
 
   const handleWishlist = () => {

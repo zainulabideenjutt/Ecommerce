@@ -5,6 +5,7 @@ import { getAuth } from "./auth";
 import { handleError, handleNotFound } from "./lib/errors";
 import { trustedOrigins } from "./lib/origins";
 import { adminRoutes } from "./routes/admin";
+import { cartRoutes } from "./routes/cart";
 import { healthRoutes } from "./routes/health";
 import { storeRoutes } from "./routes/store";
 import { storefrontRoutes } from "./routes/storefront";
@@ -24,6 +25,7 @@ const app = new Hono()
   .all("/auth/*", (c) => getAuth().handler(c.req.raw))
   .route("/health", healthRoutes)
   .route("/store", storeRoutes)
+  .route("/cart", cartRoutes)
   .route("/admin", adminRoutes)
   .route("/", storefrontRoutes);
 

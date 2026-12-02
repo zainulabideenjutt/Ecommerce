@@ -1,5 +1,4 @@
 import Link from "next/link";
-import ShoppingBag from "lucide-react/icons/shopping-bag";
 import UserRound from "lucide-react/icons/user-round";
 import { Wordmark } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -8,29 +7,22 @@ import { t } from "@/i18n";
 import type { PublicStoreConfig } from "@/shared/settings";
 import type { StorefrontCategory } from "@/shared/storefront";
 import { AnnouncementBar } from "./announcement-bar";
+import { CartBagLink } from "./cart-bag-link";
 import { routes } from "./links";
 import { MegaMenu } from "./mega-menu";
 import { MobileMenu } from "./mobile-menu";
 import { SearchAutocomplete } from "./search-autocomplete";
 
-// FR-1.3. The bag count comes from the cart in Phase 6; until then it is 0 and the badge is hidden.
+// FR-1.3. The bag count updates live from the client guest cart store.
 export function SiteHeader({
   config,
   categories = [],
-  cartCount = 0,
 }: {
   config: PublicStoreConfig;
   categories?: StorefrontCategory[];
-  cartCount?: number;
 }) {
   const search = { label: t("header.searchLabel"), placeholder: t("header.searchPlaceholder") };
   const homeLabel = t("header.homeLabel", { name: config.store.name });
-  const bagLabel =
-    cartCount === 0
-      ? t("header.bagEmpty")
-      : cartCount === 1
-        ? t("header.bagOne")
-        : t("header.bagMany", { count: cartCount });
   return (
     <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/80">
       <AnnouncementBar deliveryMessage={config.delivery.message} openParcel={config.openParcelText} />
@@ -58,16 +50,7 @@ export function SiteHeader({
               <UserRound aria-hidden className="size-5" />
             </Link>
           </Button>
-          <Button variant="ghost" size="icon" asChild className="relative -me-2 lg:size-11">
-            <Link href={routes.cart} aria-label={bagLabel}>
-              <ShoppingBag aria-hidden className="size-5" />
-              {cartCount > 0 ? (
-                <span aria-hidden className="absolute top-1 end-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-sale px-1 text-[0.625rem] font-semibold text-destructive-foreground tabular-nums">
-                  {cartCount > 99 ? "99+" : cartCount}
-                </span>
-              ) : null}
-            </Link>
-          </Button>
+          <CartBagLink />
         </nav>
 
         <SearchAutocomplete idPrefix="header-search-mobile" action="/search" {...search} className="col-span-3 pt-1 lg:hidden" />
