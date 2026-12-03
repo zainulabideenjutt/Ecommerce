@@ -1,0 +1,213 @@
+"use client";
+
+import { useForm } from "@tanstack/react-form";
+import Info from "lucide-react/icons/info";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { parseRupees, rupeesText } from "@/client/admin-api";
+import { adminContentApi } from "@/client/admin-content";
+import { SaveBar } from "@/components/admin/content/save-bar";
+import { SwitchField } from "@/components/admin/fields";
+import { FormField } from "@/components/admin/form-field";
+import { useFormErrors } from "@/components/admin/catalog/use-form-errors";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { FieldGroup } from "@/components/ui/field";
+import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
+import { Spinner } from "@/components/ui/spinner";
+import { Textarea } from "@/components/ui/textarea";
+import { t } from "@/i18n";
+import { deliverySettingsPatchSchema, type DeliverySettings } from "@/shared/content";
+
+type Values = {
+  chargeEnabled: boolean;
+  freeAboveEnabled: boolean;
+  freeAboveAmount: string;
+  codEnabled: boolean;
+  codMaxOrderValue: string;
+  openParcelText: string;
+};
+
+// Client checks: rupee text → paisa, then the contract schema. Errors land on each field.
+function validate({ value }: { value: Values }) {
+  const fields: Record<string, string> = {};
+  const free = parseRupees(value.freeAboveAmount);
+  const max = parseRupees(value.codMaxOrderValue);
+  if (Number.isNaN(free) || free === 0) fields.freeAboveAmount = t("settings.ui.delivery.amountInvalid");
+  else if (value.freeAboveEnabled && free === null) fields.freeAboveAmount = t("settings.ui.delivery.freeAboveRequired");
+  if (Number.isNaN(max) || max === 0) fields.codMaxOrderValue = t("settings.ui.delivery.amountInvalid");
+  if (Object.keys(fields).length === 0) {
+    const parsed = deliverySettingsPatchSchema.safeParse(toPatch(value));
+    if (!parsed.success) for (const issue of parsed.error.issues) fields[String(issue.path[0] ?? "_")] ??= issue.message;
+  }
+  return Object.keys(fields).length ? { fields } : undefined;
+}
+
+function toPatch(v: Values) {
+  return {
+    chargeEnabled: v.chargeEnabled,
+    freeAboveEnabled: v.freeAboveEnabled,
+    freeAboveAmount: parseRupees(v.freeAboveAmount),
+    codEnabled: v.codEnabled,
+    codMaxOrderValue: parseRupees(v.codMaxOrderValue),
+    openParcelText: v.openParcelText,
+  };
+}
+
+// FR-A6.3 (partial): delivery charge on/off, free-delivery threshold, COD rules and the
+// open-parcel line. Per-zone rates arrive in Phase 13.
+export function DeliverySettingsForm({ settings }: { settings: DeliverySettings }) {
+  const router = useRouter();
+  const errors = useFormErrors();
+  const form = useForm({
+    defaultValues: {
+      chargeEnabled: settings.chargeEnabled,
+      freeAboveEnabled: settings.freeAboveEnabled,
+      freeAboveAmount: rupeesText(settings.freeAboveAmount),
+      codEnabled: settings.codEnabled,
+      codMaxOrderValue: rupeesText(settings.codMaxOrderValue),
+      openParcelText: settings.openParcelText,
+    } satisfies Values as Values,
+    validators: { onSubmit: validate },
+    onSubmit: async ({ value }) => {
+      errors.reset();
+      try {
+        await adminContentApi.updateDeliverySettings(toPatch(value));
+        toast.success(t("settings.ui.saved"));
+        router.refresh();
+      } catch (e) {
+        errors.fromError(e);
+      }
+    },
+  });
+
+  const rupees = (name: "freeAboveAmount" | "codMaxOrderValue", id: string, label: string, hint: string, disabled: boolean) => (
+    <form.Field name={name}>
+      {(field) => {
+        const errs = errors.errorsFor(name, field.state.meta.errors);
+        return (
+          <FormField id={id} label={label} hint={hint} errors={errs}>
+            <InputGroup data-disabled={disabled || undefined}>
+              <InputGroupAddon>
+                <InputGroupText>Rs.</InputGroupText>
+              </InputGroupAddon>
+              <InputGroupInput
+                id={id}
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="0"
+                disabled={disabled}
+                aria-invalid={errs.length > 0 || undefined}
+                aria-describedby={errs.length ? `${id}-error` : `${id}-hint`}
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.target.value)}
+              />
+            </InputGroup>
+          </FormField>
+        );
+      }}
+    </form.Field>
+  );
+
+  return (
+    <form
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        void form.handleSubmit();
+      }}
+      className="flex flex-col gap-6"
+    >
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>{t("settings.ui.delivery.chargeCard")}</h2>
+          </CardTitle>
+          <CardDescription>{t("settings.ui.delivery.chargeHint")}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <FieldGroup>
+            <p className="flex items-start gap-2 rounded-lg bg-info-soft px-3 py-2 text-sm text-info-soft-foreground">
+              <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
+              <span>{t("settings.ui.delivery.zonesNote")}</span>
+            </p>
+            <form.Field name="chargeEnabled">
+              {(field) => (
+                <SwitchField
+                  id="delivery-charge"
+                  label={t("settings.ui.delivery.charge")}
+                  hint={t("settings.ui.delivery.chargeFieldHint")}
+                  checked={field.state.value}
+                  onCheckedChange={field.handleChange}
+                />
+              )}
+            </form.Field>
+            <form.Subscribe selector={(s) => [s.values.chargeEnabled, s.values.freeAboveEnabled] as const}>
+              {([chargeEnabled, freeAboveEnabled]) => (
+                <>
+                  <form.Field name="freeAboveEnabled">
+                    {(field) => (
+                      <SwitchField
+                        id="delivery-free-above"
+                        label={t("settings.ui.delivery.freeAbove")}
+                        hint={t("settings.ui.delivery.freeAboveHint")}
+                        checked={field.state.value}
+                        disabled={!chargeEnabled}
+                        onCheckedChange={field.handleChange}
+                      />
+                    )}
+                  </form.Field>
+                  {rupees("freeAboveAmount", "delivery-free-amount", t("settings.ui.delivery.freeAboveAmount"), t("settings.ui.delivery.freeAboveAmountHint"), !chargeEnabled || !freeAboveEnabled)}
+                </>
+              )}
+            </form.Subscribe>
+          </FieldGroup>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>{t("settings.ui.delivery.codCard")}</h2>
+          </CardTitle>
+          <CardDescription>{t("settings.ui.delivery.codHint")}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <FieldGroup>
+            <form.Field name="codEnabled">
+              {(field) => (
+                <SwitchField id="delivery-cod" label={t("settings.ui.delivery.cod")} hint={t("settings.ui.delivery.codFieldHint")} checked={field.state.value} onCheckedChange={field.handleChange} />
+              )}
+            </form.Field>
+            <form.Subscribe selector={(s) => s.values.codEnabled}>
+              {(codEnabled) => rupees("codMaxOrderValue", "delivery-cod-max", t("settings.ui.delivery.codMax"), t("settings.ui.delivery.codMaxHint"), !codEnabled)}
+            </form.Subscribe>
+            <form.Field name="openParcelText">
+              {(field) => (
+                <FormField id="delivery-open-parcel" label={t("settings.ui.delivery.openParcel")} hint={t("settings.ui.delivery.openParcelHint")} errors={errors.errorsFor("openParcelText", field.state.meta.errors)}>
+                  <Textarea id="delivery-open-parcel" rows={2} maxLength={300} value={field.state.value} onBlur={field.handleBlur} onChange={(e) => field.handleChange(e.target.value)} />
+                </FormField>
+              )}
+            </form.Field>
+          </FieldGroup>
+        </CardContent>
+      </Card>
+
+      <SaveBar
+        formError={errors.formError}
+        idleText={t("content.ui.unsavedHint")}
+        submit={
+          <form.Subscribe selector={(s) => s.isSubmitting}>
+            {(isSubmitting) => (
+              <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting ? <Spinner /> : null}
+                {isSubmitting ? t("content.ui.saving") : t("settings.ui.save")}
+              </Button>
+            )}
+          </form.Subscribe>
+        }
+      />
+    </form>
+  );
+}

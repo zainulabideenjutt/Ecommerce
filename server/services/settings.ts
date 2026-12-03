@@ -1,6 +1,7 @@
 import { inArray } from "drizzle-orm";
-import type { Conn, DB } from "../db/client";
+import type { Conn } from "../db/client";
 import { settings } from "../db/schema";
+import { setCurrencyFormat } from "@/shared/money";
 import {
   settingDefinitions,
   settingKeys,
@@ -21,7 +22,14 @@ export function getSettings<K extends SettingKey>(db: Conn, keys: readonly K[] =
     const parsed = stored.has(key) ? definition.schema.safeParse(stored.get(key)) : undefined;
     (result as Record<string, unknown>)[key] = parsed?.success ? parsed.data : definition.default;
   }
+  applyCurrencyFormat(result);
   return result;
+}
+
+// formatPKR on the server follows the saved currency format (FR-A6.2): applied whenever it is read or saved.
+function applyCurrencyFormat(values: Partial<SettingValues>): void {
+  const format = values["store.currency_format"];
+  if (format) setCurrencyFormat(format);
 }
 
 export function getSetting<K extends SettingKey>(db: Conn, key: K): SettingValue<K> {
@@ -30,7 +38,7 @@ export function getSetting<K extends SettingKey>(db: Conn, key: K): SettingValue
 
 // Validates and stores settings. Throws (ZodError) on an invalid value.
 export function setSettings(
-  db: DB,
+  db: Conn,
   values: Partial<SettingValues>,
   options: { updatedBy?: string | null; now?: number } = {},
 ): void {
@@ -52,4 +60,5 @@ export function setSettings(
         .run();
     }
   });
+  applyCurrencyFormat(Object.fromEntries(parsed) as Partial<SettingValues>);
 }

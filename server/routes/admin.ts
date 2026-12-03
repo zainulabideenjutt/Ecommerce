@@ -4,9 +4,11 @@ import { requireAdmin, requirePermission, requireStaff, requestIp, type AdminEnv
 import { getDb } from "../db/client";
 import { validate } from "../lib/validate";
 import { adminCatalogRoutes } from "./admin-catalog";
+import { adminContentRoutes } from "./admin-content";
 import { adminHomeRoutes } from "./admin-home";
 import { adminOrderRoutes } from "./admin-orders";
 import { listActivity } from "../services/activity-log";
+import { getDashboard } from "../services/dashboard";
 import {
   createStaffUser,
   createStaffUserSchema,
@@ -23,6 +25,10 @@ export const adminRoutes = new Hono<AdminEnv>()
   .route("/", adminCatalogRoutes)
   .route("/", adminHomeRoutes)
   .route("/", adminOrderRoutes)
+  .route("/", adminContentRoutes)
+
+  // FR-A1.1/A1.2: Staff sees order figures only; sales are null for Staff.
+  .get("/dashboard", requirePermission("orders", "read"), (c) => c.json(getDashboard(getDb(), c.get("staff")), 200))
 
   .get("/users", requireAdmin, (c) => c.json({ users: listStaffUsers(getDb()) }, 200))
   .post("/users", requireAdmin, validate("json", createStaffUserSchema), async (c) => {

@@ -2,18 +2,23 @@
 
 import Activity from "lucide-react/icons/activity";
 import ChevronsUpDown from "lucide-react/icons/chevrons-up-down";
+import CircleHelp from "lucide-react/icons/circle-help";
+import FileText from "lucide-react/icons/file-text";
 import FolderTree from "lucide-react/icons/folder-tree";
 import Image from "lucide-react/icons/image";
 import LayoutDashboard from "lucide-react/icons/layout-dashboard";
 import LayoutGrid from "lucide-react/icons/layout-grid";
 import LogOut from "lucide-react/icons/log-out";
+import MessageSquare from "lucide-react/icons/message-square";
 import Package from "lucide-react/icons/package";
 import PackageMinus from "lucide-react/icons/package-minus";
 import Ruler from "lucide-react/icons/ruler";
 import ShieldX from "lucide-react/icons/shield-x";
 import ShoppingBag from "lucide-react/icons/shopping-bag";
+import Settings from "lucide-react/icons/settings";
 import Store from "lucide-react/icons/store";
 import Tag from "lucide-react/icons/tag";
+import Truck from "lucide-react/icons/truck";
 import Users from "lucide-react/icons/users";
 import { useEffect, useState, type ComponentType } from "react";
 import Link from "next/link";
@@ -42,12 +47,13 @@ import {
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { adminContentApi } from "@/client/admin-content";
 import { adminOrdersApi } from "@/client/admin-orders";
 import { authClient } from "@/client/auth-client";
 import { t, type MessageKey } from "@/i18n";
 
 type Role = "admin" | "staff";
-type Item = { href: string; labelKey: MessageKey; icon: ComponentType<{ className?: string }>; adminOnly?: boolean; pendingBadge?: boolean };
+type Item = { href: string; labelKey: MessageKey; icon: ComponentType<{ className?: string }>; adminOnly?: boolean; pendingBadge?: boolean; unreadBadge?: boolean };
 
 // Sections grow phase by phase (orders, settings…). Staff never see admin-only ones.
 const groups: Array<{ labelKey: MessageKey; items: Item[] }> = [
@@ -77,6 +83,21 @@ const groups: Array<{ labelKey: MessageKey; items: Item[] }> = [
     ],
   },
   {
+    labelKey: "content.ui.nav.group",
+    items: [
+      { href: "/admin/pages", labelKey: "content.ui.nav.pages", icon: FileText, adminOnly: true },
+      { href: "/admin/faqs", labelKey: "content.ui.nav.faqs", icon: CircleHelp, adminOnly: true },
+      { href: "/admin/messages", labelKey: "content.ui.nav.messages", icon: MessageSquare, adminOnly: true, unreadBadge: true },
+    ],
+  },
+  {
+    labelKey: "settings.ui.nav.group",
+    items: [
+      { href: "/admin/settings/store", labelKey: "settings.ui.nav.store", icon: Settings, adminOnly: true },
+      { href: "/admin/settings/delivery", labelKey: "settings.ui.nav.delivery", icon: Truck, adminOnly: true },
+    ],
+  },
+  {
     labelKey: "admin.group.team",
     items: [
       { href: "/admin/users", labelKey: "admin.nav.users", icon: Users, adminOnly: true },
@@ -102,16 +123,23 @@ export function AppSidebar({ name, email, role }: { name: string; email: string;
   const isActive = (href: string) => (href === "/admin" ? pathname === "/admin" : pathname.startsWith(href));
   // Pending-confirmation count for the Orders badge; refreshed on every navigation.
   const [pending, setPending] = useState(0);
+  const [unread, setUnread] = useState(0);
   useEffect(() => {
     let live = true;
     adminOrdersApi
       .pendingCount()
       .then((n) => live && setPending(n))
       .catch(() => undefined);
+    if (role === "admin") {
+      adminContentApi
+        .unreadCount()
+        .then((n) => live && setUnread(n))
+        .catch(() => undefined);
+    }
     return () => {
       live = false;
     };
-  }, [pathname]);
+  }, [pathname, role]);
 
   return (
     <Sidebar collapsible="icon">
@@ -163,6 +191,15 @@ export function AppSidebar({ name, email, role }: { name: string; email: string;
                           >
                             {pending}
                             <span className="sr-only">{t("adminOrders.ui.nav.pendingSr")}</span>
+                          </SidebarMenuBadge>
+                        ) : null}
+                        {item.unreadBadge && unread > 0 ? (
+                          <SidebarMenuBadge
+                            data-testid="messages-unread-badge"
+                            className="-translate-y-1/2 bg-brand-soft text-brand-soft-foreground peer-data-[size=default]/menu-button:top-1/2 peer-hover/menu-button:text-brand-soft-foreground peer-data-active/menu-button:text-brand-soft-foreground"
+                          >
+                            {unread}
+                            <span className="sr-only">{t("content.ui.nav.unreadSr")}</span>
                           </SidebarMenuBadge>
                         ) : null}
                       </SidebarMenuItem>

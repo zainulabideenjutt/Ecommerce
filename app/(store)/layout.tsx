@@ -1,3 +1,4 @@
+import { CurrencyFormatSync } from "@/components/store/content/currency-format";
 import { SiteFooter } from "@/components/store/site-footer";
 import { SiteHeader } from "@/components/store/site-header";
 import { getDb } from "@/server/db/client";
@@ -13,6 +14,7 @@ export default function StoreLayout({ children }: Readonly<{ children: React.Rea
   const categories = listPublicCategories(db);
   return (
     <div className="flex min-h-dvh flex-col">
+      <CurrencyFormatSync format={config.store.currencyFormat} />
       <a
         href="#main"
         className="sr-only z-50 rounded-md bg-primary px-4 py-3 text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2"

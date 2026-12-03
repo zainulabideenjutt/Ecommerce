@@ -33,11 +33,13 @@ test('admin adds a product with sizes, a photo and stock, then deletes it (FR-A2
   const press = (l: ReturnType<Page['getByRole']>) => (hasTouch ? l.tap() : l.click());
   // networkidle can come before hydration finishes on the first dev compile, so retry the open.
   await expect(async () => {
+    // Type-to-select: works however long the category list is (the option may be scrolled out of view).
     await press(page.getByRole('combobox', { name: 'Category' }));
-    await expect(page.getByRole('option', { name: 'E2E tests', exact: true })).toBeVisible({ timeout: 1500 });
-  }).toPass({ timeout: 20_000 });
-  await press(page.getByRole('option', { name: 'E2E tests', exact: true }));
-  await expect(page.getByRole('combobox', { name: 'Category' })).toContainText('E2E tests');
+    await expect(page.getByRole('listbox')).toBeVisible({ timeout: 1500 });
+    await page.keyboard.type('E2E tests');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('combobox', { name: 'Category' })).toContainText('E2E tests', { timeout: 1500 });
+  }).toPass({ timeout: 30_000 });
   await page.getByLabel('Price (Rs.)').fill('4999');
   await page.getByRole('switch', { name: /Comes in different sizes/ }).click();
   await page.getByRole('button', { name: 'M', exact: true }).click();

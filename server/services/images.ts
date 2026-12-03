@@ -17,6 +17,7 @@ import { getQueue, type Queue } from "../queue";
 import { drainSoon } from "../queue/drain";
 import { getStorage, type Storage } from "../storage";
 import { logActivity, type Actor } from "./activity-log";
+import { getSetting, setSettings } from "./settings";
 
 // Photo uploads (FR-A2.1, FR-A2.6, NFR-4). The request only checks the file, stores the
 // original and enqueues image.process; the job writes the WebP sizes.
@@ -37,7 +38,7 @@ interface Meta {
 
 export type ImageJobPayload =
   | { target: "product"; id: number }
-  | { target: "category" | "brand" | "banner" | "bannerMobile"; id: number; originalKey: string; storageKey: string };
+  | { target: "category" | "brand" | "banner" | "bannerMobile" | "logo"; id: number; originalKey: string; storageKey: string };
 
 const EXTENSIONS = ["jpg", "png", "webp", "avif"] as const;
 type Ext = (typeof EXTENSIONS)[number];
@@ -219,13 +220,14 @@ export async function copyProductImages(db: DB, fromId: number, toId: number, de
 
 // ── Category image, brand logo, and banner images ───────────────────────────
 
-type SingleTarget = "category" | "brand" | "banner" | "bannerMobile";
+type SingleTarget = "category" | "brand" | "banner" | "bannerMobile" | "logo";
 
 const SINGLE_FOLDER: Record<SingleTarget, string> = {
   category: "categories",
   brand: "brands",
   banner: "banners",
   bannerMobile: "banners",
+  logo: "store",
 };
 
 async function storeSingle(target: SingleTarget, id: number, file: UploadFile, deps: ImageDeps, prefix = "") {
@@ -238,6 +240,16 @@ async function storeSingle(target: SingleTarget, id: number, file: UploadFile, d
   await storage.put(originalKey, file.data);
   await queue.enqueue<ImageJobPayload>("image.process", { target, id, originalKey, storageKey: `${folder}/${id}/${name}` });
   drainSoon();
+}
+
+/** Store logo (FR-A6.2): the job saves the key to the "store.logo_key" setting. */
+export async function uploadStoreLogo(file: UploadFile, deps: ImageDeps = {}) {
+  await storeSingle("logo", 0, file, deps, "logo-");
+}
+
+/** Deletes the WebP sizes of a store logo that is no longer used. */
+export async function deleteStoreLogoFiles(key: string, deps: ImageDeps = {}) {
+  await removeFiles(deps.storage ?? getStorage(), sizeKeys("logo", key));
 }
 
 export async function setCategoryImage(db: DB, actor: Actor, categoryId: number, file: UploadFile, meta: Meta = {}, deps: ImageDeps = {}) {
@@ -380,6 +392,24 @@ export async function processImageJob(db: DB, payload: ImageJobPayload, deps: Im
       if (error instanceof BadImageError) return void setStatus({ status: "failed" });
       throw error;
     }
+    return;
+  }
+
+  if (payload.target === "logo") {
+    const input = await storage.get(payload.originalKey);
+    if (!input) return;
+    try {
+      await renderWebp(storage, input, payload.storageKey, IMAGE_SIZES.logo);
+    } catch (error) {
+      if (error instanceof BadImageError) return void (await storage.delete(payload.originalKey));
+      throw error;
+    }
+    const previous = getSetting(db, "store.logo_key");
+    setSettings(db, { "store.logo_key": payload.storageKey });
+    await removeFiles(storage, [
+      payload.originalKey,
+      ...(previous && previous !== payload.storageKey ? sizeKeys("logo", previous) : []),
+    ]);
     return;
   }
 

@@ -3,7 +3,9 @@ import { openDatabase, runMigrations, type DB } from "../server/db/client";
 import { seedFirstAdmin } from "../server/db/seed/admin";
 import { seedAttributes } from "../server/db/seed/attributes";
 import { seedCities } from "../server/db/seed/cities";
+import { seedFaqs } from "../server/db/seed/faqs";
 import { seedHomeSections } from "../server/db/seed/home-sections";
+import { seedSystemPages } from "../server/db/seed/pages";
 import { seedSettings } from "../server/db/seed/settings";
 import { env } from "../server/lib/env";
 
@@ -13,6 +15,8 @@ const seeders: Array<{ name: string; run: (db: DB) => unknown }> = [
   { name: "cities", run: seedCities },
   { name: "attributes", run: seedAttributes },
   { name: "home sections", run: seedHomeSections },
+  { name: "system pages", run: seedSystemPages },
+  { name: "faqs", run: seedFaqs },
   { name: "first admin", run: seedFirstAdmin },
 ];
 

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import UserRound from "lucide-react/icons/user-round";
-import { Wordmark } from "@/components/brand/logo";
+import { StoreLogo } from "@/components/store/content/store-logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
@@ -30,12 +30,12 @@ export function SiteHeader({
         <div className="flex items-center">
           <MobileMenu config={config} categories={categories} />
           <Link href={routes.home} className="hidden min-h-11 items-center rounded-md lg:inline-flex" aria-label={homeLabel}>
-            <Wordmark name={config.store.name} className="text-[1.875rem]" />
+            <StoreLogo store={config.store} className="text-[1.875rem]" />
           </Link>
         </div>
 
         <Link href={routes.home} className="inline-flex min-h-11 items-center rounded-md lg:hidden" aria-label={homeLabel}>
-          <Wordmark name={config.store.name} className="text-[1.75rem]" />
+          <StoreLogo store={config.store} className="text-[1.75rem]" imgClassName="h-9" />
         </Link>
 
         <SearchAutocomplete idPrefix="header-search-desktop" action="/search" {...search} className="hidden lg:block" />

@@ -9,6 +9,16 @@ const baseURL = `http://localhost:${PORT}`;
  * Uses the installed Google Chrome (channel: 'chrome'), so no browser download is needed.
  * Every flow runs at the three sizes the project must support: 375, 768 and 1280 px.
  */
+const SETTINGS_SPEC = /settings\.spec\.ts/;
+const viewports = [
+  {
+    name: 'mobile-375',
+    use: { ...devices['Desktop Chrome'], channel: 'chrome', viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true },
+  },
+  { name: 'tablet-768', use: { ...devices['Desktop Chrome'], channel: 'chrome', viewport: { width: 768, height: 1024 }, hasTouch: true } },
+  { name: 'desktop-1280', use: { ...devices['Desktop Chrome'], channel: 'chrome', viewport: { width: 1280, height: 800 } } },
+];
+
 export default defineConfig({
   testDir: './tests/e2e',
   /* Keep Playwright's output separate so it never wipes test-results/agent-browser/ */
@@ -33,21 +43,15 @@ export default defineConfig({
 
   projects: [
     { name: 'setup', testMatch: /auth\.setup\.ts/, use: { ...devices['Desktop Chrome'], channel: 'chrome' } },
-    {
-      name: 'mobile-375',
-      use: { ...devices['Desktop Chrome'], channel: 'chrome', viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true },
-      dependencies: ['setup'],
-    },
-    {
-      name: 'tablet-768',
-      use: { ...devices['Desktop Chrome'], channel: 'chrome', viewport: { width: 768, height: 1024 }, hasTouch: true },
-      dependencies: ['setup'],
-    },
-    {
-      name: 'desktop-1280',
-      use: { ...devices['Desktop Chrome'], channel: 'chrome', viewport: { width: 1280, height: 800 } },
-      dependencies: ['setup'],
-    },
+    // settings.spec.ts changes store-wide settings (name, currency format), so it runs only after
+    // every other spec has finished, in its own "-settings" projects.
+    ...viewports.map((v) => ({ name: v.name, use: v.use, dependencies: ['setup'], testIgnore: SETTINGS_SPEC })),
+    ...viewports.map((v) => ({
+      name: `${v.name}-settings`,
+      use: v.use,
+      testMatch: SETTINGS_SPEC,
+      dependencies: viewports.map((d) => d.name),
+    })),
   ],
 
   /* Run your local dev server before starting the tests. See https://playwright.dev/docs/test-webserver */

@@ -141,7 +141,8 @@ test("staff confirms a pending order via WhatsApp and moves it to delivered (FR-
   expect(await page.evaluate(noOverflow)).toBe(0);
 
   // Pending queue: call / WhatsApp links, then confirm via WhatsApp with a note.
-  await page.goto("/admin/orders/pending");
+  // The queue is oldest first and paged; leftover test orders can push ours past page 1, so search.
+  await page.goto(`/admin/orders/pending?q=${phone}`);
   await page.waitForLoadState("networkidle");
   await expect(page.getByRole("heading", { level: 1, name: "Pending confirmation" })).toBeVisible();
   const card = page.getByTestId(`pending-card-${number}`);

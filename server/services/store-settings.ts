@@ -1,0 +1,185 @@
+import { asc, eq } from "drizzle-orm";
+import type { z } from "zod";
+import { t } from "@/i18n";
+import type {
+  AdminCity,
+  cityPatchSchema,
+  DeliverySettings,
+  deliverySettingsPatchSchema,
+  StoreSettings,
+  storeSettingsPatchSchema,
+} from "@/shared/content";
+import type { SettingKey, SettingValues } from "@/shared/settings";
+import type { Conn, DB } from "../db/client";
+import { cities } from "../db/schema";
+import { notFound, validationError } from "../lib/errors";
+import { logActivity, type Actor } from "./activity-log";
+import { deleteStoreLogoFiles, uploadStoreLogo, type ImageDeps, type UploadFile } from "./images";
+import { getSettings, setSettings } from "./settings";
+import { logoUrl } from "./store-config";
+
+// Store and delivery settings, COD per city (FR-A6.2, FR-A6.3 without zones: Phase 13). Admin only.
+
+interface Meta {
+  ipAddress?: string | null;
+}
+
+const STORE_KEYS = {
+  name: "store.name",
+  tagline: "store.tagline",
+  phone: "store.phone",
+  whatsapp: "store.whatsapp",
+  email: "store.email",
+  address: "store.address",
+  facebook: "social.facebook",
+  instagram: "social.instagram",
+  tiktok: "social.tiktok",
+  youtube: "social.youtube",
+  currencyFormat: "store.currency_format",
+} as const satisfies Record<Exclude<keyof StoreSettings, "logoUrl">, SettingKey>;
+
+const DELIVERY_KEYS = {
+  chargeEnabled: "delivery.charge_enabled",
+  freeAboveEnabled: "delivery.free_above_enabled",
+  freeAboveAmount: "delivery.free_above_amount",
+  codEnabled: "payments.cod.enabled",
+  codMaxOrderValue: "cod.max_order_value",
+  openParcelText: "policy.open_parcel_text",
+} as const satisfies Record<keyof DeliverySettings, SettingKey>;
+
+/** Maps form fields to setting keys; "" becomes null (empty optional fields). */
+function toSettingValues(keys: Record<string, SettingKey>, patch: Record<string, unknown>): Partial<SettingValues> {
+  const values: Record<string, unknown> = {};
+  for (const [field, value] of Object.entries(patch)) {
+    if (value === undefined || !(field in keys)) continue;
+    values[keys[field]!] = value === "" && field !== "tagline" ? null : value;
+  }
+  return values as Partial<SettingValues>;
+}
+
+// ── Store (FR-A6.2) ─────────────────────────────────────────────────────────
+
+export function getStoreSettings(conn: Conn): StoreSettings {
+  const s = getSettings(conn, [...Object.values(STORE_KEYS), "store.logo_key"]);
+  return {
+    name: s["store.name"],
+    tagline: s["store.tagline"],
+    logoUrl: logoUrl(s["store.logo_key"]),
+    phone: s["store.phone"],
+    whatsapp: s["store.whatsapp"],
+    email: s["store.email"],
+    address: s["store.address"],
+    facebook: s["social.facebook"],
+    instagram: s["social.instagram"],
+    tiktok: s["social.tiktok"],
+    youtube: s["social.youtube"],
+    currencyFormat: s["store.currency_format"],
+  };
+}
+
+export function updateStoreSettings(
+  db: DB,
+  actor: Actor,
+  patch: z.output<typeof storeSettingsPatchSchema>,
+  meta: Meta = {},
+): StoreSettings {
+  const values = toSettingValues(STORE_KEYS, patch);
+  db.transaction((tx) => {
+    setSettings(tx, values, { updatedBy: actor.id });
+    logActivity(tx, actor, {
+      action: "settings.store",
+      entityType: "settings",
+      meta: { fields: Object.keys(patch) },
+      ipAddress: meta.ipAddress,
+    });
+  });
+  return getStoreSettings(db);
+}
+
+/** Stores the original and queues the WebP job; logoUrl changes once the job has run. */
+export async function setStoreLogo(db: DB, actor: Actor, file: UploadFile, meta: Meta = {}, deps: ImageDeps = {}): Promise<StoreSettings> {
+  await uploadStoreLogo(file, deps);
+  logActivity(db, actor, { action: "settings.store_logo_set", entityType: "settings", ipAddress: meta.ipAddress });
+  return getStoreSettings(db);
+}
+
+export async function removeStoreLogo(db: DB, actor: Actor, meta: Meta = {}, deps: ImageDeps = {}): Promise<StoreSettings> {
+  const previous = getSettings(db, ["store.logo_key"])["store.logo_key"];
+  if (previous) {
+    setSettings(db, { "store.logo_key": null }, { updatedBy: actor.id });
+    logActivity(db, actor, { action: "settings.store_logo_remove", entityType: "settings", ipAddress: meta.ipAddress });
+    await deleteStoreLogoFiles(previous, deps);
+  }
+  return getStoreSettings(db);
+}
+
+// ── Delivery and COD (FR-A6.3) ──────────────────────────────────────────────
+
+export function getDeliverySettings(conn: Conn): DeliverySettings {
+  const s = getSettings(conn, Object.values(DELIVERY_KEYS));
+  return {
+    chargeEnabled: s["delivery.charge_enabled"],
+    freeAboveEnabled: s["delivery.free_above_enabled"],
+    freeAboveAmount: s["delivery.free_above_amount"],
+    codEnabled: s["payments.cod.enabled"],
+    codMaxOrderValue: s["cod.max_order_value"],
+    openParcelText: s["policy.open_parcel_text"],
+  };
+}
+
+export function updateDeliverySettings(
+  db: DB,
+  actor: Actor,
+  patch: z.output<typeof deliverySettingsPatchSchema>,
+  meta: Meta = {},
+): DeliverySettings {
+  const next = { ...getDeliverySettings(db), ...Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)) };
+  if (next.freeAboveEnabled && next.freeAboveAmount === null) {
+    throw validationError({ freeAboveAmount: [t("content.server.freeAboveAmountRequired")] });
+  }
+  const values = toSettingValues(DELIVERY_KEYS, patch);
+  db.transaction((tx) => {
+    setSettings(tx, values, { updatedBy: actor.id });
+    logActivity(tx, actor, {
+      action: "settings.delivery",
+      entityType: "settings",
+      meta: { fields: Object.keys(patch) },
+      ipAddress: meta.ipAddress,
+    });
+  });
+  return getDeliverySettings(db);
+}
+
+// ── Cities: COD and active per city ─────────────────────────────────────────
+
+const citySelect = {
+  id: cities.id,
+  name: cities.name,
+  province: cities.province,
+  codEnabled: cities.codEnabled,
+  isActive: cities.isActive,
+};
+
+export function listAdminCities(conn: Conn): AdminCity[] {
+  return conn.select(citySelect).from(cities).orderBy(asc(cities.province), asc(cities.name)).all();
+}
+
+export function updateCity(db: DB, actor: Actor, id: number, patch: z.output<typeof cityPatchSchema>, meta: Meta = {}): AdminCity {
+  return db.transaction((tx) => {
+    const row = tx
+      .update(cities)
+      .set({ ...patch, updatedAt: Date.now() })
+      .where(eq(cities.id, id))
+      .returning(citySelect)
+      .get();
+    if (!row) throw notFound(t("content.server.cityNotFound"));
+    logActivity(tx, actor, {
+      action: "city.update",
+      entityType: "city",
+      entityId: String(id),
+      meta: { name: row.name, ...patch },
+      ipAddress: meta.ipAddress,
+    });
+    return row;
+  });
+}

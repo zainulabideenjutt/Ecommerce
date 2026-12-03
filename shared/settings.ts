@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CURRENCY_FORMATS, type CurrencyFormat } from "./content";
 import { pkMobileSchema } from "./phone";
 
 const optionalUrl = z.url().nullable();
@@ -13,6 +14,9 @@ export const settingDefinitions = {
   "store.whatsapp": { schema: pkMobileSchema.nullable(), default: null },
   "store.email": { schema: z.email().nullable(), default: null },
   "store.address": { schema: optionalText, default: null },
+  /** Image pipeline base key of the uploaded store logo (shared/images.ts "logo"). */
+  "store.logo_key": { schema: z.string().min(1).nullable(), default: null },
+  "store.currency_format": { schema: z.enum(CURRENCY_FORMATS), default: "Rs." as CurrencyFormat },
   "social.facebook": { schema: optionalUrl, default: null },
   "social.instagram": { schema: optionalUrl, default: null },
   "social.tiktok": { schema: optionalUrl, default: null },
@@ -52,6 +56,10 @@ export interface PublicStoreConfig {
     whatsappUrl: string | null;
     email: string | null;
     address: string | null;
+    /** Uploaded logo (WebP), or null to show the wordmark. */
+    logoUrl: string | null;
+    /** Call setCurrencyFormat(this) before rendering prices (shared/money.ts). */
+    currencyFormat: CurrencyFormat;
   };
   social: { facebook: string | null; instagram: string | null; tiktok: string | null; youtube: string | null };
   delivery: {

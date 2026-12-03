@@ -27,11 +27,17 @@ export const metadata: Metadata = { title: "Pending confirmation" };
 export default async function PendingOrdersPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requireStaffPage();
   const raw = await searchParams;
-  const parsed = adminOrderListQuerySchema.safeParse({ queue: "pending", page: raw.page });
+  const parsed = adminOrderListQuerySchema.safeParse({ queue: "pending", page: raw.page, q: raw.q || undefined });
   const query = parsed.success ? parsed.data : adminOrderListQuerySchema.parse({ queue: "pending" });
   const { orders, total, page, pageSize, pendingCount } = listAdminOrders(getDb(), query);
   const pages = Math.max(1, Math.ceil(total / pageSize));
-  const href = (p: number) => `/admin/orders/pending${p > 1 ? `?page=${p}` : ""}`;
+  const href = (p: number) => {
+    const qs = new URLSearchParams();
+    if (query.q) qs.set("q", query.q);
+    if (p > 1) qs.set("page", String(p));
+    const s = qs.toString();
+    return `/admin/orders/pending${s ? `?${s}` : ""}`;
+  };
 
   return (
     <>

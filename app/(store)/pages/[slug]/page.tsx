@@ -1,0 +1,38 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { RichHtml } from "@/components/store/content/rich-html";
+import { StorePageShell } from "@/components/store/orders/order-parts";
+import { t } from "@/i18n";
+import { getDb } from "@/server/db/client";
+import { findPublicPage } from "@/server/services/pages";
+import { formatDate } from "@/shared/format";
+
+type Props = { params: Promise<{ slug: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const page = findPublicPage(getDb(), (await params).slug);
+  // notFound() here (before streaming starts) keeps a real 404 status despite loading.tsx.
+  if (!page) notFound();
+  return {
+    title: page.metaTitle || page.title,
+    description: page.metaDescription || undefined,
+    alternates: { canonical: `/pages/${page.slug}` },
+  };
+}
+
+// FR-11.1: About us, policies and any other page written in admin.
+export default async function StaticPage({ params }: Props) {
+  const page = findPublicPage(getDb(), (await params).slug);
+  if (!page) notFound();
+  return (
+    <StorePageShell crumbs={[{ label: page.title }]}>
+      <article className="flex flex-col gap-6">
+        <header className="flex flex-col gap-1">
+          <h1 className="font-heading text-2xl font-semibold tracking-tight sm:text-3xl">{page.title}</h1>
+          <p className="text-sm text-muted-foreground">{t("content.ui.store.lastUpdated", { date: formatDate(page.updatedAt) })}</p>
+        </header>
+        <RichHtml html={page.bodyHtml} testId="page-body" />
+      </article>
+    </StorePageShell>
+  );
+}

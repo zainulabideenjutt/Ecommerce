@@ -72,6 +72,21 @@ const actionLabels: Record<string, string> = {
   "order.edit": "Edited an order",
   "blacklist.add": "Blacklisted a phone number",
   "blacklist.remove": "Removed a number from the blacklist",
+  "page.create": "Added a page",
+  "page.update": "Edited a page",
+  "page.delete": "Deleted a page",
+  "faq.create": "Added an FAQ",
+  "faq.update": "Edited an FAQ",
+  "faq.delete": "Deleted an FAQ",
+  "faq.reorder": "Reordered FAQs",
+  "contact_message.read": "Marked a message read",
+  "contact_message.unread": "Marked a message unread",
+  "contact_message.delete": "Deleted a message",
+  "settings.store": "Changed store settings",
+  "settings.store_logo_set": "Changed the store logo",
+  "settings.store_logo_remove": "Removed the store logo",
+  "settings.delivery": "Changed delivery settings",
+  "city.update": "Changed a city",
 };
 
 function details(row: ActivityRow): string {
@@ -91,6 +106,17 @@ function details(row: ActivityRow): string {
     return `#${row.entityId ?? ""}${typeof extra === "string" && extra ? ` (${extra})` : ""}`;
   }
   if (row.action.startsWith("blacklist.")) return `${m.phone ?? row.entityId ?? ""}${typeof m.reason === "string" && m.reason ? ` (${m.reason})` : ""}`;
+  if (row.action.startsWith("faq.") && typeof m.question === "string") return m.question;
+  if (row.action === "settings.store" || row.action === "settings.delivery") {
+    return Array.isArray(m.fields) ? m.fields.join(", ") : "";
+  }
+  if (row.action === "city.update") {
+    const parts = [
+      typeof m.codEnabled === "boolean" ? `COD ${m.codEnabled ? "on" : "off"}` : "",
+      typeof m.isActive === "boolean" ? (m.isActive ? "active" : "inactive") : "",
+    ].filter(Boolean);
+    return `${m.name ?? ""}${parts.length ? ` (${parts.join(", ")})` : ""}`;
+  }
   if (typeof m.name === "string") return m.name;
   if (typeof m.title === "string") return m.title;
   return "";

@@ -3,7 +3,21 @@
  * Formatting happens only at display time.
  */
 
+import type { CurrencyFormat } from "./content";
+
 const grouping = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+
+// FR-A6.2: the store's currency prefix. The server applies the saved setting; the client
+// applies PublicStoreConfig.store.currencyFormat before any price renders.
+let currencyPrefix: CurrencyFormat = "Rs.";
+
+export function setCurrencyFormat(format: CurrencyFormat): void {
+  currencyPrefix = format;
+}
+
+export function getCurrencyFormat(): CurrencyFormat {
+  return currencyPrefix;
+}
 
 /** Converts a rupee amount (e.g. 1499.5) to integer paisa (149950). */
 export function rupeesToPaisa(rupees: number): number {
@@ -19,7 +33,7 @@ export function paisaToRupees(paisa: number): number {
 
 /**
  * Formats paisa as PKR for display: 149900 → "Rs. 1,499", 149950 → "Rs. 1,499.50",
- * -5000 → "-Rs. 50".
+ * -5000 → "-Rs. 50". The prefix follows setCurrencyFormat ("Rs.", "Rs", "PKR", "₨").
  */
 export function formatPKR(paisa: number): string {
   assertPaisa(paisa);
@@ -28,7 +42,7 @@ export function formatPKR(paisa: number): string {
   const rupees = Math.floor(abs / 100);
   const rest = abs % 100;
   const fraction = rest === 0 ? "" : `.${String(rest).padStart(2, "0")}`;
-  return `${sign}Rs. ${grouping.format(rupees)}${fraction}`;
+  return `${sign}${currencyPrefix} ${grouping.format(rupees)}${fraction}`;
 }
 
 function assertPaisa(paisa: number): void {

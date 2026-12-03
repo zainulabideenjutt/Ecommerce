@@ -103,8 +103,8 @@ async function getSeededAttributes(request: APIRequestContext): Promise<SeededAt
     }>;
   }>(request, "GET", "/api/admin/attributes");
 
-  const sizeAttr = attributes.find((a) => a.kind === "size" || a.slug === "size");
-  const colorAttr = attributes.find((a) => a.kind === "color" || a.slug === "colour");
+  const sizeAttr = (attributes.find((a) => a.slug === "size") ?? attributes.find((a) => a.kind === "size"));
+  const colorAttr = (attributes.find((a) => a.slug === "colour") ?? attributes.find((a) => a.kind === "color"));
   const sizeM = sizeAttr?.values.find((v) => v.slug === "m");
   const sizeL = sizeAttr?.values.find((v) => v.slug === "l");
   const colorBlack = colorAttr?.values.find((v) => v.slug === "black");

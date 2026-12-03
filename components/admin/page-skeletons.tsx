@@ -13,27 +13,6 @@ function PageHeaderSkeleton({ withAction = true }: { withAction?: boolean }) {
   );
 }
 
-export function DashboardSkeleton() {
-  return (
-    <div role="status" aria-label="Loading dashboard" className="flex flex-col gap-6">
-      <PageHeaderSkeleton withAction={false} />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {[0, 1, 2].map((i) => (
-          <Card key={i}>
-            <CardHeader className="gap-2">
-              <Skeleton className="h-4 w-28" />
-              <Skeleton className="h-7 w-20" />
-            </CardHeader>
-            <CardContent>
-              <Skeleton className="h-4 w-44" />
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export function TablePageSkeleton({
   withSearch = false,
   withAction = true,

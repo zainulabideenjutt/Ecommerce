@@ -34,7 +34,7 @@ test.describe('signed in as admin', () => {
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('/admin');
     await page.waitForLoadState('networkidle');
-    await expect(page.getByRole('heading', { level: 1, name: /^Welcome/ })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
 
     // The shadcn sidebar is a sheet below 768px.
     if ((viewport?.width ?? 0) < 768) await page.getByRole('button', { name: 'Toggle admin menu' }).click();
@@ -74,7 +74,7 @@ test('admin can sign out (own session, desktop only)', async ({ page }, testInfo
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: /^Welcome/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
   await page.getByRole('button', { name: /^Account:/ }).click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/admin\/login$/);

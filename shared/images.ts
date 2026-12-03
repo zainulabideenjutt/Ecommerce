@@ -6,6 +6,7 @@ export const IMAGE_SIZES = {
   brand: [320],
   banner: [640, 1280, 1920],
   bannerMobile: [375, 768],
+  logo: [160, 320],
 } as const;
 export type ImageTarget = keyof typeof IMAGE_SIZES;
 

@@ -1,4 +1,5 @@
 import type { DB } from "../db/client";
+import { imageSources } from "@/shared/images";
 import { formatPKR } from "@/shared/money";
 import { normalizePkMobile } from "@/shared/phone";
 import { PAYMENT_METHODS, type PublicStoreConfig } from "@/shared/settings";
@@ -22,6 +23,10 @@ export function whatsappUrl(number: string | null): string | null {
   return normalized ? `https://wa.me/${normalized.slice(1)}` : null;
 }
 
+export function logoUrl(key: string | null): string | null {
+  return key ? imageSources(key, "logo").src : null;
+}
+
 export function getPublicStoreConfig(db: DB): PublicStoreConfig {
   const s = getSettings(db);
   const delivery = {
@@ -38,6 +43,8 @@ export function getPublicStoreConfig(db: DB): PublicStoreConfig {
       whatsappUrl: whatsappUrl(s["store.whatsapp"]),
       email: s["store.email"],
       address: s["store.address"],
+      logoUrl: logoUrl(s["store.logo_key"]),
+      currencyFormat: s["store.currency_format"],
     },
     social: {
       facebook: s["social.facebook"],

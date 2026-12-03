@@ -6,6 +6,7 @@ import { handleError, handleNotFound } from "./lib/errors";
 import { trustedOrigins } from "./lib/origins";
 import { adminRoutes } from "./routes/admin";
 import { cartRoutes } from "./routes/cart";
+import { contentRoutes } from "./routes/content";
 import { healthRoutes } from "./routes/health";
 import { checkoutRoutes, orderRoutes } from "./routes/orders";
 import { storeRoutes } from "./routes/store";
@@ -30,6 +31,7 @@ const app = new Hono()
   .route("/checkout", checkoutRoutes)
   .route("/orders", orderRoutes)
   .route("/admin", adminRoutes)
+  .route("/", contentRoutes)
   .route("/", storefrontRoutes);
 
 app.onError(handleError);

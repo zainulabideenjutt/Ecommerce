@@ -1,5 +1,5 @@
-import { DashboardSkeleton } from "@/components/admin/page-skeletons";
+import { DashboardPageSkeleton } from "@/components/admin/dashboard/stat-card";
 
 export default function AdminLoading() {
-  return <DashboardSkeleton />;
+  return <DashboardPageSkeleton />;
 }
