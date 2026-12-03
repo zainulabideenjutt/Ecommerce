@@ -18,6 +18,7 @@ import ShoppingBag from "lucide-react/icons/shopping-bag";
 import Settings from "lucide-react/icons/settings";
 import Store from "lucide-react/icons/store";
 import Tag from "lucide-react/icons/tag";
+import Tags from "lucide-react/icons/tags";
 import Truck from "lucide-react/icons/truck";
 import Users from "lucide-react/icons/users";
 import { useEffect, useState, type ComponentType } from "react";
@@ -72,6 +73,7 @@ const groups: Array<{ labelKey: MessageKey; items: Item[] }> = [
       { href: "/admin/categories", labelKey: "admin.nav.categories", icon: FolderTree, adminOnly: true },
       { href: "/admin/brands", labelKey: "admin.nav.brands", icon: Tag, adminOnly: true },
       { href: "/admin/attributes", labelKey: "admin.nav.attributes", icon: Ruler, adminOnly: true },
+      { href: "/admin/tags", labelKey: "admin.nav.tags", icon: Tags, adminOnly: true },
       { href: "/admin/inventory", labelKey: "admin.nav.inventory", icon: PackageMinus },
     ],
   },

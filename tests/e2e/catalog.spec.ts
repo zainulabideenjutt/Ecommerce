@@ -36,7 +36,7 @@ test('admin adds a product with sizes, a photo and stock, then deletes it (FR-A2
     // Type-to-select: works however long the category list is (the option may be scrolled out of view).
     await press(page.getByRole('combobox', { name: 'Category' }));
     await expect(page.getByRole('listbox')).toBeVisible({ timeout: 1500 });
-    await page.keyboard.type('E2E tests');
+    await page.keyboard.type('E2E tests', { delay: 60 });
     await page.keyboard.press('Enter');
     await expect(page.getByRole('combobox', { name: 'Category' })).toContainText('E2E tests', { timeout: 1500 });
   }).toPass({ timeout: 30_000 });

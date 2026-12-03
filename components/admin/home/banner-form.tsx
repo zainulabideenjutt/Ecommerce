@@ -297,7 +297,9 @@ export function BannerForm({ banner }: { banner?: AdminBannerRow }) {
             role={errors.formError ? "alert" : undefined}
             className={errors.formError ? "text-sm text-destructive" : "hidden text-sm text-muted-foreground sm:block"}
           >
-            {errors.formError ?? (banner ? "Changes are kept only after you save." : "Pick desktop and optional mobile photos, then save.")}
+            {errors.formError ?? (banner
+              ? "Photos save as soon as you pick them; other changes when you press Save. A banner shows on the store only once it has a desktop photo."
+              : "Pick a desktop photo (and an optional mobile one), then save. A banner shows on the store only once it has a desktop photo.")}
           </p>
           <div className="ms-auto flex items-center gap-2">
             <Button type="button" variant="outline" asChild>

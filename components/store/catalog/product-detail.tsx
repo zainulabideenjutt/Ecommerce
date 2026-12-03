@@ -213,7 +213,7 @@ export function ProductDetail({ product, related }: ProductDetailProps) {
   const handleBuyNow = () => {
     if (outOfStock || !selectedVariant) return;
     addCartItem(selectedVariant.id, clampedQty, availableStock);
-    router.push("/cart");
+    router.push("/checkout"); // FR-4.4: Buy now skips the bag
   };
 
   const handleWishlist = () => {

@@ -1,4 +1,4 @@
-import { asc, eq, max } from "drizzle-orm";
+import { and, asc, eq, isNotNull, max } from "drizzle-orm";
 import type { z } from "zod";
 import { imageSources, type ImageSources } from "@/shared/images";
 import type {
@@ -219,7 +219,8 @@ export function getStorefrontHome(conn: Conn, now = Date.now()): StorefrontHomeD
   const activeBanners: StorefrontBanner[] = conn
     .select()
     .from(banners)
-    .where(eq(banners.isActive, true))
+    // A banner without its desktop photo (not uploaded yet, or still processing) isn't shown.
+    .where(and(eq(banners.isActive, true), isNotNull(banners.imageKey)))
     .orderBy(asc(banners.sortOrder), asc(banners.id))
     .all()
     .map((b) => ({

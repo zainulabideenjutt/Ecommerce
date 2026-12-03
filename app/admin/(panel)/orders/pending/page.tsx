@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import CircleCheck from "lucide-react/icons/circle-check";
 import MessageCircle from "lucide-react/icons/message-circle";
 import Phone from "lucide-react/icons/phone";
+import Search from "lucide-react/icons/search";
 import ShieldX from "lucide-react/icons/shield-x";
 import Link from "next/link";
 import { PageHeader } from "@/components/admin/admin-shell";
@@ -12,6 +13,7 @@ import { Pager } from "@/components/admin/pager";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Input } from "@/components/ui/input";
 import { t } from "@/i18n";
 import { requireStaffPage } from "@/server/auth/page";
 import { getDb } from "@/server/db/client";
@@ -43,14 +45,29 @@ export default async function PendingOrdersPage({ searchParams }: { searchParams
     <>
       <PageHeader title={t("adminOrders.ui.pending.title")} description={t("adminOrders.ui.pending.description")} />
       <QueueTabs current="pending" pendingCount={pendingCount} />
+      {/* Plain GET form: works before hydration too. */}
+      <form action="/admin/orders/pending" method="get" role="search" className="mb-4 flex gap-2">
+        <Input
+          type="search"
+          name="q"
+          defaultValue={query.q ?? ""}
+          placeholder="Order number, name or phone"
+          aria-label="Search pending orders"
+          className="flex-1"
+        />
+        <Button type="submit" variant="outline">
+          <Search aria-hidden />
+          Search
+        </Button>
+      </form>
       {orders.length === 0 ? (
         <Empty className="border">
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <CircleCheck />
             </EmptyMedia>
-            <EmptyTitle>{t("adminOrders.ui.pending.emptyTitle")}</EmptyTitle>
-            <EmptyDescription>{t("adminOrders.ui.pending.emptyBody")}</EmptyDescription>
+            <EmptyTitle>{t(query.q ? "adminOrders.ui.pending.noMatchTitle" : "adminOrders.ui.pending.emptyTitle")}</EmptyTitle>
+            <EmptyDescription>{t(query.q ? "adminOrders.ui.pending.noMatchBody" : "adminOrders.ui.pending.emptyBody")}</EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : (

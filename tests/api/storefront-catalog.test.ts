@@ -1,8 +1,8 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { app } from "@/server/app";
 import { getDb } from "@/server/db/client";
-import { activityLog, products } from "@/server/db/schema";
+import { activityLog, banners, products } from "@/server/db/schema";
 import { seedAttributes } from "@/server/db/seed/attributes";
 import { seedHomeSections } from "@/server/db/seed/home-sections";
 import { seedSettings } from "@/server/db/seed/settings";
@@ -194,6 +194,9 @@ describe("public storefront API (FR-1.1, FR-1.2, FR-2.1–2.5, FR-4.1–4.7)", (
     await expectJson(await adminCall(admin, "POST", "/banners", { title: "Second Banner", linkUrl: "/men", sortOrder: 2, isActive: true }), 201);
     await expectJson(await adminCall(admin, "POST", "/banners", { title: "First Banner", linkUrl: "/fleece", sortOrder: 0, isActive: true }), 201);
     await expectJson(await adminCall(admin, "POST", "/banners", { title: "Hidden Banner", sortOrder: 1, isActive: false }), 201);
+    await expectJson(await adminCall(admin, "POST", "/banners", { title: "No Photo Yet", sortOrder: 3, isActive: true }), 201);
+    // Desktop photos for the two that should show; a banner without one stays off the store.
+    getDb().update(banners).set({ imageKey: "banners/test.webp" }).where(inArray(banners.title, ["First Banner", "Second Banner", "Hidden Banner"])).run();
 
     const home = await expectJson<StorefrontHomeData>(await app.request("/api/home"), 200);
     expect(home.banners.map((b) => b.title)).toEqual(["First Banner", "Second Banner"]);

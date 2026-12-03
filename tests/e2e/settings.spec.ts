@@ -95,13 +95,15 @@ test("admin changes store name and currency format and sees them on the storefro
   expect(errors).toEqual([]);
 });
 
-test("delivery settings page: fields, city search and a per-city COD switch (restored)", async ({ page }) => {
+test("delivery settings page: fields, city search and a per-city COD switch (restored)", async ({ page }, testInfo) => {
   test.setTimeout(90_000);
   const { cities } = (await (await page.request.get("/api/admin/cities")).json()) as {
     cities: Array<{ id: number; name: string; codEnabled: boolean; isActive: boolean }>;
   };
   // A small city nobody else's tests order to, so other specs aren't affected.
-  const city = cities.filter((c) => c.isActive && !["Lahore", "Karachi", "Islamabad", "Rawalpindi"].includes(c.name)).at(-1)!;
+  // Each screen size runs in parallel, so each gets its own city (otherwise they flip the same switch).
+  const slot = ["mobile", "tablet", "desktop"].findIndex((n) => testInfo.project.name.startsWith(n));
+  const city = cities.filter((c) => c.isActive && !["Lahore", "Karachi", "Islamabad", "Rawalpindi"].includes(c.name)).at(-1 - Math.max(slot, 0))!;
   try {
     await open(page, "/admin/settings/delivery");
     await expect(page.getByRole("heading", { level: 1, name: "Delivery settings" })).toBeVisible();

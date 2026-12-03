@@ -15,7 +15,7 @@ import {
   type tagUpdateSchema,
 } from "@/shared/catalog";
 import type { Conn, DB } from "../db/client";
-import { attributes, attributeValues, brands, categories, products, productTags, tags, variantOptionValues } from "../db/schema";
+import { attributes, attributeValues, brands, categories, products, productTags, productVariants, tags, variantOptionValues } from "../db/schema";
 import { AppError, conflict, notFound } from "../lib/errors";
 import { logActivity, type Actor } from "./activity-log";
 import { syncBrandProductsFts, syncCategoryProductsFts, syncTagProductsFts } from "./search";
@@ -295,6 +295,19 @@ export function listTags(db: Conn) {
   return db.select().from(tags).orderBy(asc(tags.name)).all();
 }
 
+/** Tags with how many live products carry each (admin Tags page). */
+export function listTagsWithCounts(db: Conn) {
+  return db
+    .select({ id: tags.id, name: tags.name, slug: tags.slug, productCount: sql<number>`count(${products.id})`.mapWith(Number) })
+    .from(tags)
+    .leftJoin(productTags, eq(productTags.tagId, tags.id))
+    .leftJoin(products, and(eq(products.id, productTags.productId), isNull(products.deletedAt)))
+    .groupBy(tags.id)
+    .orderBy(asc(tags.name))
+    .all();
+}
+export type TagWithCount = ReturnType<typeof listTagsWithCounts>[number];
+
 function getTag(db: Conn, id: number) {
   const row = db.select().from(tags).where(eq(tags.id, id)).get();
   if (!row) throw notFound("That tag doesn't exist.");
@@ -413,11 +426,26 @@ export function updateAttribute(db: DB, actor: Actor, id: number, input: In<type
   });
 }
 
+/** Variants of live (not deleted) products that use these values. */
 function valuesInUse(db: Conn, valueIds: number[]): number {
   if (valueIds.length === 0) return 0;
   return (
-    db.select({ n: count() }).from(variantOptionValues).where(inArray(variantOptionValues.attributeValueId, valueIds)).get()?.n ?? 0
+    db
+      .select({ n: count() })
+      .from(variantOptionValues)
+      .innerJoin(productVariants, eq(productVariants.id, variantOptionValues.variantId))
+      .innerJoin(products, eq(products.id, productVariants.productId))
+      .where(and(inArray(variantOptionValues.attributeValueId, valueIds), isNull(products.deletedAt)))
+      .get()?.n ?? 0
   );
+}
+
+/**
+ * Deleted products keep their variants for order history, but orders store their own size/colour
+ * label, so their option links can go when the option itself is deleted.
+ */
+function unlinkFromDeletedProducts(tx: Conn, valueIds: number[]) {
+  if (valueIds.length > 0) tx.delete(variantOptionValues).where(inArray(variantOptionValues.attributeValueId, valueIds)).run();
 }
 
 export function deleteAttribute(db: DB, actor: Actor, id: number, meta: Meta = {}) {
@@ -427,6 +455,7 @@ export function deleteAttribute(db: DB, actor: Actor, id: number, meta: Meta = {
     if (valuesInUse(tx, valueIds) > 0) {
       throw conflict("ATTRIBUTE_IN_USE", `Products use "${current.name}" options. Remove them from those products first.`);
     }
+    unlinkFromDeletedProducts(tx, valueIds);
     tx.delete(attributeValues).where(eq(attributeValues.attributeId, id)).run();
     tx.delete(attributes).where(eq(attributes.id, id)).run();
     logActivity(tx, actor, { action: "attribute.delete", entityType: "attribute", entityId: String(id), meta: { name: current.name }, ipAddress: meta.ipAddress });
@@ -509,6 +538,7 @@ export function deleteAttributeValue(db: DB, actor: Actor, attributeId: number, 
     if (valuesInUse(tx, [valueId]) > 0) {
       throw conflict("VALUE_IN_USE", `Some product variants use "${current.value}". Remove it from those variants first.`);
     }
+    unlinkFromDeletedProducts(tx, [valueId]);
     tx.delete(attributeValues).where(eq(attributeValues.id, valueId)).run();
     logActivity(tx, actor, { action: "attribute_value.delete", entityType: "attribute_value", entityId: String(valueId), meta: { value: current.value }, ipAddress: meta.ipAddress });
   });

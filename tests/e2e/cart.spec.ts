@@ -139,11 +139,13 @@ test("stock drop lowers the bag quantity with a warning; remove leads to the emp
     await page.goto(`/${f.categorySlug}/${f.productSlug}`);
     await page.waitForLoadState("networkidle");
 
-    // Pick 4 on the product page, then Buy now goes straight to the bag.
+    // Pick 4 on the product page, then Buy now adds them and goes straight to checkout.
     const pdpPlus = page.getByRole("button", { name: "Increase quantity" }).locator("visible=true").first();
     for (let i = 0; i < 3; i++) await pdpPlus.click();
     await visibleButton(page, "Buy now").click();
-    await expect(page).toHaveURL(/\/cart$/);
+    await expect(page).toHaveURL(/\/checkout$/);
+    await page.goto("/cart");
+    await page.waitForLoadState("networkidle");
     await expect(page.getByTestId("cart-line-total")).toHaveText("Rs. 13,996");
 
     // Stock drops to 2 behind the customer's back.

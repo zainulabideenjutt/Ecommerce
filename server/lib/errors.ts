@@ -43,6 +43,8 @@ export function handleError(err: Error, c: Context): Response {
     return c.json(errorBody(err.code, err.message, err.fields), err.status);
   }
   if (err instanceof HTTPException) {
+    // e.g. Hono csrf() rejecting a cross-site form post: same shape and wording as our own 403s.
+    if (err.status === 403) return c.json(errorBody("FORBIDDEN", t("errors.forbidden")), 403);
     return c.json(errorBody("HTTP_ERROR", err.message || "Request failed"), err.status);
   }
   console.error("[api] unhandled error", err);

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { DB } from "@/server/db/client";
 import { activityLog } from "@/server/db/schema";
-import { createProduct } from "@/server/services/products";
+import { createProduct, deleteProduct } from "@/server/services/products";
 import * as tx from "@/server/services/taxonomy";
 import { productInputSchema } from "@/shared/catalog";
 import { makeActor } from "../setup/catalog";
@@ -178,6 +178,32 @@ describe("attributes and values (FR-4.3)", () => {
     expect(err(() => tx.deleteAttribute(db, actor, size.id)).code).toBe("ATTRIBUTE_IN_USE");
     tx.deleteAttributeValue(db, actor, size.id, l.id);
     expect(tx.listAttributes(db)[0]!.values.map((v) => v.value)).toEqual(["M"]);
+  });
+
+  it("lists tags with live product counts", () => {
+    const cat = tx.createCategory(db, actor, { name: "Men" });
+    const winter = tx.createTag(db, actor, { name: "Winter" });
+    tx.createTag(db, actor, { name: "Unused" });
+    product(cat.id, { name: "A", slug: "a", tagIds: [winter.id] });
+    const gone = product(cat.id, { name: "B", slug: "b", tagIds: [winter.id] });
+    deleteProduct(db, actor, gone.id);
+    expect(tx.listTagsWithCounts(db).map((t) => [t.name, t.productCount])).toEqual([["Unused", 0], ["Winter", 1]]);
+  });
+
+  it("deletes a value or attribute once only deleted products used it", () => {
+    const cat = tx.createCategory(db, actor, { name: "Men" });
+    const size = tx.createAttribute(db, actor, { name: "Size", kind: "size" });
+    const m = tx.createAttributeValue(db, actor, size.id, { value: "M" });
+    const l = tx.createAttributeValue(db, actor, size.id, { value: "L" });
+    const gone = product(cat.id, { name: "Old", slug: "old", variants: [{ sku: "OLD-M", optionValueIds: [m.id] }, { sku: "OLD-L", optionValueIds: [l.id] }] });
+    const live = product(cat.id, { name: "Live", slug: "live", variants: [{ sku: "LIVE-L", optionValueIds: [l.id] }] });
+    deleteProduct(db, actor, gone.id);
+    tx.deleteAttributeValue(db, actor, size.id, m.id); // only the deleted product used M
+    expect(err(() => tx.deleteAttributeValue(db, actor, size.id, l.id)).code).toBe("VALUE_IN_USE"); // L is still live
+    expect(err(() => tx.deleteAttribute(db, actor, size.id)).code).toBe("ATTRIBUTE_IN_USE");
+    deleteProduct(db, actor, live.id);
+    tx.deleteAttribute(db, actor, size.id);
+    expect(tx.listAttributes(db)).toEqual([]);
   });
 
   it("404s a value that belongs to another attribute", () => {

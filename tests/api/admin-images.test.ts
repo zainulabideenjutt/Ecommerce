@@ -73,6 +73,7 @@ describe("photo upload API", () => {
     form.append("files", new File([(await photo(50, 50)) as BlobPart], "a.jpg", { type: "image/jpeg" }));
     const res = await app.request(`/api/admin/products/${productId}/images`, { method: "POST", body: form, headers: { cookie: admin, origin: "https://evil.example" } });
     expect(res.status).toBe(403);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe("FORBIDDEN"); // standard error shape
   });
 
   it("sets a category image and a brand logo", async () => {

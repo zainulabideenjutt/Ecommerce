@@ -75,7 +75,8 @@ export async function renderInvoicePdf(order: OrderDetail, storeName: string): P
   newline(10);
 
   // Columns: item | qty | unit price | GST % | GST | total
-  const cols = { qty: 330, unit: 400, pct: 440, gst: 495, total: right };
+  // Right edges, spaced for amounts up to "Rs. 99,999.99" (~65pt at 10pt Helvetica) without overlap.
+  const cols = { qty: 280, unit: 345, pct: 395, gst: 475, total: right };
   const header = () => {
     text("Item", MARGIN, { f: bold });
     text("Qty", cols.qty, { f: bold, right: true });

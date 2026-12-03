@@ -314,6 +314,25 @@ describe("listStorefrontProducts", () => {
     expect([p1.id, p2.id, p3.id, p4.id].every((id) => id > 0)).toBe(true);
   });
 
+  it("with inStock, a size/colour filter needs that variant itself in stock", () => {
+    addProduct({
+      name: "Navy Sold Out",
+      categoryId: menId,
+      price: 300_000,
+      variants: [
+        { sku: "NSO-M-BLK", optionValueIds: [opt.size.M!, opt.colour.Black!], stock: 5 },
+        { sku: "NSO-L-NVY", optionValueIds: [opt.size.L!, opt.colour.Navy!], stock: 0 },
+      ],
+    });
+    const names = (q: Parameters<typeof listStorefrontProducts>[1]) =>
+      listStorefrontProducts(db, q, NOW).items.map((p) => p.name).sort();
+    expect(names({ color: ["navy"] })).toEqual(["Navy Sold Out"]); // sold out, still listed without inStock
+    expect(names({ color: ["navy"], inStock: true })).toEqual([]);
+    expect(names({ size: ["l"], inStock: true })).toEqual([]);
+    expect(names({ size: ["l"], color: ["navy"], inStock: true })).toEqual([]);
+    expect(names({ color: ["black"], inStock: true })).toEqual(["Navy Sold Out"]);
+  });
+
   it("sorts by newest, price_asc, price_desc, and best_selling", () => {
     const a = addProduct({ name: "Alpha", price: 500_000, salePrice: 200_000, sku: "S-A" }); // effective 200k
     const b = addProduct({ name: "Beta", price: 350_000, sku: "S-B" }); // effective 350k

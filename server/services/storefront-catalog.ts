@@ -344,6 +344,8 @@ export function buildProductWhere(
 
   const sizeIds = opts.skipSize ? null : filters.sizeValueIds;
   const colorIds = opts.skipColor ? null : filters.colorValueIds;
+  // With "In stock" on, the matching size/colour variant itself must have stock (not just the product).
+  const variantStock = !opts.skipInStock && filters.inStock ? sql` AND pv.stock > 0` : sql``;
   if (sizeIds && colorIds) {
     clauses.push(
       sql`${products.id} IN (
@@ -351,7 +353,7 @@ export function buildProductWhere(
         FROM variant_option_values v1
         INNER JOIN variant_option_values v2 ON v2.variant_id = v1.variant_id
         INNER JOIN product_variants pv ON pv.id = v1.variant_id
-        WHERE pv.is_active = 1
+        WHERE pv.is_active = 1${variantStock}
           AND v1.attribute_value_id IN (${sql.join(sizeIds.map((v) => sql`${v}`), sql`, `)})
           AND v2.attribute_value_id IN (${sql.join(colorIds.map((v) => sql`${v}`), sql`, `)})
       )`,
@@ -362,7 +364,7 @@ export function buildProductWhere(
         SELECT pv.product_id
         FROM variant_option_values vov
         INNER JOIN product_variants pv ON pv.id = vov.variant_id
-        WHERE pv.is_active = 1
+        WHERE pv.is_active = 1${variantStock}
           AND vov.attribute_value_id IN (${sql.join(sizeIds.map((v) => sql`${v}`), sql`, `)})
       )`,
     );
@@ -372,7 +374,7 @@ export function buildProductWhere(
         SELECT pv.product_id
         FROM variant_option_values vov
         INNER JOIN product_variants pv ON pv.id = vov.variant_id
-        WHERE pv.is_active = 1
+        WHERE pv.is_active = 1${variantStock}
           AND vov.attribute_value_id IN (${sql.join(colorIds.map((v) => sql`${v}`), sql`, `)})
       )`,
     );
