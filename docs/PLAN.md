@@ -56,7 +56,7 @@ Guest carts live in localStorage (TanStack DB local collection) and are priced b
 | `delivery_zones` | name (e.g. Same city, Major cities, Rest of Pakistan), fee, sort_order | — | S.1 | 2 |
 | `cities` | name, province, zone_id → delivery_zones (nullable), cod_enabled, is_active, sort_order | unique(name, province), idx(is_active). Seeded with Pakistani cities | 6, S.1, COD per city | 1 (seed list) |
 
-Delivery toggles (`delivery.charge_enabled` default **false**, `delivery.free_above_enabled`, `delivery.free_above_amount`, `delivery.default_zone_id`) live in `settings`.
+The return window (`returns.window_days`, default 7, 0–90 days after delivery; FR-R.4) is edited on the delivery settings page. Delivery toggles (`delivery.charge_enabled` default **false**, `delivery.free_above_enabled`, `delivery.free_above_amount`, `delivery.default_zone_id`) live in `settings`.
 
 ### 1.5 Coupons
 
@@ -90,9 +90,9 @@ Cancel restores stock. Customer/guest cancel only before `shipped` (FR-8.3). Leo
 | `order_items` | order_id → orders, product_id, variant_id, product_name, variant_label, sku, image_key (snapshots), unit_price (price actually charged), list_price, qty, line_total, gst_percent, line_tax | idx(order_id), idx(product_id) (top products / review eligibility) | 6, 8.2, A3.4, A7.1, 9.2 | 1 |
 | `order_status_history` | order_id, from_status, to_status, note, contact_method, actor_type (`customer`\|`guest`\|`staff`\|`admin`\|`system`\|`courier`), actor_user_id, actor_name | idx(order_id, created_at) | A3.2 | 1 |
 | `payments` | order_id, gateway, amount, status (`initiated`\|`paid`\|`failed`\|`refunded`), gateway_ref, raw_payload (json), verified_at | idx(order_id), unique(gateway, gateway_ref) | P.1–P.4 | 3 |
-| `refunds` | order_id, amount, method, reference_number, note, created_by | idx(order_id) | R.3, A3.5 | 3 |
+| `refunds` | order_id, amount, method (`jazzcash`\|`easypaisa`\|`bank_transfer`\|`cash`), reference_number, note, created_by, created_by_name | idx(order_id) | R.3, A3.5 | 3 |
 | `shipments` | order_id, courier (`leopards`), tracking_number, tracking_url, status (`booked`\|`in_transit`\|`delivered`\|`returning`\|`returned`\|`cancelled`), raw_status, weight_grams, cod_amount, special_instructions (includes open-parcel text), airway_bill_url, booked_by, booked_at, last_synced_at, received_back_at, received_back_by | idx(order_id), unique(courier, tracking_number), idx(status, last_synced_at) | S.4, S.5, R.1, R.2, A3.3, A3.5 | 3 |
-| `return_requests` | order_id, user_id (nullable), type (`return`\|`exchange`), reason, photo_storage_key, status (`requested`\|`approved`\|`rejected`\|`received`\|`completed`), admin_note, decided_by, decided_at | idx(order_id), idx(status, created_at) | R.4, R.5 | 3 |
+| `return_requests` | order_id, user_id (nullable), type (`return`\|`exchange`), reason (`wrong_size`\|`damaged`\|`not_as_described`\|`changed_mind`\|`other`), details, photo_storage_key (private, under `private/returns/`, served only to staff), status (`requested`\|`approved`\|`rejected`\|`received`\|`completed`), admin_note, decided_by, decided_by_name, decided_at, replacement_order_id → orders (nullable, D5) | idx(order_id), idx(status, created_at) | R.4, R.5 | 3 |
 | `return_request_items` | return_request_id, order_item_id, qty | PK both | R.4 | 3 |
 
 ### 1.7 Fraud control
@@ -196,7 +196,7 @@ Guest access: `X-Order-Token` header (token from localStorage) or token obtained
 | POST `/orders/:number/cancel` | G/C | Cancel before shipped; restores stock | 8.3 | 1 |
 | GET `/orders/:number/invoice.pdf` | G/C | Invoice PDF | T.2 | 1 |
 | GET `/me/orders` | C | My Orders list with status | 8.1 | 2 |
-| POST `/orders/:number/returns` | C/G | Return/exchange request within window, reason + photo | R.4 | 3 |
+| POST `/orders/:number/returns` | C/G (rate-limited) | Return/exchange request within window: multipart `data` (JSON: type, items, reason, details) + optional `photo` (JPG/PNG/WebP, 5 MB, stored privately as WebP) | R.4 | 3 |
 
 ### 2.6 Account (Better Auth + extras)
 
@@ -234,7 +234,7 @@ Guest access: `X-Order-Token` header (token from localStorage) or token obtained
 | GET `/orders/:id/airway-bill` | S | Airway bill PDF/link from Leopards | A3.3 | 3 |
 | POST `/orders/:id/received-back` | S | Mark parcel received → Returned, restore stock | R.2, A3.5 | 3 |
 | POST `/orders/:id/refunds` | S | Amount, method, reference → Refunded, notify | R.3, A3.5 | 3 |
-| GET `/returns` · POST `/returns/:id/approve` · POST `/returns/:id/reject` | S | Return requests | R.4, R.5 | 3 |
+| GET `/returns` · GET `/returns/:id` · GET `/returns/:id/photo` · POST `/returns/:id/approve` · POST `/returns/:id/reject` | S | Return requests (tabs, search), detail, private photo, decision with note | R.4, R.5 | 3 |
 | POST `/returns/:id/replacement-order` | S | For an approved exchange: create a Rs. 0 replacement order with chosen items (decision D5) | R.4, R.5 | 3 |
 | GET `/customers` · GET `/customers/:id` | A | List with orders count + total spent; history | A4.1 | 2 |
 | POST · DELETE `/customers/:id/block` | A | Block / unblock | A4.2 | 2 |
@@ -280,6 +280,7 @@ Guest access: `X-Order-Token` header (token from localStorage) or token obtained
 | `/orders/recent` | My recent orders (guest, from localStorage) | 6.3, 8.4 | 1 |
 | `/orders/track` | Track by order number + phone | 8.4 | 1 |
 | `/orders/[number]` | Order detail: status timeline, tracking, cancel, invoice, return request | 8.2, 8.3, R.4, T.2 | 1 |
+| `/orders/[number]/return` | Return or exchange request: items and quantity, reason, note, photo, days left in the window | R.4 | 3 |
 | `/account/login` · `/account/register` · `/account/forgot-password` · `/account/verify-phone` | Auth | 7.1–7.3 | 2 |
 | `/account` | Profile + change password | 7.4 | 2 |
 | `/account/orders` | My Orders | 8.1 | 2 |
@@ -302,7 +303,10 @@ Staff sees only: Dashboard (order cards, no sales), Orders, Returns, Blacklist (
 | `/admin/orders` | Orders table + filters + bulk book | S | A3.1, A3.3 | 1 |
 | `/admin/orders/pending` | Pending confirmation queue (call / WhatsApp buttons, confirm/cancel) | S | C.1, A3.1, A3.2 | 1 |
 | `/admin/orders/[id]` | Order detail: items, edit, status actions, history, customer stats, shipment, refund, invoice | S | A3.2–A3.5, C.3 | 1 |
-| `/admin/returns` | Return requests | S | R.4, R.5 | 3 |
+| `/admin/returns` | Return requests (tabs: requested, approved, rejected, completed, all; search) | S | R.4, R.5 | 3 |
+| `/admin/returns/[id]` | Request detail: items, reason, photo, approve/reject, next steps | S | R.4, R.5 | 3 |
+| `/admin/returns/[id]/replacement` | Create the Rs. 0 replacement order for an approved exchange | S | R.4, D5 | 3 |
+| `/admin/orders/[id]/refund` | Refund form (amount, method, reference, note) | S | R.3, A3.5 | 3 |
 | `/admin/products` · `/new` · `/[id]` | Product list / editor (variants, images drag-reorder, SEO) | A | A2.1–A2.3 | 1 |
 | `/admin/products/import` | CSV import/export | A | A2.5 | 4 |
 | `/admin/inventory` | Low stock | S | A2.4 | 1 |
@@ -328,7 +332,7 @@ Staff sees only: Dashboard (order cards, no sales), Orders, Returns, Blacklist (
 - **D3 Post-delivery returns on COD orders:** a COD order's `payment_status` becomes `paid` when it is marked Delivered. An approved, received-back return then uses the same refund form as online orders (Returned → Refunded).
 - **D4 URLs:** category at `/[category-slug]`, product at `/[category-slug]/[product-slug]`, static pages at `/pages/[slug]`. Category slugs may not use reserved route names.
 
-- **D5 Exchanges:** once an exchange request is approved, staff create a replacement order from the admin order page. It copies the customer and address, staff pick the replacement items, and it is priced at Rs. 0 (no delivery fee, no COD amount). It links back to the original order and still reserves stock and goes through the normal confirm → ship flow.
+- **D5 Exchanges:** once an exchange request is approved, staff create a replacement order from the return request page (`/admin/returns/[id]/replacement`). It copies the customer and address, staff pick the replacement items, and it is priced at Rs. 0 (no delivery fee, no COD amount). It links back to the original order and still reserves stock and goes through the normal confirm → ship flow.
 
 - **D6 Free-delivery threshold:** compared against the **original subtotal, before** the coupon discount.
 - **D7 WhatsApp instead of SMS:** OTP (FR-7.2, FR-7.3) and order notifications (FR-10.1/10.2) go out over **WhatsApp** (plus email where an address is given). There is no SMS channel. A `WhatsAppProvider` interface with a console/dev driver comes first; the real WhatsApp Business API driver is added once an account exists. Better Auth's phone-number plugin `sendOTP` hook calls the WhatsApp provider.

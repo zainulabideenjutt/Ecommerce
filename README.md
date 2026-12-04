@@ -1,10 +1,10 @@
 # Zain Wear
 
-A mobile-first online store for the Pakistan market, starting with tracksuits. Prices are in PKR, phone numbers use the +92 format, delivery is by Leopards Courier, and customers pay **cash on delivery** after checking the parcel. JazzCash and Easypaisa come later.
+A mobile-first online store for the Pakistan market, starting with tracksuits. Prices are in PKR, phone numbers use the +92 format, delivery is by Leopards Courier, and customers pay **cash on delivery** after checking the parcel, or online with JazzCash or Easypaisa.
 
 The storefront and the admin panel (`/admin`) are one app, built phase by phase with automated tests and a browser check at every step.
 
-> **Status:** Phases 0–5 of 21 built (project foundation, site shell, admin login and roles, catalog management, storefront catalog, search). See [Roadmap](#roadmap).
+> **Status:** Phases 0–12, 14 and 16 of 21 built: catalog, cart, COD checkout, order management, dashboard and content, customer accounts, notifications, coupons, JazzCash and Easypaisa, and returns, refunds and exchanges. Next: Phase 13 (delivery zones) and Phase 15 (Leopards Courier). See [Roadmap](#roadmap).
 
 ---
 
@@ -51,7 +51,7 @@ All versions are pinned exactly (no `^` or `~`, enforced by `.npmrc`). Upgrade v
 | Framework | [vinext](https://vinext.dev) (Next.js App Router API on Vite), React | vinext 1.4.7 · React 19.3.1 · Vite 8.4.0 |
 | UI | [shadcn/ui](https://ui.shadcn.com) (Radix) + Tailwind CSS v4 + [lucide](https://lucide.dev) icons | shadcn 4.23.1 · radix-ui 1.8.1 · Tailwind 4.3.5 |
 | Forms and tables | TanStack Form + Zod, TanStack Table | Form 1.33.6 · Table 9.3.1 · Zod 4.6.7 |
-| Client data | TanStack DB on TanStack Query (cart, wishlist; from Phase 6) | DB 1.0.0-rc.1.6 · Query 5.108.4 |
+| Client data | TanStack DB on TanStack Query (cart, wishlist) | DB 1.0.0-rc.1.6 · Query 5.108.4 |
 | API | [Hono](https://hono.dev) mounted at `/api`, with a typed RPC client | 4.13.23 |
 | Auth | [Better Auth](https://www.better-auth.com): email + password, admin plugin, argon2id hashes | 1.7.29 |
 | Database | SQLite (WAL mode) via [Drizzle ORM](https://orm.drizzle.team) + drizzle-kit migrations | Drizzle 1.0.0-rc.6 · better-sqlite3 13.2.0 |
@@ -95,6 +95,8 @@ Fill in `.env`:
 | `APP_ENCRYPTION_KEY` | `openssl rand -base64 32` (encrypts payment and courier keys stored in the database) |
 | `BETTER_AUTH_SECRET` | `openssl rand -base64 32` (signs sign-in sessions) |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | Your first admin account. The password needs at least 10 characters. |
+| `SMTP_URL`, `MAIL_FROM` | Optional. Email for order notifications (for example `smtps://user:password@smtp.example.com:465`). Leave empty to only log emails to the console. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional. Google sign-in for customers. |
 | `DATA_DIR` | Leave `./.data` for development. In production, point it **outside** the deploy folder. |
 
 > **Never set `NODE_ENV` in `.env`.** Vite sets it, and a development value breaks production builds.
@@ -166,8 +168,9 @@ Don't add `--adapter` to that command: it would bypass the Drizzle relations-v2 
 ```
 .
 ├── app/                         # Pages and route handlers (vinext App Router). No business rules here.
-│   ├── (store)/                 # Storefront: home page, /search, /[category] listing, /[category]/[product] detail, account placeholder
-│   ├── admin/                   # Admin panel: login/, (panel)/ dashboard, products, categories, brands, attributes, inventory, banners, home sections, team, activity log
+│   ├── (store)/                 # Storefront: home, /shop, /search, /[category], product pages, /cart, /order-received, /orders (detail, return), /account, /pages, /faqs, /contact
+│   ├── (checkout)/              # Checkout and the JazzCash / Easypaisa pay page
+│   ├── admin/                   # Admin panel: login/, (panel)/ dashboard, orders, returns, customers, blacklist, catalog, coupons, banners, home sections, pages, FAQs, messages, settings, team, activity log
 │   ├── api/[[...route]]/        # Mounts the Hono API at /api
 │   ├── uploads/[...key]/        # Serves uploaded files from UPLOADS_DIR
 │   ├── dev/ui/                  # Component preview (returns 404 in production)
@@ -177,10 +180,12 @@ Don't add `--adapter` to that command: it would bypass the Drizzle relations-v2 
 ├── server/                      # ALL business rules live here (NFR-15)
 │   ├── app.ts                   # Hono app: middleware + routes; exports AppType for the RPC client
 │   ├── routes/                  # Thin routers: validate → call a service → respond
-│   ├── services/                # Business logic (products, taxonomy, stock, images, settings, store config, team, activity log …)
+│   ├── services/                # Business logic (catalog, stock, orders, returns, coupons, payments, notifications, settings, team …)
 │   ├── auth/                    # Better Auth setup, roles and permissions, route/page guards
 │   ├── db/                      # Drizzle client, schema/, migrations/, seed/
 │   ├── lib/                     # env, error shape, validation, encryption, rate limiting
+│   ├── payments/                # PaymentGateway interface + JazzCash and Easypaisa classes
+│   ├── notify/                  # Email sender (Nodemailer SMTP) for notifications
 │   ├── queue/                   # Queue interface + SQLite driver + job handlers
 │   └── storage/                 # Storage interface + local disk driver
 ├── shared/                      # Code used by both server and browser: money, phone, settings, schemas
@@ -197,7 +202,7 @@ Don't add `--adapter` to that command: it would bypass the Drizzle relations-v2 
 │   ├── e2e/                     # Playwright: real browser at 375 / 768 / 1280 px
 │   └── setup/                   # Test helpers (test database, sign-in helpers)
 ├── scripts/                     # migrate.ts, seed.ts
-├── docs/                        # PLAN.md, PHASES.md
+├── docs/                        # PLAN.md, PHASES.md, FRONTEND.md, TESTING.md
 ├── worker.ts                    # Background job runner
 └── .claude/ , .agents/          # AI agent skills (see below)
 ```
@@ -217,6 +222,8 @@ Three layers, each with its own job:
 | Manual browser check | **agent-browser** | At the end of each phase, someone walks through the phase's steps in a real browser at all three sizes and saves screenshots to `test-results/agent-browser/phase-NN/`. |
 
 Every bug found gets a test so it can't come back. Before any upgrade of the pinned core packages, run the full suite.
+
+> After pulling new code, run `npm run db:migrate` before starting the dev server: new phases add tables (for example Phase 16 adds `return_requests`, `return_request_items` and `refunds`).
 
 > Sign-in is limited to 5 attempts per minute per IP address, in development too. If Playwright admin tests fail with "Too many sign-in attempts", wait a minute and run them again.
 
@@ -250,6 +257,7 @@ This project is built with [Claude Code](https://claude.com/claude-code). Skills
 | **ui-styling** | Building UI with shadcn/ui and Tailwind: picking and composing components. |
 | **design** | Brand assets (logo, banners, social images) when asked; not for screens. |
 | **agent-browser** | Driving a real Chrome for the per-phase browser checks and screenshots. Needs the `agent-browser` CLI. |
+| **Stitch skills** (`stitch-*`, `design-md`, `enhance-prompt`, `taste-design`, `shadcn-ui` …, in `.agents/skills/`) | Designing new screens in [Google Stitch](https://stitch.withgoogle.com) before any UI code is written, and turning those screens into components. See [`docs/FRONTEND.md`](docs/FRONTEND.md). |
 
 When skills disagree, the order is: CLAUDE.md → frontend-design → ui-styling → design.
 
@@ -276,8 +284,8 @@ The full list is in [`CLAUDE.md`](CLAUDE.md). The ones that matter most:
 | Role | Can do |
 | --- | --- |
 | **Admin** | Everything, including the Team page (add, re-role and disable accounts) and the Activity log |
-| **Staff** | Process orders and see stock (from later phases). No settings, reports, team or activity log. |
-| **Customer** | No admin access (customer accounts arrive in Phase 10) |
+| **Staff** | Process orders and returns, add numbers to the blacklist, see stock. No sales figures, settings, reports, team or activity log. |
+| **Customer** | No admin access. Customers can create a storefront account (phone verified by a WhatsApp code) to see their orders, addresses and wishlist, or check out as a guest. |
 
 - There's no public sign-up. Admins create Admin and Staff accounts on the **Team** page.
 - An admin can't change or disable their own account, and the store always keeps at least one active admin.
@@ -315,9 +323,9 @@ Hosting is decided later (see the requirements doc). Either way:
 
 | Stage | Phases | Status |
 | --- | --- | --- |
-| **1. Catalog, cart, COD checkout, basic admin** | 0 Foundation · 1 Design and site shell · 2 Admin login and roles · 3 Products admin · 4 Storefront catalog · 5 Search · 6 Cart · 7 COD checkout · 8 Order management · 9 Dashboard, content, settings | Phases 0–5 built |
-| **2. Accounts and marketing** | 10 Customer accounts (WhatsApp OTP) · 11 Notifications · 12 Coupons · 13 Delivery zones | — |
-| **3. Payments, courier, returns** | 14 JazzCash and Easypaisa · 15 Leopards Courier · 16 Returns, refunds, exchanges | — |
+| **1. Catalog, cart, COD checkout, basic admin** | 0 Foundation · 1 Design and site shell · 2 Admin login and roles · 3 Products admin · 4 Storefront catalog · 5 Search · 6 Cart · 7 COD checkout · 8 Order management · 9 Dashboard, content, settings | Built (stage gate passed) |
+| **2. Accounts and marketing** | 10 Customer accounts (WhatsApp OTP) · 11 Notifications · 12 Coupons · 13 Delivery zones | 10–12 built; 13 next |
+| **3. Payments, courier, returns** | 14 JazzCash and Easypaisa · 15 Leopards Courier · 16 Returns, refunds, exchanges | 14 and 16 built; 15 next |
 | **4. Launch** | 17 Reviews · 18 Reports and CSV · 19 SEO and analytics · 20 Launch hardening | — |
 
 **Not in v1** (by design): multi-vendor, native apps, loyalty points and gift cards, chat bots, AI recommendations, multi-currency, full Urdu translation.
