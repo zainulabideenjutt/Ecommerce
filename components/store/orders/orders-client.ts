@@ -3,6 +3,7 @@
 import { StoreApiError } from "@/client/orders-api";
 import { t } from "@/i18n";
 import { ORDER_TOKEN_HEADER, type CancelOrderResult, type OrderDetail } from "@/shared/orders";
+import type { PaymentPageState, PayOrderRequestInput, PayOrderResult } from "@/shared/payments";
 
 // M3 cross-device order client: accepts optional guest token (string | null) and sends
 // credentials: "include" so signed-in owners can view or cancel orders on any device, while
@@ -62,6 +63,24 @@ export function cancelOrder(
   return requestOrder<CancelOrderResult>(`/api/orders/${encodeURIComponent(orderNumber)}/cancel`, {
     method: "POST",
     json: { reason: reason ?? null },
+    token: token ?? null,
+  });
+}
+
+/** FR-P.3: the pay page's order and payment state. */
+export function fetchPaymentPage(
+  orderNumber: string,
+  token?: string | null,
+  signal?: AbortSignal,
+): Promise<{ order: OrderDetail; payment: PaymentPageState }> {
+  return requestOrder(`/api/checkout/orders/${encodeURIComponent(orderNumber)}/pay`, { token: token ?? null, signal });
+}
+
+/** Pay online (again) — returns the gateway form to post — or switch to Cash on Delivery. */
+export function startPayment(orderNumber: string, method: PayOrderRequestInput["method"], token?: string | null): Promise<PayOrderResult> {
+  return requestOrder<PayOrderResult>(`/api/checkout/orders/${encodeURIComponent(orderNumber)}/pay`, {
+    method: "POST",
+    json: { method },
     token: token ?? null,
   });
 }

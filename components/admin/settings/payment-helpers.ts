@@ -22,6 +22,9 @@ export interface PaymentFormValues {
   easypaisaSandbox: boolean;
   easypaisaStoreId: SecretFieldInput;
   easypaisaHashKey: SecretFieldInput;
+  easypaisaAccountNum: SecretFieldInput;
+  easypaisaUsername: SecretFieldInput;
+  easypaisaPassword: SecretFieldInput;
 }
 
 export const PAYMENT_COPY = {
@@ -65,6 +68,9 @@ export function initialPaymentFormValues(dto: AdminPaymentSettingsDTO): PaymentF
     easypaisaSandbox: dto.easypaisa.sandbox,
     easypaisaStoreId: emptySecretInput(),
     easypaisaHashKey: emptySecretInput(),
+    easypaisaAccountNum: emptySecretInput(),
+    easypaisaUsername: emptySecretInput(),
+    easypaisaPassword: emptySecretInput(),
   };
 }
 
@@ -87,6 +93,9 @@ export function buildPaymentSettingsPayload(values: PaymentFormValues): PaymentS
       sandbox: values.easypaisaSandbox,
       storeId: resolveSecretPayload(values.easypaisaStoreId),
       hashKey: resolveSecretPayload(values.easypaisaHashKey),
+      accountNum: resolveSecretPayload(values.easypaisaAccountNum),
+      username: resolveSecretPayload(values.easypaisaUsername),
+      password: resolveSecretPayload(values.easypaisaPassword),
     },
   };
 }
@@ -110,6 +119,12 @@ export const PAYMENT_API_TO_UI_FIELD: Record<string, keyof PaymentFormValues> = 
   easypaisaStoreId: "easypaisaStoreId",
   "easypaisa.hashKey": "easypaisaHashKey",
   easypaisaHashKey: "easypaisaHashKey",
+  "easypaisa.accountNum": "easypaisaAccountNum",
+  easypaisaAccountNum: "easypaisaAccountNum",
+  "easypaisa.username": "easypaisaUsername",
+  easypaisaUsername: "easypaisaUsername",
+  "easypaisa.password": "easypaisaPassword",
+  easypaisaPassword: "easypaisaPassword",
 };
 
 const PAYMENT_INLINE_FIELDS = new Set<keyof PaymentFormValues>([
@@ -119,6 +134,9 @@ const PAYMENT_INLINE_FIELDS = new Set<keyof PaymentFormValues>([
   "jazzcashIntegritySalt",
   "easypaisaStoreId",
   "easypaisaHashKey",
+  "easypaisaAccountNum",
+  "easypaisaUsername",
+  "easypaisaPassword",
 ]);
 
 export function validatePaymentForm({ value }: { value: PaymentFormValues }) {

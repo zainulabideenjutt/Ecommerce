@@ -111,6 +111,10 @@ describe("M5 Payment settings payload helpers", () => {
       storeIdSet: true,
       hashKeySet: true,
       storeIdMasked: "****5678",
+      accountNumSet: false,
+      accountNumMasked: null,
+      usernameSet: false,
+      passwordSet: false,
     },
   };
 
@@ -141,6 +145,9 @@ describe("M5 Payment settings payload helpers", () => {
       sandbox: false,
       storeId: "",
       hashKey: null,
+      accountNum: "",
+      username: "",
+      password: "",
     });
 
     // Validate against the server Zod schema: "" transforms to undefined (preserve), non-empty stays string, null stays null.
@@ -306,6 +313,10 @@ describe("M5 TanStack Form validation key alignment", () => {
       storeIdSet: false,
       hashKeySet: false,
       storeIdMasked: null,
+      accountNumSet: false,
+      accountNumMasked: null,
+      usernameSet: false,
+      passwordSet: false,
     },
   };
 

@@ -5,6 +5,7 @@ import { seedAttributes } from "../server/db/seed/attributes";
 import { seedCities } from "../server/db/seed/cities";
 import { seedFaqs } from "../server/db/seed/faqs";
 import { seedHomeSections } from "../server/db/seed/home-sections";
+import { seedNotificationTemplates } from "../server/db/seed/notification-templates";
 import { seedSystemPages } from "../server/db/seed/pages";
 import { seedSettings } from "../server/db/seed/settings";
 import { env } from "../server/lib/env";
@@ -17,6 +18,7 @@ const seeders: Array<{ name: string; run: (db: DB) => unknown }> = [
   { name: "home sections", run: seedHomeSections },
   { name: "system pages", run: seedSystemPages },
   { name: "faqs", run: seedFaqs },
+  { name: "notification templates", run: seedNotificationTemplates },
   { name: "first admin", run: seedFirstAdmin },
 ];
 

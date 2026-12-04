@@ -12,6 +12,7 @@ import { healthRoutes } from "./routes/health";
 import { meRoutes } from "./routes/me";
 import { checkoutRoutes, orderRoutes } from "./routes/orders";
 import { storeRoutes } from "./routes/store";
+import { paymentRoutes } from "./routes/payments";
 import { storefrontRoutes } from "./routes/storefront";
 
 /**
@@ -24,7 +25,11 @@ const app = new Hono()
   .use(secureHeaders())
   // Form-style posts (multipart photo uploads) must come from our own site. Checked against the
   // configured origins, not the request URL, which is http:// behind a TLS proxy.
-  .use(csrf({ origin: (origin) => trustedOrigins().includes(origin) }))
+  // Gateway returns/callbacks (/api/payments/*) are cross-site posts from JazzCash/Easypaisa: they skip
+  // csrf() and are trusted only after the gateway class verifies them (FR-P.2).
+  .use((c, next) =>
+    c.req.path.startsWith("/api/payments/") ? next() : csrf({ origin: (origin) => trustedOrigins().includes(origin) })(c, next),
+  )
   // Better Auth (www.better-auth.com/docs/integrations/hono): sign-in, sign-out, session.
   .route("/auth", authExtrasRoutes)
   .all("/auth/*", (c) => getAuth().handler(c.req.raw))
@@ -34,6 +39,7 @@ const app = new Hono()
   .route("/cart", cartRoutes)
   .route("/checkout", checkoutRoutes)
   .route("/orders", orderRoutes)
+  .route("/payments", paymentRoutes)
   .route("/admin", adminRoutes)
   .route("/", contentRoutes)
   .route("/", storefrontRoutes);

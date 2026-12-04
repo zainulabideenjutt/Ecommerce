@@ -1,13 +1,19 @@
 import { getDb } from "../db/client";
 import { processImageJob, type ImageJobPayload } from "../services/images";
+import type { ExpireUnpaidPayload } from "../services/orders";
+import { expireUnpaidOrders } from "../services/payments";
 import { processNotifySendJob, type NotifySendPayload } from "../services/whatsapp";
 import type { JobHandlers } from "./types";
 
 /**
  * Every job type the worker can run. Later phases add handlers here
- * (courier.sync, products.import, orders.expire_unpaid).
+ * (courier.sync, products.import).
  */
 export const jobHandlers: JobHandlers = {
   "image.process": (payload: ImageJobPayload) => processImageJob(getDb(), payload),
   "notify.send": (payload: NotifySendPayload) => processNotifySendJob(payload),
+  // D1: the job is queued for each online order 60 minutes ahead; it sweeps every overdue order.
+  "orders.expire_unpaid": (payload: ExpireUnpaidPayload) => {
+    expireUnpaidOrders(getDb(), Math.max(Date.now(), payload.dueAt ?? 0));
+  },
 };

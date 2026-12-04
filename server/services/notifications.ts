@@ -1,0 +1,185 @@
+import { and, asc, eq } from "drizzle-orm";
+import { formatPKR } from "@/shared/money";
+import {
+  DEFAULT_TEMPLATES,
+  NOTIFICATION_CHANNELS,
+  NOTIFICATION_EVENTS,
+  STATUS_EVENT,
+  renderTemplate,
+  type NotificationChannel,
+  type NotificationEvent,
+  type NotificationTemplateDTO,
+  type NotificationTemplateUpdateInput,
+  type NotificationVars,
+} from "@/shared/notifications";
+import type { OrderStatus } from "@/shared/orders";
+import type { Conn, DB } from "../db/client";
+import { notificationTemplates } from "../db/schema";
+import { env } from "../lib/env";
+import { notFound, validationError } from "../lib/errors";
+import { getQueue } from "../queue";
+import { drainSoon } from "../queue/drain";
+import { logActivity, type Actor } from "./activity-log";
+import { getSetting } from "./settings";
+import type { NotifySendPayload } from "./whatsapp";
+
+// FR-10.1, FR-10.2, FR-A6.5, D7: order notifications from editable templates, sent through the queue.
+
+type TemplateRow = typeof notificationTemplates.$inferSelect;
+
+const ORDER: Record<string, number> = Object.fromEntries(
+  NOTIFICATION_EVENTS.flatMap((e, i) => NOTIFICATION_CHANNELS.map((c, j) => [`${e}:${c}`, i * 10 + j])),
+);
+
+function toDTO(row: TemplateRow): NotificationTemplateDTO {
+  return {
+    id: row.id,
+    event: row.event as NotificationEvent,
+    channel: row.channel as NotificationChannel,
+    subject: row.subject,
+    body: row.body,
+    isActive: row.isActive,
+    updatedAt: row.updatedAt,
+  };
+}
+
+/** Adds any missing event/channel rows with the default text. Existing rows (admin edits) are kept. */
+export function ensureNotificationTemplates(conn: Conn, now = Date.now()): number {
+  let created = 0;
+  for (const event of NOTIFICATION_EVENTS) {
+    for (const channel of NOTIFICATION_CHANNELS) {
+      const { subject, body } = DEFAULT_TEMPLATES[event][channel];
+      const res = conn
+        .insert(notificationTemplates)
+        .values({ event, channel, subject, body, isActive: true, createdAt: now, updatedAt: now })
+        .onConflictDoNothing()
+        .run();
+      created += res.changes;
+    }
+  }
+  return created;
+}
+
+export function listNotificationTemplates(db: DB): NotificationTemplateDTO[] {
+  ensureNotificationTemplates(db);
+  return db
+    .select()
+    .from(notificationTemplates)
+    .orderBy(asc(notificationTemplates.id))
+    .all()
+    .map(toDTO)
+    .sort((a, b) => (ORDER[`${a.event}:${a.channel}`] ?? 999) - (ORDER[`${b.event}:${b.channel}`] ?? 999));
+}
+
+export function getNotificationTemplate(db: DB, id: number): NotificationTemplateDTO {
+  const row = db.select().from(notificationTemplates).where(eq(notificationTemplates.id, id)).get();
+  if (!row) throw notFound("That message template was not found.");
+  return toDTO(row);
+}
+
+export function updateNotificationTemplate(
+  db: DB,
+  actor: Actor,
+  id: number,
+  input: NotificationTemplateUpdateInput,
+  meta: { ipAddress?: string | null; now?: number } = {},
+): NotificationTemplateDTO {
+  const now = meta.now ?? Date.now();
+  return db.transaction((tx) => {
+    const row = tx.select().from(notificationTemplates).where(eq(notificationTemplates.id, id)).get();
+    if (!row) throw notFound("That message template was not found.");
+    const isEmail = row.channel === "email";
+    const subject = isEmail ? (input.subject ?? row.subject) : "";
+    if (isEmail && !subject.trim()) throw validationError({ subject: ["Write a subject for the email."] });
+
+    const updated = tx
+      .update(notificationTemplates)
+      .set({
+        subject,
+        body: input.body ?? row.body,
+        isActive: input.isActive ?? row.isActive,
+        updatedBy: actor.id,
+        updatedAt: now,
+      })
+      .where(eq(notificationTemplates.id, id))
+      .returning()
+      .get();
+    if (!updated) throw notFound("That message template was not found.");
+
+    logActivity(
+      tx,
+      actor,
+      {
+        action: "notification_template.update",
+        entityType: "notification_template",
+        entityId: `${row.event}:${row.channel}`,
+        meta: { changed: Object.keys(input), isActive: updated.isActive },
+        ipAddress: meta.ipAddress,
+      },
+      now,
+    );
+    return toDTO(updated);
+  });
+}
+
+/** The saved template, or the default when its row is missing (e.g. an unseeded database). */
+function resolveTemplate(conn: Conn, event: NotificationEvent, channel: NotificationChannel) {
+  const row = conn
+    .select()
+    .from(notificationTemplates)
+    .where(and(eq(notificationTemplates.event, event), eq(notificationTemplates.channel, channel)))
+    .get();
+  return row ? { subject: row.subject, body: row.body, isActive: row.isActive } : { ...DEFAULT_TEMPLATES[event][channel], isActive: true };
+}
+
+export interface NotifiableOrder {
+  orderNumber: string;
+  customerName: string;
+  phone: string;
+  email: string | null;
+  grandTotal: number;
+}
+
+export function orderVars(conn: Conn, order: NotifiableOrder): NotificationVars {
+  return {
+    customer_name: order.customerName,
+    order_number: order.orderNumber,
+    order_total: formatPKR(order.grandTotal),
+    order_url: `${env().appUrl.replace(/\/$/, "")}/orders/track?number=${encodeURIComponent(order.orderNumber)}`,
+    store_name: getSetting(conn, "store.name"),
+  };
+}
+
+/**
+ * Queues one message per active channel for the event a status sends (WhatsApp always, email only when the
+ * order has an address). Statuses without an event send nothing. Call inside the transaction that changes the
+ * status: the job rows commit or roll back with it. Returns the number of jobs queued.
+ */
+export function notifyOrderStatus(conn: Conn, order: NotifiableOrder, status: OrderStatus): number {
+  const event = STATUS_EVENT[status];
+  if (!event) return 0;
+  const vars = orderVars(conn, order);
+  const queue = getQueue();
+  let queued = 0;
+
+  for (const channel of NOTIFICATION_CHANNELS) {
+    const to = channel === "whatsapp" ? order.phone : order.email;
+    if (!to) continue;
+    const template = resolveTemplate(conn, event, channel);
+    if (!template.isActive) continue;
+    const payload: NotifySendPayload = {
+      channel,
+      event,
+      to,
+      body: renderTemplate(template.body, vars),
+      ...(channel === "email" ? { subject: renderTemplate(template.subject, vars).replace(/[\r\n]+/g, " ").trim() } : {}),
+      template: event,
+      params: { orderNumber: order.orderNumber, status },
+    };
+    // SqliteQueue.enqueue inserts synchronously, so the row belongs to the caller's transaction.
+    void queue.enqueue<NotifySendPayload>("notify.send", payload).catch(() => {});
+    queued += 1;
+  }
+  if (queued) drainSoon();
+  return queued;
+}

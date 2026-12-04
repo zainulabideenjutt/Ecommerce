@@ -85,17 +85,21 @@ test.describe("Admin Payment Settings (AES-256-GCM) & Global Delivery/Checkout R
         const jcSecretPass = "JC-SECRET-987654";
         const jcSecretSalt = "JC-SALT-554433";
         const epHashKey = "EP-HASHKEY-112233";
+        const epApiPass = "EP-API-PASS-7788";
 
         const jcSwitch = page.getByRole("switch", { name: /Enable JazzCash/i });
         if ((await jcSwitch.getAttribute("aria-checked")) !== "true") await jcSwitch.click();
         await page.getByLabel("Merchant ID").fill("JC_MERCH_1234");
-        await page.getByLabel("Password").fill(jcSecretPass);
+        await page.getByLabel("Password", { exact: true }).fill(jcSecretPass);
         await page.getByLabel("Integrity Salt").fill(jcSecretSalt);
 
         const epSwitch = page.getByRole("switch", { name: /Enable Easypaisa/i });
         if ((await epSwitch.getAttribute("aria-checked")) !== "true") await epSwitch.click();
         await page.getByLabel("Store ID").fill("EP_STORE_5678");
         await page.getByLabel("Hash Key").fill(epHashKey);
+        await page.getByLabel("Account number").fill("EP_ACCOUNT_9911");
+        await page.getByLabel("API username").fill("ep-api-user");
+        await page.getByLabel("API password").fill(epApiPass);
 
         await page.getByRole("button", { name: "Save settings" }).click();
         await expect(page.getByText("Payment settings saved.")).toBeVisible();
@@ -114,7 +118,7 @@ test.describe("Admin Payment Settings (AES-256-GCM) & Global Delivery/Checkout R
         );
         const serializedApi = JSON.stringify(apiAfter);
 
-        for (const secret of [jcSecretPass, jcSecretSalt, epHashKey]) {
+        for (const secret of [jcSecretPass, jcSecretSalt, epHashKey, epApiPass]) {
           expect(html).not.toContain(secret);
           expect(bodyText).not.toContain(secret);
           expect(serializedApi).not.toContain(secret);
@@ -209,6 +213,9 @@ test.describe("Admin Payment Settings (AES-256-GCM) & Global Delivery/Checkout R
             sandbox: true,
             storeId: "EP_E2E_5678",
             hashKey: "EP_KEY_E2E",
+            accountNum: "EP_ACC_E2E",
+            username: "EP_USER_E2E",
+            password: "EP_PASS_E2E",
           },
         });
 

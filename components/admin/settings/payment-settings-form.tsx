@@ -185,6 +185,9 @@ export function PaymentSettingsForm({
         form.setFieldValue("jazzcashIntegritySalt", emptySecretInput());
         form.setFieldValue("easypaisaStoreId", emptySecretInput());
         form.setFieldValue("easypaisaHashKey", emptySecretInput());
+        form.setFieldValue("easypaisaAccountNum", emptySecretInput());
+        form.setFieldValue("easypaisaUsername", emptySecretInput());
+        form.setFieldValue("easypaisaPassword", emptySecretInput());
         toast.success(t("admin.settings.payments.saved"));
         router.refresh();
       } catch (err) {
@@ -194,7 +197,8 @@ export function PaymentSettingsForm({
   });
 
   const jcConfigured = dto.jazzcash.merchantIdSet && dto.jazzcash.passwordSet && dto.jazzcash.integritySaltSet;
-  const epConfigured = dto.easypaisa.storeIdSet && dto.easypaisa.hashKeySet;
+  const epConfigured =
+    dto.easypaisa.storeIdSet && dto.easypaisa.hashKeySet && dto.easypaisa.accountNumSet && dto.easypaisa.usernameSet && dto.easypaisa.passwordSet;
 
   return (
     <form
@@ -395,7 +399,51 @@ export function PaymentSettingsForm({
                   />
                 )}
               </form.Field>
+
+              <form.Field name="easypaisaAccountNum">
+                {(field) => (
+                  <SecretInputField
+                    id="payments-easypaisa-account-num"
+                    label={t("admin.settings.payments.easypaisaAccountNum")}
+                    type="text"
+                    isSet={dto.easypaisa.accountNumSet}
+                    masked={dto.easypaisa.accountNumMasked}
+                    fieldState={field.state.value}
+                    errors={errors.errorsFor("easypaisaAccountNum", field.state.meta.errors)}
+                    onChange={field.handleChange}
+                  />
+                )}
+              </form.Field>
+
+              <form.Field name="easypaisaUsername">
+                {(field) => (
+                  <SecretInputField
+                    id="payments-easypaisa-username"
+                    label={t("admin.settings.payments.easypaisaUsername")}
+                    type="text"
+                    isSet={dto.easypaisa.usernameSet}
+                    fieldState={field.state.value}
+                    errors={errors.errorsFor("easypaisaUsername", field.state.meta.errors)}
+                    onChange={field.handleChange}
+                  />
+                )}
+              </form.Field>
+
+              <form.Field name="easypaisaPassword">
+                {(field) => (
+                  <SecretInputField
+                    id="payments-easypaisa-password"
+                    label={t("admin.settings.payments.easypaisaPassword")}
+                    type="password"
+                    isSet={dto.easypaisa.passwordSet}
+                    fieldState={field.state.value}
+                    errors={errors.errorsFor("easypaisaPassword", field.state.meta.errors)}
+                    onChange={field.handleChange}
+                  />
+                )}
+              </form.Field>
           </div>
+          <p className="text-xs text-muted-foreground">{t("admin.settings.payments.easypaisaApiHint")}</p>
           <EncryptedNote>
             <form.Field name="easypaisaSandbox">
               {(field) => (

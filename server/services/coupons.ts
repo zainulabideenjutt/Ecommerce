@@ -1,4 +1,4 @@
-import { and, count, eq, or } from "drizzle-orm";
+import { and, count, eq, inArray, or } from "drizzle-orm";
 import { t } from "@/i18n";
 import type { CartQuoteLine } from "@/shared/cart";
 import type { AppliedCoupon } from "@/shared/coupons";
@@ -116,10 +116,8 @@ export function validateAndComputeCoupon(
     const lineProductIds = Array.from(new Set(input.lines.map((l) => l.productId)));
     const prodCategory = new Map<number, number>();
     if (lineProductIds.length > 0) {
-      for (const p of conn.select({ id: products.id, categoryId: products.categoryId }).from(products).all()) {
-        if (lineProductIds.includes(p.id)) {
-          prodCategory.set(p.id, p.categoryId);
-        }
+      for (const p of conn.select({ id: products.id, categoryId: products.categoryId }).from(products).where(inArray(products.id, lineProductIds)).all()) {
+        prodCategory.set(p.id, p.categoryId);
       }
     }
 
@@ -132,7 +130,7 @@ export function validateAndComputeCoupon(
     return {
       appliedCoupon: null,
       discountPaisa: 0,
-      error: "This coupon does not apply to the items in your bag.",
+      error: t("cart.coupon.error.notApplicable"),
     };
   }
 

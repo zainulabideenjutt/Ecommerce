@@ -1,4 +1,6 @@
+import type { NotificationEvent } from "@/shared/notifications";
 import { env } from "../lib/env";
+import { SmtpEmailProvider } from "../notify/smtp";
 
 // D7: Store notifications are strictly WhatsApp + Email (no SMS).
 // Swappable providers allow local dev/testing without paid external gateways.
@@ -42,7 +44,7 @@ export class ConsoleEmailProvider implements EmailProvider {
   async sendEmail(message: EmailMessage): Promise<void> {
     this.sent.push(message);
     if (env().nodeEnv !== "test") {
-      console.info(`[email:dev] to=${message.to} subject=${message.subject}`);
+      console.info(`[email:dev] to=${message.to} subject=${message.subject}\n${message.text}`);
     }
   }
 }
@@ -59,8 +61,12 @@ export function setWhatsAppProvider(provider: WhatsAppProvider | undefined): voi
   whatsappProvider = provider;
 }
 
+/** SMTP (Nodemailer) when SMTP_URL is set, else the console driver that only logs. */
 export function getEmailProvider(): EmailProvider {
-  emailProvider ??= new ConsoleEmailProvider();
+  if (!emailProvider) {
+    const { smtpUrl, mailFrom } = env();
+    emailProvider = smtpUrl ? new SmtpEmailProvider(smtpUrl, mailFrom ?? "Zain Wear <no-reply@localhost>") : new ConsoleEmailProvider();
+  }
   return emailProvider;
 }
 
@@ -103,12 +109,8 @@ export function clearDevResetTokens(): void {
 
 export type NotifyChannel = "whatsapp" | "email";
 
-export type NotifyEvent =
-  | "otp"
-  | "password_reset_otp"
-  | "password_reset"
-  | "order_received"
-  | "order_status";
+/** Account messages (OTP, password reset) plus the order events in shared/notifications.ts. */
+export type NotifyEvent = "otp" | "password_reset_otp" | "password_reset" | NotificationEvent;
 
 export interface NotifySendPayload {
   channel: NotifyChannel;

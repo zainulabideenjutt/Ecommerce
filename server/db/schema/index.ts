@@ -11,3 +11,4 @@ export * from "./content";
 export * from "./customer";
 export * from "./coupons";
 export * from "./payments";
+export * from "./notifications";

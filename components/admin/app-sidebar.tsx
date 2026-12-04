@@ -1,5 +1,6 @@
 "use client";
 
+import Bell from "lucide-react/icons/bell";
 import Activity from "lucide-react/icons/activity";
 import ChevronDown from "lucide-react/icons/chevron-down";
 import ExternalLink from "lucide-react/icons/external-link";
@@ -72,6 +73,7 @@ const ICONS: Record<string, ComponentType<{ className?: string }>> = {
   "/admin/settings/store": Settings,
   "/admin/settings/delivery": Truck,
   "/admin/settings/payments": CreditCard,
+  "/admin/settings/notifications": Bell,
   "/admin/users": Users,
   "/admin/activity": Activity,
 };

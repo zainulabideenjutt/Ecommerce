@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PayOrderPage } from "@/components/store/checkout/pay-order";
 import { t } from "@/i18n";
@@ -14,5 +15,10 @@ export async function generateMetadata({ params }: PayOrderProps): Promise<Metad
 
 export default async function PayOrderRoute({ params }: PayOrderProps) {
   const { number } = await params;
-  return <PayOrderPage orderNumber={number} />;
+  // PayOrderPage reads ?result= (useSearchParams), which needs a Suspense boundary.
+  return (
+    <Suspense>
+      <PayOrderPage orderNumber={number} />
+    </Suspense>
+  );
 }

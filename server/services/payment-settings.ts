@@ -4,6 +4,8 @@ import type { StaffUser } from "../auth/middleware";
 import type { Conn, DB } from "../db/client";
 import { settings } from "../db/schema";
 import { decryptSecret, encryptSecret } from "../lib/crypto";
+import { validationError } from "../lib/errors";
+import { t } from "@/i18n";
 import { logActivity } from "./activity-log";
 import { getSettings, setSettings } from "./settings";
 
@@ -15,6 +17,9 @@ const GATEWAY_EXTRA_KEYS = [
   "payments.easypaisa.sandbox",
   "payments.easypaisa.store_id",
   "payments.easypaisa.hash_key",
+  "payments.easypaisa.account_num",
+  "payments.easypaisa.username",
+  "payments.easypaisa.password",
 ] as const;
 
 type GatewayExtraKey = (typeof GATEWAY_EXTRA_KEYS)[number];
@@ -42,6 +47,57 @@ function maskEncryptedValue(raw: unknown): { isSet: boolean; masked: string | nu
   }
 }
 
+export interface JazzCashCredentials {
+  sandbox: boolean;
+  merchantId: string;
+  password: string;
+  integritySalt: string;
+}
+export interface EasypaisaCredentials {
+  sandbox: boolean;
+  storeId: string;
+  hashKey: string;
+  accountNum: string;
+  username: string;
+  password: string;
+}
+export interface GatewayCredentials {
+  jazzcash: JazzCashCredentials | null;
+  easypaisa: EasypaisaCredentials | null;
+}
+
+function plain(raw: unknown): string {
+  if (typeof raw !== "string" || raw.length === 0) return "";
+  try {
+    return decryptSecret(raw);
+  } catch {
+    return "";
+  }
+}
+
+/** Decrypted gateway credentials, server-only (NFR-8). A gateway is null until every field it needs is set. */
+export function getGatewayCredentials(db: Conn): GatewayCredentials {
+  const raw = readRawRows(db);
+  const val = (k: GatewayExtraKey) => plain(raw.get(k)?.value);
+  const sandbox = (k: GatewayExtraKey) => (typeof raw.get(k)?.value === "boolean" ? (raw.get(k)!.value as boolean) : true);
+  const jc: JazzCashCredentials = {
+    sandbox: sandbox("payments.jazzcash.sandbox"),
+    merchantId: val("payments.jazzcash.merchant_id"),
+    password: val("payments.jazzcash.password"),
+    integritySalt: val("payments.jazzcash.integrity_salt"),
+  };
+  const ep: EasypaisaCredentials = {
+    sandbox: sandbox("payments.easypaisa.sandbox"),
+    storeId: val("payments.easypaisa.store_id"),
+    hashKey: val("payments.easypaisa.hash_key"),
+    accountNum: val("payments.easypaisa.account_num"),
+    username: val("payments.easypaisa.username"),
+    password: val("payments.easypaisa.password"),
+  };
+  const complete = (o: object) => Object.values(o).every((v) => v !== "");
+  return { jazzcash: complete(jc) ? jc : null, easypaisa: complete(ep) ? ep : null };
+}
+
 export function getAdminPaymentSettings(db: Conn): AdminPaymentSettingsDTO {
   const pub = getSettings(db, [
     "payments.cod.enabled",
@@ -58,6 +114,9 @@ export function getAdminPaymentSettings(db: Conn): AdminPaymentSettingsDTO {
   const jcSalt = maskEncryptedValue(raw.get("payments.jazzcash.integrity_salt")?.value);
   const epStore = maskEncryptedValue(raw.get("payments.easypaisa.store_id")?.value);
   const epHash = maskEncryptedValue(raw.get("payments.easypaisa.hash_key")?.value);
+  const epAccount = maskEncryptedValue(raw.get("payments.easypaisa.account_num")?.value);
+  const epUser = maskEncryptedValue(raw.get("payments.easypaisa.username")?.value);
+  const epPass = maskEncryptedValue(raw.get("payments.easypaisa.password")?.value);
 
   return {
     cod: {
@@ -78,6 +137,10 @@ export function getAdminPaymentSettings(db: Conn): AdminPaymentSettingsDTO {
       storeIdSet: epStore.isSet,
       hashKeySet: epHash.isSet,
       storeIdMasked: epStore.masked,
+      accountNumSet: epAccount.isSet,
+      accountNumMasked: epAccount.masked,
+      usernameSet: epUser.isSet,
+      passwordSet: epPass.isSet,
     },
   };
 }
@@ -145,6 +208,9 @@ export function updateAdminPaymentSettings(
       const secretPairs: Array<[GatewayExtraKey, string | null | undefined, string]> = [
         ["payments.easypaisa.store_id", input.easypaisa.storeId, "easypaisa.storeId"],
         ["payments.easypaisa.hash_key", input.easypaisa.hashKey, "easypaisa.hashKey"],
+        ["payments.easypaisa.account_num", input.easypaisa.accountNum, "easypaisa.accountNum"],
+        ["payments.easypaisa.username", input.easypaisa.username, "easypaisa.username"],
+        ["payments.easypaisa.password", input.easypaisa.password, "easypaisa.password"],
       ];
       for (const [key, val, fieldName] of secretPairs) {
         if (val === undefined) continue;
@@ -156,6 +222,14 @@ export function updateAdminPaymentSettings(
     if (Object.keys(publicPatch).length > 0) {
       setSettings(tx, publicPatch, { updatedBy: actor.id, now });
     }
+
+    // A gateway can't be switched on until all its credentials are saved: otherwise customers
+    // could place orders they have no way to pay for (FR-A6.4, FR-P.3).
+    const creds = getGatewayCredentials(tx);
+    const fields: Record<string, string[]> = {};
+    if (input.jazzcash?.enabled && !creds.jazzcash) fields["jazzcash.enabled"] = [t("admin.settings.payments.needsCredentials", { gateway: "JazzCash" })];
+    if (input.easypaisa?.enabled && !creds.easypaisa) fields["easypaisa.enabled"] = [t("admin.settings.payments.needsCredentials", { gateway: "Easypaisa" })];
+    if (Object.keys(fields).length > 0) throw validationError(fields);
 
     if (changedFields.length > 0) {
       logActivity(

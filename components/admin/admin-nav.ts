@@ -62,6 +62,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroupMeta[] = [
       { href: "/admin/settings/store", labelKey: "settings.ui.nav.store", adminOnly: true },
       { href: "/admin/settings/delivery", labelKey: "settings.ui.nav.delivery", adminOnly: true },
       { href: "/admin/settings/payments", labelKey: "admin.nav.payments", adminOnly: true },
+      { href: "/admin/settings/notifications", labelKey: "notifications.ui.nav", adminOnly: true },
     ],
   },
   {
@@ -109,6 +110,7 @@ const SETTINGS_TAB_MAP: Record<string, string> = {
   store: "Store",
   delivery: "Delivery",
   payments: "Payments",
+  notifications: "Notifications",
 };
 
 /** Pure route-to-breadcrumb resolver for the sticky admin header. */
@@ -126,6 +128,13 @@ export function resolveAdminBreadcrumbs(pathname: string): AdminCrumb[] {
 
   if (section === "settings") {
     const tabLabel = (sub && SETTINGS_TAB_MAP[sub]) ?? "Store";
+    if (sub === "notifications" && tail) {
+      return [
+        { label: "Settings", href: "/admin/settings/store" },
+        { label: tabLabel, href: "/admin/settings/notifications" },
+        { label: "Edit message" },
+      ];
+    }
     return [{ label: "Settings", href: "/admin/settings/store" }, { label: tabLabel }];
   }
 
@@ -199,6 +208,7 @@ const ALL_COMMAND_ROUTES: AdminCommandRoute[] = [
   { href: "/admin/settings/store", label: "Store settings", group: "Settings", keywords: "settings store name", adminOnly: true },
   { href: "/admin/settings/delivery", label: "Delivery & cities", group: "Settings", keywords: "settings delivery cities shipping", adminOnly: true },
   { href: "/admin/settings/payments", label: "Payment settings", group: "Settings", keywords: "settings payments cod jazzcash easypaisa", adminOnly: true },
+  { href: "/admin/settings/notifications", label: "Notifications", group: "Settings", keywords: "settings notifications whatsapp email messages templates", adminOnly: true },
   { href: "/admin/users", label: "Team", group: "Team", keywords: "team staff users", adminOnly: true },
   { href: "/admin/activity", label: "Activity log", group: "Team", keywords: "activity audit log", adminOnly: true },
 ];

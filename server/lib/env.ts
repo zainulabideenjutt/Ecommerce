@@ -8,6 +8,10 @@ const schema = z.object({
   DATABASE_PATH: z.string().min(1).optional(),
   UPLOADS_DIR: z.string().min(1).optional(),
   APP_ENCRYPTION_KEY: z.string().optional(),
+  /** SMTP connection URL for Nodemailer, e.g. smtps://user:pass@smtp.example.com:465. Empty = log emails only. */
+  SMTP_URL: z.string().optional(),
+  /** Sender shown on emails, e.g. "Zain Wear <orders@zainwear.pk>". */
+  MAIL_FROM: z.string().optional(),
 });
 
 export interface Env {
@@ -19,6 +23,9 @@ export interface Env {
   /** Absolute path to the uploads folder. Lives outside the deploy folder (NFR-14). */
   uploadsDir: string;
   encryptionKey: string | undefined;
+  /** Nodemailer SMTP URL; undefined = console email driver. */
+  smtpUrl: string | undefined;
+  mailFrom: string | undefined;
 }
 
 let cached: Env | undefined;
@@ -38,6 +45,8 @@ export function env(): Env {
         : path.resolve(raw.DATABASE_PATH ?? path.join(dataDir, "store.db")),
     uploadsDir: path.resolve(raw.UPLOADS_DIR ?? path.join(dataDir, "uploads")),
     encryptionKey: raw.APP_ENCRYPTION_KEY || undefined,
+    smtpUrl: raw.SMTP_URL || undefined,
+    mailFrom: raw.MAIL_FROM || undefined,
   };
   return cached;
 }

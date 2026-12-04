@@ -8,6 +8,7 @@ import {
   placeOrderRequestSchema,
   recentOrdersRequestSchema,
 } from "@/shared/orders";
+import { payOrderRequestSchema } from "@/shared/payments";
 import { getUserFromHeaders } from "../auth/middleware";
 import { getDb } from "../db/client";
 import { clientIp, rateLimit } from "../lib/rate-limit";
@@ -22,6 +23,7 @@ import {
   placeOrder,
   recentOrders,
 } from "../services/orders";
+import { getPaymentPage, payOrder } from "../services/payments";
 import { getSetting } from "../services/settings";
 
 // Checkout and guest/customer order access (FR-5.5, FR-6.*, FR-8.2–8.4, FR-T.2, NFR-7, NFR-15).
@@ -52,6 +54,22 @@ export const checkoutRoutes = new Hono()
     async (c) => {
       const user = await getUserFromHeaders(c.req.raw.headers);
       return c.json(placeOrder(getDb(), c.req.valid("json"), requestMeta(c, user?.id)), 201);
+    },
+  )
+  // FR-P.3: the pay page's state, then pay online (again) or switch to COD.
+  .get("/orders/:number/pay", numberParam, tokenQuery, async (c) => {
+    const user = await getUserFromHeaders(c.req.raw.headers);
+    c.header("Cache-Control", "private, no-store");
+    return c.json(getPaymentPage(getDb(), c.req.valid("param").number, { token: guestToken(c), user }), 200);
+  })
+  .post(
+    "/orders/:number/pay",
+    rateLimit({ name: "pay", limit: 20, windowMs: TEN_MINUTES }),
+    numberParam,
+    validate("json", payOrderRequestSchema),
+    async (c) => {
+      const user = await getUserFromHeaders(c.req.raw.headers);
+      return c.json(payOrder(getDb(), c.req.valid("param").number, { token: guestToken(c), user }, c.req.valid("json")), 200);
     },
   );
 

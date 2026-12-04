@@ -9,7 +9,8 @@ const baseURL = `http://localhost:${PORT}`;
  * Uses the installed Google Chrome (channel: 'chrome'), so no browser download is needed.
  * Every flow runs at the three sizes the project must support: 375, 768 and 1280 px.
  */
-const SETTINGS_SPEC = /settings\.spec\.ts/;
+// Specs that change store-wide settings run last (see projects below): settings, payment settings, online payment.
+const SETTINGS_SPEC = /(settings|online-payment)\.spec\.ts/;
 const viewports = [
   {
     name: 'mobile-375',

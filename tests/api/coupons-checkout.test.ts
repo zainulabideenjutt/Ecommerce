@@ -211,6 +211,9 @@ describe("Coupons, D6 Checkout, Saved Address, Online Payments & /shop /api/prod
             sandbox: false,
             storeId: "EP_STORE_7766",
             hashKey: "ep-hash-key-secret",
+            accountNum: "EP_ACCOUNT_1",
+            username: "ep-api-user",
+            password: "ep-api-password",
           },
         }),
       }),
@@ -227,6 +230,7 @@ describe("Coupons, D6 Checkout, Saved Address, Online Payments & /shop /api/prod
     expect(cfgText).not.toContain("jc-salt-secret");
     expect(cfgText).not.toContain("ep-hash-key-secret");
     expect(cfgText).not.toContain("JC_MERCHANT_9988");
+    expect(cfgText).not.toContain("ep-api-password");
 
     // Place JazzCash order -> pending_confirmation, unpaid, payments row initiated, redirectUrl set
     const jcOrder = await app.request("/api/checkout/orders", {

@@ -3,13 +3,12 @@ import { Badge } from "@/components/ui/badge";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 
-export type SettingsNavKey = "store" | "delivery" | "payments";
+export type SettingsNavKey = "store" | "delivery" | "payments" | "notifications";
 
 const SETTINGS_NAV_COPY = {
   ariaLabel: "Settings sections",
   deliveryLabel: "Delivery & Cities",
   courierSoon: "Courier (Leopards)",
-  notificationsSoon: "Notifications (WhatsApp & Email)",
   soonBadge: "Soon",
 } as const;
 
@@ -18,9 +17,10 @@ export function SettingsNav({ current }: { current: SettingsNavKey }) {
     { key: "store" as const, href: "/admin/settings/store", label: t("settings.ui.nav.store") },
     { key: "delivery" as const, href: "/admin/settings/delivery", label: SETTINGS_NAV_COPY.deliveryLabel },
     { key: "payments" as const, href: "/admin/settings/payments", label: t("settings.ui.nav.payments") },
+    { key: "notifications" as const, href: "/admin/settings/notifications", label: t("notifications.ui.nav") },
   ];
 
-  const soonItems = [SETTINGS_NAV_COPY.courierSoon, SETTINGS_NAV_COPY.notificationsSoon];
+  const soonItems = [SETTINGS_NAV_COPY.courierSoon];
   const itemClass = "relative inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-4 text-sm font-medium whitespace-nowrap lg:min-h-10";
 
   return (

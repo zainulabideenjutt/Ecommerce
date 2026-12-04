@@ -210,6 +210,10 @@ describe("Admin CRM (/customers), Coupons (/coupons) & Payment Settings (/settin
       storeIdSet: true,
       hashKeySet: true,
       storeIdMasked: "****5678",
+      accountNumSet: false,
+      accountNumMasked: null,
+      usernameSet: false,
+      passwordSet: false,
     });
 
     // GET never returns plaintext secrets
@@ -226,13 +230,23 @@ describe("Admin CRM (/customers), Coupons (/coupons) & Payment Settings (/settin
     expect(String(row.value)).toMatch(/^v1\./);
     expect(decryptSecret(String(row.value))).toBe("my-secret-password");
 
+    // Clearing a secret while the gateway stays on is refused (Phase 14: it couldn't take payments).
+    const refused = await app.request(
+      "/api/admin/settings/payments",
+      authed(adminCookie, {
+        method: "PUT",
+        body: JSON.stringify({ jazzcash: { enabled: true, sandbox: false, merchantId: "", password: "", integritySalt: null } }),
+      }),
+    );
+    expect(refused.status).toBe(422);
+
     // Sending "" preserves existing secret; sending null clears it
     await app.request(
       "/api/admin/settings/payments",
       authed(adminCookie, {
         method: "PUT",
         body: JSON.stringify({
-          jazzcash: { enabled: true, sandbox: false, merchantId: "", password: "", integritySalt: null },
+          jazzcash: { enabled: false, sandbox: false, merchantId: "", password: "", integritySalt: null },
         }),
       }),
     );

@@ -42,14 +42,22 @@ import {
 import { parseEncryptionKey } from "../lib/crypto";
 import { env } from "../lib/env";
 import { AppError, conflict, notFound } from "../lib/errors";
-import { getQueue } from "../queue";
-import { drainSoon } from "../queue/drain";
 import { logActivity } from "./activity-log";
 import { removeCartVariants } from "./customer-cart";
+import { notifyOrderStatus } from "./notifications";
+import { getGateway } from "../payments";
+import { getQueue } from "../queue";
+import { UNPAID_ORDER_TTL_MS } from "@/shared/payments";
 import { quoteCart } from "./pricing";
 import { getSettings } from "./settings";
 import { changeStock, InsufficientStockError } from "./stock";
-import type { NotifySendPayload } from "./whatsapp";
+
+/** Payload of the `orders.expire_unpaid` job (D1). */
+export interface ExpireUnpaidPayload {
+  orderId: number;
+  /** When the order falls due; the queue never runs the job earlier. */
+  dueAt: number;
+}
 
 // Orders: COD checkout, guest access, status transitions, cancel (FR-5.5, FR-6.*, FR-8.*, FR-C.1,
 // FR-T.1, D2, D10, NFR-15). Prices, stock and COD rules are decided here only.
@@ -125,13 +133,26 @@ export function codOption(
   db: Conn,
   input: { quote: CartQuoteResult; city: CityRow | null; phone: string | null },
 ): PaymentOption {
+  return codCheck(db, {
+    hasCodDisabledItem: input.quote.lines.some((l) => l.codDisabled && l.quantity > 0),
+    city: input.city,
+    grandTotal: input.quote.grandTotal,
+    phone: input.phone,
+  });
+}
+
+/** COD rules (FR-6.3, D2) from plain facts, so a placed order can be re-checked when switching to COD (FR-P.3). */
+export function codCheck(
+  db: Conn,
+  input: { hasCodDisabledItem: boolean; city: Pick<CityRow, "name" | "codEnabled"> | null; grandTotal: number; phone: string | null },
+): PaymentOption {
   const s = getSettings(db, ["payments.cod.enabled", "cod.max_order_value"]);
   const maxValue = s["cod.max_order_value"];
   let reason: CodBlockReason | null = null;
   if (!s["payments.cod.enabled"]) reason = "COD_DISABLED";
-  else if (input.quote.lines.some((l) => l.codDisabled && l.quantity > 0)) reason = "COD_PRODUCT";
+  else if (input.hasCodDisabledItem) reason = "COD_PRODUCT";
   else if (input.city && !input.city.codEnabled) reason = "COD_CITY";
-  else if (maxValue !== null && input.quote.grandTotal > maxValue) reason = "COD_MAX_VALUE";
+  else if (maxValue !== null && input.grandTotal > maxValue) reason = "COD_MAX_VALUE";
   else if (input.phone && db.select({ p: phoneBlacklist.phone }).from(phoneBlacklist).where(eq(phoneBlacklist.phone, input.phone)).get())
     reason = "COD_PHONE_BLOCKED";
   return {
@@ -173,8 +194,8 @@ export function checkoutQuote(
   );
   const city = activeCity(db, input.cityId);
   const s = getSettings(db, ["payments.jazzcash.enabled", "payments.easypaisa.enabled"]);
-  const jazzcashEnabled = Boolean(s["payments.jazzcash.enabled"]);
-  const easypaisaEnabled = Boolean(s["payments.easypaisa.enabled"]);
+  const jazzcashEnabled = Boolean(s["payments.jazzcash.enabled"]) && getGateway(db, "jazzcash") !== null;
+  const easypaisaEnabled = Boolean(s["payments.easypaisa.enabled"]) && getGateway(db, "easypaisa") !== null;
   return {
     quote,
     paymentOptions: [
@@ -232,6 +253,8 @@ function assertNotBlocked(tx: Conn, who: { userId?: string | null; phone: string
 }
 
 export function placeOrder(db: DB, input: PlaceOrderRequest, meta: OrderRequestMeta = {}): PlaceOrderResult {
+  // IMMEDIATE: take the write lock before reading stock/prices so a concurrent writer (worker) cannot
+  // invalidate the read snapshot (SQLITE_BUSY_SNAPSHOT); busy_timeout then queues instead of failing.
   const now = meta.now ?? Date.now();
   return db.transaction((tx) => {
     // Idempotent retry: same key → same order and token.
@@ -260,7 +283,7 @@ export function placeOrder(db: DB, input: PlaceOrderRequest, meta: OrderRequestM
 
     if (input.paymentMethod !== "cod") {
       const s = getSettings(tx, ["payments.jazzcash.enabled", "payments.easypaisa.enabled"]);
-      const enabled = s[`payments.${input.paymentMethod}.enabled`];
+      const enabled = s[`payments.${input.paymentMethod}.enabled`] && getGateway(tx, input.paymentMethod) !== null;
       if (!enabled) {
         throw new AppError(422, "PAYMENT_METHOD_UNAVAILABLE", t("orders.server.methodUnavailable", { method: paymentMethodLabel(input.paymentMethod) }), {
           paymentMethod: [t("orders.server.methodUnavailable", { method: paymentMethodLabel(input.paymentMethod) })],
@@ -422,9 +445,13 @@ export function placeOrder(db: DB, input: PlaceOrderRequest, meta: OrderRequestM
       .run();
     // The ordered lines leave the saved cart even if the browser never comes back (FR-5.1).
     if (meta.userId) removeCartVariants(tx, meta.userId, quote.lines.map((l) => l.variantId));
-    notifyOrderStatus(order, "pending_confirmation");
+    notifyOrderStatus(tx, order, "pending_confirmation");
+    // D1: an online order still unpaid after 60 minutes is cancelled and its stock released.
+    if (order.paymentMethod !== "cod") {
+      void getQueue().enqueue<ExpireUnpaidPayload>("orders.expire_unpaid", { orderId: order.id, dueAt: now + UNPAID_ORDER_TTL_MS }, { runAt: now + UNPAID_ORDER_TTL_MS }).catch(() => {});
+    }
     return placed(order);
-  });
+  }, { behavior: "immediate" });
 }
 
 function stockChanged(name: string, available: number) {
@@ -451,43 +478,6 @@ export interface TransitionInput {
   contactMethod?: "call" | "whatsapp" | null;
   ipAddress?: string | null;
   now?: number;
-}
-
-/** Enqueues WhatsApp + optional email order status notification via Queue (D7). */
-export function notifyOrderStatus(
-  order: Pick<Order, "id" | "orderNumber" | "phone" | "email" | "grandTotal">,
-  status: OrderStatus,
-): void {
-  const queue = getQueue();
-  const event = status === "pending_confirmation" ? "order_received" : "order_status";
-  const body =
-    status === "pending_confirmation"
-      ? `Zain Wear: We received order #${order.orderNumber} (${formatPKR(order.grandTotal)}). We will confirm with you shortly.`
-      : `Zain Wear: Your order #${order.orderNumber} is now ${statusLabel(status)}.`;
-
-  void queue
-    .enqueue<NotifySendPayload>("notify.send", {
-      channel: "whatsapp",
-      event,
-      to: order.phone,
-      template: event,
-      params: { orderNumber: order.orderNumber, status },
-      body,
-    })
-    .catch(() => {});
-
-  if (order.email) {
-    void queue
-      .enqueue<NotifySendPayload>("notify.send", {
-        channel: "email",
-        event,
-        to: order.email,
-        subject: `Zain Wear Order #${order.orderNumber} — ${statusLabel(status)}`,
-        body,
-      })
-      .catch(() => {});
-  }
-  drainSoon();
 }
 
 /**
@@ -528,6 +518,14 @@ export function transition(db: Conn, input: TransitionInput): Order {
           if (!(err instanceof AppError && err.status === 404)) throw err; // variant deleted: nothing to restore
         }
       }
+      // A cancelled order gives its coupon use back (total and per customer), like its stock (FR-A5.1).
+      const redemption = tx.delete(couponRedemptions).where(eq(couponRedemptions.orderId, order.id)).returning({ couponId: couponRedemptions.couponId }).get();
+      if (redemption) {
+        tx.update(coupons)
+          .set({ usedCount: sql`max(${coupons.usedCount} - 1, 0)`, updatedAt: now })
+          .where(eq(coupons.id, redemption.couponId))
+          .run();
+      }
     }
 
     const updated = tx.update(orders).set(patch).where(and(eq(orders.id, order.id), eq(orders.status, from))).returning().get();
@@ -555,9 +553,9 @@ export function transition(db: Conn, input: TransitionInput): Order {
         now,
       );
     }
-    notifyOrderStatus(updated, input.to);
+    notifyOrderStatus(tx, updated, input.to);
     return updated;
-  });
+  }, { behavior: "immediate" });
 }
 
 /** FR-8.3: guest or owner cancel before shipping; restores stock via transition(). */

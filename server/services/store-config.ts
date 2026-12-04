@@ -1,4 +1,5 @@
 import type { DB } from "../db/client";
+import { getGateway } from "../payments";
 import { imageSources } from "@/shared/images";
 import { formatPKR } from "@/shared/money";
 import { normalizePkMobile } from "@/shared/phone";
@@ -54,7 +55,8 @@ export function getPublicStoreConfig(db: DB): PublicStoreConfig {
     },
     delivery: { ...delivery, message: deliveryMessage(delivery) },
     openParcelText: s["policy.open_parcel_text"],
-    paymentMethods: PAYMENT_METHODS.filter((m) => s[`payments.${m}.enabled`]),
+    // An online method shows only once its credentials are saved (FR-A6.4).
+    paymentMethods: PAYMENT_METHODS.filter((m) => s[`payments.${m}.enabled`] && (m === "cod" || getGateway(db, m) !== null)),
     cod: { maxOrderValue: s["cod.max_order_value"] },
   };
 }
