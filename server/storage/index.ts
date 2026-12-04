@@ -32,6 +32,7 @@ const CONTENT_TYPES: Record<string, string> = {
 export async function serveUpload(key: string, storage: Storage = getStorage()): Promise<Response> {
   try {
     assertValidKey(key);
+    if (key.startsWith("private/")) throw new Error("private"); // e.g. customers' return photos
   } catch {
     return new Response("Not found", { status: 404 });
   }

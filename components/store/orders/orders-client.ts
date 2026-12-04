@@ -3,6 +3,7 @@
 import { StoreApiError } from "@/client/orders-api";
 import { t } from "@/i18n";
 import { ORDER_TOKEN_HEADER, type CancelOrderResult, type OrderDetail } from "@/shared/orders";
+import type { ReturnRequestInput } from "@/shared/returns";
 import type { PaymentPageState, PayOrderRequestInput, PayOrderResult } from "@/shared/payments";
 
 // M3 cross-device order client: accepts optional guest token (string | null) and sends
@@ -83,4 +84,34 @@ export function startPayment(orderNumber: string, method: PayOrderRequestInput["
     json: { method },
     token: token ?? null,
   });
+}
+
+/** FR-R.4: multipart (JSON "data" + optional "photo"); returns the refreshed order. */
+export async function submitReturnRequest(
+  orderNumber: string,
+  input: ReturnRequestInput,
+  photo: File | null,
+  token?: string | null,
+): Promise<{ order: OrderDetail }> {
+  const form = new FormData();
+  form.set("data", JSON.stringify(input));
+  if (photo) form.set("photo", photo);
+  let res: Response;
+  try {
+    res = await fetch(`/api/orders/${encodeURIComponent(orderNumber)}/returns`, {
+      method: "POST",
+      headers: { Accept: "application/json", ...(token ? { [ORDER_TOKEN_HEADER]: token } : {}) },
+      body: form,
+      credentials: "include",
+    });
+  } catch {
+    throw new StoreApiError(0, "NETWORK_ERROR", t("orders.ui.error.network"));
+  }
+  const body: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    const err = (body as { error?: { code?: string; message?: string; fields?: Record<string, string[] | string> } } | null)?.error;
+    const fields = Object.fromEntries(Object.entries(err?.fields ?? {}).map(([k, v]) => [k, Array.isArray(v) ? (v[0] ?? "") : v]));
+    throw new StoreApiError(res.status, err?.code ?? "UNKNOWN", err?.message ?? t("orders.ui.error.generic"), fields);
+  }
+  return body as { order: OrderDetail };
 }

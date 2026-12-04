@@ -179,6 +179,7 @@ describe("delivery settings and cities", () => {
       codEnabled: true,
       codMaxOrderValue: null,
       openParcelText: "Open your parcel and check it before you pay the rider.",
+      returnWindowDays: 7,
     });
     const saved = await expectJson<DeliverySettings>(
       await api("PATCH", "/api/admin/settings/delivery", { chargeEnabled: true, openParcelText: "Check the parcel before paying." }),

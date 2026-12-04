@@ -20,6 +20,7 @@ import {
   CustomerStats,
   OrderHistoryCard,
   OrderItemsCard,
+  OrderReturnRefundCard,
   OrderShipmentReturnCard,
 } from "@/components/admin/orders/order-detail-parts";
 import { getOrderDetailCapabilities } from "@/components/admin/orders/order-gating";
@@ -102,6 +103,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
         <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
           <OrderItemsCard order={order} />
           <OrderShipmentReturnCard order={order} />
+          <OrderReturnRefundCard order={order} />
           <OrderHistoryCard order={order} />
         </div>
 

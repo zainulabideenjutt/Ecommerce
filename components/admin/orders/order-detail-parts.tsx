@@ -2,12 +2,12 @@ import Link from "next/link";
 import type { ComponentType, ReactNode } from "react";
 import Banknote from "lucide-react/icons/banknote";
 import History from "lucide-react/icons/history";
-import PackageCheck from "lucide-react/icons/package-check";
 import ReceiptText from "lucide-react/icons/receipt-text";
-import RefreshCw from "lucide-react/icons/refresh-cw";
 import ShieldCheck from "lucide-react/icons/shield-check";
 import ShoppingBag from "lucide-react/icons/shopping-bag";
 import Truck from "lucide-react/icons/truck";
+import Undo2 from "lucide-react/icons/undo-2";
+import ExternalLink from "lucide-react/icons/external-link";
 import { ItemThumb, OrderStatusBadge, SummaryRow } from "@/components/store/orders/order-parts";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,11 +15,8 @@ import { t } from "@/i18n";
 import type { AdminOrderDetail } from "@/shared/admin-orders";
 import { formatDate, formatDateTime } from "@/shared/format";
 import { formatPKR } from "@/shared/money";
-import {
-  getOrderDetailCapabilities,
-  STAGE3_COURIER_UNAVAILABLE_REASON,
-  STAGE3_RETURNS_UNAVAILABLE_REASON,
-} from "./order-gating";
+import { ReceivedBackButton } from "@/components/admin/returns/received-back-button";
+import { getOrderDetailCapabilities, STAGE3_COURIER_UNAVAILABLE_REASON } from "./order-gating";
 import { viaText } from "./order-text";
 
 // Server-rendered sections of the admin order detail page (FR-A3.1, FR-A3.2, FR-C.3, FR-R.3).
@@ -103,7 +100,7 @@ export function OrderItemsCard({ order }: { order: AdminOrderDetail }) {
  */
 export function OrderShipmentReturnCard({ order }: { order: AdminOrderDetail }) {
   const caps = getOrderDetailCapabilities({ status: order.status, paymentStatus: order.paymentStatus });
-  if (!caps.showCourierSection && !caps.showReturnSection) return null;
+  if (!caps.showCourierSection) return null;
 
   return (
     <Card>
@@ -138,31 +135,73 @@ export function OrderShipmentReturnCard({ order }: { order: AdminOrderDetail }) 
           </div>
         ) : null}
 
-        {caps.showReturnSection ? (
-          <div className="flex flex-col gap-2.5 pt-2">
-            <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-              Return &amp; Exchange Controls
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {caps.canMarkReceivedBack ? (
-                <Button type="button" variant="secondary" disabled title={STAGE3_RETURNS_UNAVAILABLE_REASON}>
-                  <PackageCheck aria-hidden />
-                  Mark received back (restore stock)
-                </Button>
-              ) : null}
-              {caps.canInitiateRefund ? (
-                <Button type="button" variant="secondary" disabled title={STAGE3_RETURNS_UNAVAILABLE_REASON}>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** FR-R.2–R.5, FR-A3.5, D5 (Stitch "Return & refund" card on the order page). */
+export function OrderReturnRefundCard({ order }: { order: AdminOrderDetail }) {
+  const r = order.returns;
+  const inFlow = ["shipped", "delivered", "returned", "refunded"].includes(order.status);
+  if (!inFlow && r.requests.length === 0 && !r.replacementFor) return null;
+  const events = [
+    ...(r.returnedAt
+      ? [{ key: "returned", text: t("returns.ui.card.returned", { name: r.receivedBackBy ?? t("adminOrders.server.system"), time: formatDateTime(r.returnedAt) }), active: true }]
+      : []),
+    ...r.refunds.map((f) => ({
+      key: `refund-${f.id}`,
+      text: t("returns.ui.card.refund", { amount: formatPKR(f.amount), method: f.methodLabel, ref: f.referenceNumber, date: formatDate(f.createdAt) }),
+      active: false,
+    })),
+  ];
+  const links = [
+    ...r.requests.map((q) => ({ key: `r${q.id}`, href: `/admin/returns/${q.id}`, text: t("returns.ui.card.request", { id: q.id, type: q.typeLabel, status: q.statusLabel.toLowerCase() }) })),
+    ...r.replacementOrders.map((o) => ({ key: `o${o.id}`, href: `/admin/orders/${o.id}`, text: t("returns.ui.card.replacement", { number: o.orderNumber }) })),
+    ...(r.replacementFor ? [{ key: "for", href: `/admin/orders/${r.replacementFor.id}`, text: t("returns.ui.card.replacementFor", { number: r.replacementFor.orderNumber }) }] : []),
+  ];
+
+  return (
+    <Card data-testid="return-refund-card">
+      <CardHeader>
+        <CardHeading icon={Undo2}>{t("returns.ui.card.title")}</CardHeading>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4 text-sm">
+        {events.length ? (
+          <ul className="flex flex-col gap-2">
+            {events.map((e) => (
+              <li key={e.key} className="flex items-start gap-2.5">
+                <span aria-hidden className={`mt-1.5 size-2 shrink-0 rounded-full ${e.active ? "bg-brand" : "bg-muted-foreground/40"}`} />
+                <span>{e.text}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-muted-foreground">
+            {order.status === "shipped" ? t("returns.ui.card.shippedHint") : (r.receiveBackBlockedReason ?? t("returns.ui.card.none"))}
+          </p>
+        )}
+        {links.length ? (
+          <div className="flex flex-wrap gap-x-5 gap-y-1">
+            {links.map((l) => (
+              <Link key={l.key} href={l.href} className="inline-flex min-h-11 items-center gap-1 font-medium text-brand underline-offset-4 hover:underline lg:min-h-0">
+                {l.text}
+                <ExternalLink aria-hidden className="size-3.5" />
+              </Link>
+            ))}
+          </div>
+        ) : null}
+        {r.canReceiveBack || r.canRefund ? (
+          <div className="flex flex-wrap gap-2">
+            {r.canReceiveBack ? <ReceivedBackButton orderId={order.id} orderNumber={order.orderNumber} /> : null}
+            {r.canRefund ? (
+              <Button asChild className="h-11 lg:h-10">
+                <Link href={`/admin/orders/${order.id}/refund`}>
                   <Banknote aria-hidden />
-                  Initiate refund
-                </Button>
-              ) : null}
-              {caps.canCreateReplacement ? (
-                <Button type="button" variant="secondary" disabled title={STAGE3_RETURNS_UNAVAILABLE_REASON}>
-                  <RefreshCw aria-hidden />
-                  Create Rs. 0 replacement order
-                </Button>
-              ) : null}
-            </div>
+                  {t("returns.ui.card.refundButton")}
+                </Link>
+              </Button>
+            ) : null}
           </div>
         ) : null}
       </CardContent>

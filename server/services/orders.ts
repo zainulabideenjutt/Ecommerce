@@ -49,6 +49,7 @@ import { getGateway } from "../payments";
 import { getQueue } from "../queue";
 import { UNPAID_ORDER_TTL_MS } from "@/shared/payments";
 import { quoteCart } from "./pricing";
+import { orderReturnInfo } from "./returns";
 import { getSettings } from "./settings";
 import { changeStock, InsufficientStockError } from "./stock";
 
@@ -82,6 +83,9 @@ export function orderToken(orderNumber: string, idempotencyKey: string): string 
 }
 
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
+
+/** guest_token_hash for an order created with this number and idempotency key. */
+export const guestTokenHashFor = (orderNumber: string, idempotencyKey: string) => sha256(orderToken(orderNumber, idempotencyKey));
 
 function tokenMatches(order: Pick<Order, "guestTokenHash">, token: string | null | undefined): boolean {
   if (!token || !order.guestTokenHash) return false;
@@ -224,7 +228,7 @@ export interface OrderRequestMeta {
   now?: number;
 }
 
-function nextOrderNumber(tx: Conn): string {
+export function nextOrderNumber(tx: Conn): string {
   const row = tx.select({ max: sql<number | null>`max(cast(${orders.orderNumber} as integer))` }).from(orders).get();
   return String(Math.max(FIRST_ORDER_NUMBER - 1, Number(row?.max ?? 0)) + 1);
 }
@@ -712,6 +716,8 @@ export function orderDetail(db: Conn, order: Order): OrderDetail {
     createdAt: order.createdAt,
     cancelledAt: order.cancelledAt,
     cancelReason: order.cancelReason,
+    deliveredAt: order.deliveredAt,
+    returns: orderReturnInfo(db, order),
     invoiceUrl: `/api/orders/${encodeURIComponent(order.orderNumber)}/invoice.pdf?token=${encodeURIComponent(tokenFor(order))}`,
   };
 }

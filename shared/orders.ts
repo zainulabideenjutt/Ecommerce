@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { StorefrontProductImage } from "./storefront";
 import { CART_MAX_ITEM_QUANTITY, CART_MAX_LINES, type CartQuoteResult } from "./cart";
 import { pkMobileSchema } from "./phone";
+import type { OrderReturnInfo } from "./returns";
 import type { PaymentMethod } from "./settings";
 
 // Phase 7 contract: checkout (COD), guest orders, tracking, cancel, invoice.
@@ -278,6 +279,9 @@ export interface OrderDetail {
   createdAt: number;
   cancelledAt: number | null;
   cancelReason: string | null;
+  deliveredAt: number | null;
+  /** FR-R.4: return/exchange window and the newest request. */
+  returns: OrderReturnInfo;
   /** Relative URL including ?token=, for a plain download link. */
   invoiceUrl: string;
 }

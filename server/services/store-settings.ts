@@ -45,6 +45,7 @@ const DELIVERY_KEYS = {
   codEnabled: "payments.cod.enabled",
   codMaxOrderValue: "cod.max_order_value",
   openParcelText: "policy.open_parcel_text",
+  returnWindowDays: "returns.window_days",
 } as const satisfies Record<keyof DeliverySettings, SettingKey>;
 
 /** Maps form fields to setting keys; "" becomes null (empty optional fields). */
@@ -124,6 +125,7 @@ export function getDeliverySettings(conn: Conn): DeliverySettings {
     codEnabled: s["payments.cod.enabled"],
     codMaxOrderValue: s["cod.max_order_value"],
     openParcelText: s["policy.open_parcel_text"],
+    returnWindowDays: s["returns.window_days"],
   };
 }
 

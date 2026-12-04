@@ -19,6 +19,7 @@ import Ruler from "lucide-react/icons/ruler";
 import Settings from "lucide-react/icons/settings";
 import ShieldX from "lucide-react/icons/shield-x";
 import ShoppingBag from "lucide-react/icons/shopping-bag";
+import Undo2 from "lucide-react/icons/undo-2";
 import Tag from "lucide-react/icons/tag";
 import Tags from "lucide-react/icons/tags";
 import Ticket from "lucide-react/icons/ticket";
@@ -56,6 +57,7 @@ import { getVisibleNavGroups, type AdminRole } from "./admin-nav";
 const ICONS: Record<string, ComponentType<{ className?: string }>> = {
   "/admin": LayoutDashboard,
   "/admin/orders": ShoppingBag,
+  "/admin/returns": Undo2,
   "/admin/customers": UserCheck,
   "/admin/blacklist": ShieldX,
   "/admin/products": Package,

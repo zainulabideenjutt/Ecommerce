@@ -29,6 +29,8 @@ export const settingDefinitions = {
     schema: z.string().trim().min(1).max(300),
     default: "Open your parcel and check it before you pay the rider.",
   },
+  // FR-R.4: days after delivery a customer may ask for a return or exchange.
+  "returns.window_days": { schema: z.number().int().min(0).max(90), default: 7 },
   "payments.cod.enabled": { schema: z.boolean(), default: true },
   "payments.jazzcash.enabled": { schema: z.boolean(), default: false },
   "payments.easypaisa.enabled": { schema: z.boolean(), default: false },

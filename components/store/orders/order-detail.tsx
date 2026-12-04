@@ -8,6 +8,7 @@ import Download from "lucide-react/icons/download";
 import MessageCircle from "lucide-react/icons/message-circle";
 import PackageCheck from "lucide-react/icons/package-check";
 import PackageX from "lucide-react/icons/package-x";
+import Undo2 from "lucide-react/icons/undo-2";
 import { toast } from "sonner";
 import { StoreApiError } from "@/client/orders-api";
 import { getOrderToken } from "@/client/orders-storage";
@@ -167,6 +168,14 @@ export function OrderDetailView({ orderNumber }: { orderNumber: string }) {
               {t("orders.ui.detail.invoice")}
             </a>
           </Button>
+          {order.returns.canRequest ? (
+            <Button asChild className="min-h-11 lg:h-10 lg:min-h-0">
+              <Link href={`/orders/${encodeURIComponent(order.orderNumber)}/return`} data-testid="request-return">
+                <Undo2 aria-hidden className="size-4" />
+                {t("returns.store.requestButton")}
+              </Link>
+            </Button>
+          ) : null}
           {order.canCancel ? (
             <ConfirmDialog
               trigger={
@@ -196,6 +205,19 @@ export function OrderDetailView({ orderNumber }: { orderNumber: string }) {
           <MessageCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-brand" />
           <span>{t("orders.ui.detail.pendingNotice", { phone: formatPkMobile(order.phone) })}</span>
         </p>
+      ) : null}
+      {order.returns.request ? (
+        <div role="status" className="flex flex-col gap-1 rounded-xl bg-surface px-4 py-3 text-sm" data-testid="return-request-status">
+          <p className="font-medium">
+            {t("returns.store.requestStatus", {
+              type: t(`returns.type.${order.returns.request.type}`),
+              status: order.returns.request.statusLabel.toLowerCase(),
+              date: formatDateTime(order.returns.request.createdAt),
+            })}
+          </p>
+          <p className="text-muted-foreground">{t(`returns.store.statusHint.${order.returns.request.status}`)}</p>
+          {order.returns.request.adminNote ? <p className="text-muted-foreground">{t("returns.store.storeNote", { note: order.returns.request.adminNote })}</p> : null}
+        </div>
       ) : null}
       {order.status === "cancelled" ? (
         <p

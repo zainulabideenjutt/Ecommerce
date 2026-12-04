@@ -1,4 +1,5 @@
 import { Hono, type Context } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import {
   cancelOrderRequestSchema,
@@ -9,6 +10,7 @@ import {
   recentOrdersRequestSchema,
 } from "@/shared/orders";
 import { payOrderRequestSchema } from "@/shared/payments";
+import { RETURN_PHOTO_MAX_BYTES, returnRequestSchema } from "@/shared/returns";
 import { getUserFromHeaders } from "../auth/middleware";
 import { getDb } from "../db/client";
 import { clientIp, rateLimit } from "../lib/rate-limit";
@@ -24,7 +26,10 @@ import {
   recentOrders,
 } from "../services/orders";
 import { getPaymentPage, payOrder } from "../services/payments";
+import { createReturnRequest } from "../services/returns";
 import { getSetting } from "../services/settings";
+import { AppError, validationError } from "../lib/errors";
+import { t } from "@/i18n";
 
 // Checkout and guest/customer order access (FR-5.5, FR-6.*, FR-8.2–8.4, FR-T.2, NFR-7, NFR-15).
 
@@ -32,6 +37,27 @@ const TEN_MINUTES = 10 * 60 * 1000;
 const numberParam = validate("param", z.object({ number: z.string().trim().min(1).max(20) }));
 const tokenQuery = validate("query", z.object({ token: z.string().max(128).optional() }));
 const guestToken = (c: Context) => c.req.header(ORDER_TOKEN_HEADER) ?? c.req.query("token") ?? null;
+/** FR-R.4: multipart with a JSON "data" field and an optional "photo" file. */
+async function readReturnRequest(c: Context) {
+  const body = await c.req.parseBody().catch(() => {
+    throw validationError({ data: [t("returns.server.badForm")] });
+  });
+  let data: unknown;
+  try {
+    data = JSON.parse(typeof body.data === "string" ? body.data : "");
+  } catch {
+    throw validationError({ data: [t("returns.server.badForm")] });
+  }
+  const parsed = returnRequestSchema.safeParse(data);
+  if (!parsed.success) {
+    const fields: Record<string, string[]> = {};
+    for (const issue of parsed.error.issues) (fields[String(issue.path[0] ?? "data")] ??= []).push(issue.message);
+    throw validationError(fields);
+  }
+  const photo = body.photo instanceof File && body.photo.size > 0 ? { name: body.photo.name || "photo", data: new Uint8Array(await body.photo.arrayBuffer()) } : null;
+  return { input: parsed.data, photo };
+}
+
 const requestMeta = (c: Context, userId?: string | null) => ({
   ipAddress: clientIp(c),
   userAgent: c.req.header("user-agent") ?? null,
@@ -116,4 +142,21 @@ export const orderRoutes = new Hono()
       ),
       200,
     );
-  });
+  })
+  .post(
+    "/:number/returns",
+    rateLimit({ name: "returns", limit: 10, windowMs: TEN_MINUTES }),
+    bodyLimit({
+      maxSize: RETURN_PHOTO_MAX_BYTES + 256 * 1024,
+      onError: () => {
+        throw new AppError(413, "UPLOAD_TOO_LARGE", t("returns.server.photoTooLarge"));
+      },
+    }),
+    numberParam,
+    async (c) => {
+      const user = await getUserFromHeaders(c.req.raw.headers);
+      const { input, photo } = await readReturnRequest(c);
+      const result = await createReturnRequest(getDb(), c.req.valid("param").number, { token: guestToken(c), user }, input, photo, { ipAddress: clientIp(c) });
+      return c.json(result, 201);
+    },
+  );

@@ -11,6 +11,7 @@ import { adminHomeRoutes } from "./admin-home";
 import { adminNotificationRoutes } from "./admin-notifications";
 import { adminOrderRoutes } from "./admin-orders";
 import { adminPaymentRoutes } from "./admin-payments";
+import { adminReturnRoutes } from "./admin-returns";
 import { listActivity } from "../services/activity-log";
 import { getDashboard } from "../services/dashboard";
 import {
@@ -34,6 +35,7 @@ export const adminRoutes = new Hono<AdminEnv>()
   .route("/", adminCouponRoutes)
   .route("/", adminPaymentRoutes)
   .route("/", adminNotificationRoutes)
+  .route("/", adminReturnRoutes)
 
   // FR-A1.1/A1.2: Staff sees order figures only; sales are null for Staff.
   .get("/dashboard", requirePermission("orders", "read"), (c) => c.json(getDashboard(getDb(), c.get("staff")), 200))

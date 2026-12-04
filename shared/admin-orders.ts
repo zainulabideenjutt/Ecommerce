@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { AdminOrderReturns } from "./returns";
 import type { StorefrontProductImage } from "./storefront";
 import { CART_MAX_ITEM_QUANTITY, CART_MAX_LINES } from "./cart";
 import type { OrderActorType, OrderStatus, PaymentStatus } from "./orders";
@@ -143,6 +144,8 @@ export interface AdminOrderDetail {
   /** tel:+92… */
   telUrl: string;
   invoiceUrl: string;
+  /** FR-A3.5, FR-R.2–R.5: received back, refunds, return requests, replacement links. */
+  returns: AdminOrderReturns;
 }
 
 // ── Actions ─────────────────────────────────────────────────────────────────

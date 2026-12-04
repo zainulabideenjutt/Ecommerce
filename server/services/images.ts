@@ -10,7 +10,7 @@ import {
   type ImageTarget,
 } from "@/shared/images";
 import type { Conn, DB } from "../db/client";
-import { banners, brands, categories, productImages, products } from "../db/schema";
+import { banners, brands, categories, productImages, products, returnRequests } from "../db/schema";
 import { AppError, notFound, validationError } from "../lib/errors";
 import type { BannerImageSlot } from "@/shared/storefront";
 import { getQueue, type Queue } from "../queue";
@@ -38,6 +38,7 @@ interface Meta {
 
 export type ImageJobPayload =
   | { target: "product"; id: number }
+  | { target: "returnPhoto"; id: number; originalKey: string; storageKey: string }
   | { target: "category" | "brand" | "banner" | "bannerMobile" | "logo"; id: number; originalKey: string; storageKey: string };
 
 const EXTENSIONS = ["jpg", "png", "webp", "avif"] as const;
@@ -392,6 +393,27 @@ export async function processImageJob(db: DB, payload: ImageJobPayload, deps: Im
       if (error instanceof BadImageError) return void setStatus({ status: "failed" });
       throw error;
     }
+    return;
+  }
+
+  if (payload.target === "returnPhoto") {
+    // FR-R.4: one 1280px WebP replaces the customer's original; both stay under private/.
+    const input = await storage.get(payload.originalKey);
+    if (!input) return;
+    try {
+      await renderWebp(storage, input, payload.storageKey, [1280]);
+    } catch (error) {
+      if (error instanceof BadImageError) return; // keep the original: staff can still open it
+      throw error;
+    }
+    const key = `${payload.storageKey}-1280.webp`;
+    const updated = db
+      .update(returnRequests)
+      .set({ photoStorageKey: key, updatedAt: Date.now() })
+      .where(and(eq(returnRequests.id, payload.id), eq(returnRequests.photoStorageKey, payload.originalKey)))
+      .returning({ id: returnRequests.id })
+      .get();
+    await removeFiles(storage, updated ? [payload.originalKey] : [key]);
     return;
   }
 

@@ -34,6 +34,7 @@ import {
 import { AppError, conflict } from "../lib/errors";
 import { logActivity } from "./activity-log";
 import { computeDeliveryQuote, computeLineTax } from "./pricing";
+import { adminOrderReturns } from "./returns";
 import { getSettings } from "./settings";
 import { changeStock, InsufficientStockError } from "./stock";
 import { computeEffectivePrice } from "./storefront-catalog";
@@ -53,7 +54,7 @@ interface Meta {
 const EDITABLE: readonly OrderStatus[] = ["pending_confirmation", "confirmed", "packed"];
 const KARACHI_OFFSET_MS = 5 * 60 * 60 * 1000; // PKT = UTC+5, no DST
 
-const staffActor = (s: StaffUser): OrderActor => ({ type: s.role === "admin" ? "admin" : "staff", userId: s.id, name: s.name });
+export const staffActor = (s: StaffUser): OrderActor => ({ type: s.role === "admin" ? "admin" : "staff", userId: s.id, name: s.name });
 const lowerStatus = (s: OrderStatus) => statusLabel(s).toLowerCase();
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 const likeEsc = (col: SQL | typeof orders.customerName, pattern: string) => sql`${col} like ${pattern} escape '\\'`;
@@ -236,6 +237,7 @@ export function adminOrderDetail(db: Conn, orderId: number): AdminOrderDetail {
     whatsappUrl: `https://wa.me/${order.phone.replace(/^\+/, "")}`,
     telUrl: `tel:${order.phone}`,
     invoiceUrl: `/api/admin/orders/${order.id}/invoice.pdf`,
+    returns: adminOrderReturns(db, order),
   };
 }
 
@@ -266,7 +268,7 @@ export function cancelOrderAsStaff(db: DB, actor: StaffUser, orderId: number, in
 }
 
 // ── Variants (edit page picker + new order lines) ───────────────────────────
-interface VariantSnapshot {
+export interface VariantSnapshot {
   variantId: number;
   productId: number;
   productName: string;
@@ -282,7 +284,7 @@ interface VariantSnapshot {
   image: StorefrontProductImage | null;
 }
 
-function variantSnapshots(db: Conn, variantIds: number[], now: number): Map<number, VariantSnapshot> {
+export function variantSnapshots(db: Conn, variantIds: number[], now: number): Map<number, VariantSnapshot> {
   const out = new Map<number, VariantSnapshot>();
   if (!variantIds.length) return out;
   const rows = db

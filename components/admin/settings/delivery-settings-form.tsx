@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { FieldGroup } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
+import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { t } from "@/i18n";
@@ -26,6 +27,7 @@ type Values = {
   codEnabled: boolean;
   codMaxOrderValue: string;
   openParcelText: string;
+  returnWindowDays: string;
 };
 
 // Client checks: rupee text → paisa, then the contract schema. Errors land on each field.
@@ -51,6 +53,7 @@ function toPatch(v: Values) {
     codEnabled: v.codEnabled,
     codMaxOrderValue: parseRupees(v.codMaxOrderValue),
     openParcelText: v.openParcelText,
+    returnWindowDays: v.returnWindowDays.trim() === "" ? Number.NaN : Number(v.returnWindowDays),
   };
 }
 
@@ -67,6 +70,7 @@ export function DeliverySettingsForm({ settings }: { settings: DeliverySettings 
       codEnabled: settings.codEnabled,
       codMaxOrderValue: rupeesText(settings.codMaxOrderValue),
       openParcelText: settings.openParcelText,
+      returnWindowDays: String(settings.returnWindowDays),
     } satisfies Values as Values,
     validators: { onSubmit: validate },
     onSubmit: async ({ value }) => {
@@ -187,6 +191,13 @@ export function DeliverySettingsForm({ settings }: { settings: DeliverySettings 
               {(field) => (
                 <FormField id="delivery-open-parcel" label={t("settings.ui.delivery.openParcel")} hint={t("settings.ui.delivery.openParcelHint")} errors={errors.errorsFor("openParcelText", field.state.meta.errors)}>
                   <Textarea id="delivery-open-parcel" rows={2} maxLength={300} value={field.state.value} onBlur={field.handleBlur} onChange={(e) => field.handleChange(e.target.value)} />
+                </FormField>
+              )}
+            </form.Field>
+            <form.Field name="returnWindowDays">
+              {(field) => (
+                <FormField id="delivery-return-window" label={t("settings.ui.delivery.returnWindow")} hint={t("settings.ui.delivery.returnWindowHint")} errors={errors.errorsFor("returnWindowDays", field.state.meta.errors)}>
+                  <Input id="delivery-return-window" type="number" inputMode="numeric" min={0} max={90} className="max-w-32" value={field.state.value} onBlur={field.handleBlur} onChange={(e) => field.handleChange(e.target.value)} />
                 </FormField>
               )}
             </form.Field>

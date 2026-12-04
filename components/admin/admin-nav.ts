@@ -15,7 +15,7 @@ export interface AdminNavGroupMeta {
   items: AdminNavItemMeta[];
 }
 
-// Staff only see Overview (Dashboard), Sales (Orders, Blacklist), and Catalog (Low stock) (FR-A8.1).
+// Staff only see Overview (Dashboard), Sales (Orders, Returns, Blacklist), and Catalog (Low stock) (FR-A8.1).
 export const ADMIN_NAV_GROUPS: AdminNavGroupMeta[] = [
   {
     labelKey: "admin.group.overview",
@@ -25,6 +25,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroupMeta[] = [
     labelKey: "adminOrders.ui.nav.group",
     items: [
       { href: "/admin/orders", labelKey: "adminOrders.ui.nav.orders", pendingBadge: true },
+      { href: "/admin/returns", labelKey: "returns.ui.nav" },
       { href: "/admin/customers", labelKey: "admin.nav.customers", adminOnly: true },
       { href: "/admin/blacklist", labelKey: "adminOrders.ui.nav.blacklist" },
     ],
@@ -150,7 +151,22 @@ export function resolveAdminBreadcrumbs(pathname: string): AdminCrumb[] {
     if (tail === "edit") {
       return [...base, { label: `#${sub}`, href: `/admin/orders/${sub}` }, { label: "Edit" }];
     }
+    if (tail === "refund") {
+      return [...base, { label: `#${sub}`, href: `/admin/orders/${sub}` }, { label: "Refund" }];
+    }
     return [...base, { label: `#${sub}` }];
+  }
+
+  if (section === "returns") {
+    const base: AdminCrumb[] = [
+      { label: "Sales", href: "/admin/orders" },
+      { label: "Returns", href: sub ? "/admin/returns" : undefined },
+    ];
+    if (!sub) return base;
+    if (tail === "replacement") {
+      return [...base, { label: `#R${sub}`, href: `/admin/returns/${sub}` }, { label: "Create replacement order" }];
+    }
+    return [...base, { label: `#R${sub}` }];
   }
 
   const meta = SECTION_MAP[section];
@@ -189,6 +205,7 @@ const ALL_COMMAND_ROUTES: AdminCommandRoute[] = [
   { href: "/admin", label: "Dashboard", group: "Overview", keywords: "overview home kpi" },
   { href: "/admin/orders", label: "Orders", group: "Sales", keywords: "orders sales shipments" },
   { href: "/admin/orders/pending", label: "Pending confirmation", group: "Sales", keywords: "pending queue call whatsapp confirm" },
+  { href: "/admin/returns", label: "Returns", group: "Sales", keywords: "returns exchanges refunds" },
   { href: "/admin/customers", label: "Customers", group: "Sales", keywords: "customers crm buyers", adminOnly: true },
   { href: "/admin/blacklist", label: "Blacklist", group: "Sales", keywords: "blacklist cod phone block" },
   { href: "/admin/products", label: "Products", group: "Catalog", keywords: "products catalog sku", adminOnly: true },

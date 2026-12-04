@@ -45,7 +45,7 @@ describe("M5 Admin Navigation & Role Scoping (FR-A8.1)", () => {
       const groups = getVisibleNavGroups("staff");
       const hrefs = groups.flatMap((g) => g.items.map((i) => i.href));
 
-      expect(hrefs).toEqual(["/admin", "/admin/orders", "/admin/blacklist", "/admin/inventory"]);
+      expect(hrefs).toEqual(["/admin", "/admin/orders", "/admin/returns", "/admin/blacklist", "/admin/inventory"]);
 
       for (const forbidden of [
         "/admin/customers",
@@ -71,6 +71,10 @@ describe("M5 Admin Navigation & Role Scoping (FR-A8.1)", () => {
       ["/admin/orders/pending", ["Sales", "Orders", "Pending confirmation"]],
       ["/admin/orders/10234", ["Sales", "Orders", "#10234"]],
       ["/admin/orders/10234/edit", ["Sales", "Orders", "#10234", "Edit"]],
+      ["/admin/orders/10234/refund", ["Sales", "Orders", "#10234", "Refund"]],
+      ["/admin/returns", ["Sales", "Returns"]],
+      ["/admin/returns/12", ["Sales", "Returns", "#R12"]],
+      ["/admin/returns/12/replacement", ["Sales", "Returns", "#R12", "Create replacement order"]],
       ["/admin/customers", ["Sales", "Customers"]],
       ["/admin/customers/42", ["Sales", "Customers", "Customer #42"]],
       ["/admin/blacklist", ["Sales", "Blacklist"]],
@@ -102,6 +106,7 @@ describe("M5 Admin Navigation & Role Scoping (FR-A8.1)", () => {
         "/admin",
         "/admin/orders",
         "/admin/orders/pending",
+        "/admin/returns",
         "/admin/blacklist",
         "/admin/inventory",
       ]);
