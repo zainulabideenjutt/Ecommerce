@@ -20,7 +20,7 @@ export default async function EditFaqPage({ params }: { params: Promise<{ id: st
 
   return (
     <>
-      <BackBar href="/admin/faqs" label={t("content.ui.faqs.back")} crumbs={[{ label: t("content.ui.faqs.title"), href: "/admin/faqs" }, { label: t("content.ui.faqs.edit") }]} />
+      <BackBar href="/admin/faqs" label={t("content.ui.faqs.back")} />
       <PageHeader title={t("content.ui.faqs.edit")} description={faq.question} action={<DeleteFaqButton id={faq.id} question={faq.question} />} />
       <FaqForm key={faq.updatedAt} faq={faq} />
     </>

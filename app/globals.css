@@ -7,12 +7,9 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
-  Zain Wear design tokens (shadcn/ui), light and dark. Every text pair is ≥ 4.5:1 and field
-  borders ≥ 3:1 (WCAG AA), checked in both themes.
-  60-30-10: zinc neutrals carry the page; teal is the one brand colour (buttons, links, active
-  states); amber is the accent (featured, highlights). Meaning colours: red = sale and errors,
-  green = success, sky = info, amber = warning. Dark mode uses near-black, off-white text and
-  lighter, softer versions of each hue.
+  Zain Wear design tokens (shadcn/ui). The colours are the ones rendered on the Google Stitch screens
+  (project 9356046455889364598): warm off-white canvas, tonal "surface container" steps instead of
+  borders, ink primary buttons, one teal brand colour. Text pairs stay at 4.5:1 or better.
 */
 
 @theme inline {
@@ -22,6 +19,19 @@
   --font-brand: "Marcellus", "Iowan Old Style", Georgia, serif;
 
   --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-lowest: var(--surface-lowest);
+  --color-surface-mid: var(--surface-mid);
+  --color-surface-high: var(--surface-high);
+  --color-surface-highest: var(--surface-highest);
+  --color-inverse: var(--inverse);
+  --color-inverse-foreground: var(--inverse-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-brand-container: var(--brand-container);
+  --color-brand-container-foreground: var(--brand-container-foreground);
+  --color-field: var(--field);
+  --shadow-card: var(--card-shadow);
+  --shadow-header: var(--header-shadow);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
@@ -29,6 +39,8 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -40,6 +52,7 @@
   --color-destructive-soft: var(--destructive-soft);
   --color-destructive-soft-foreground: var(--destructive-soft-foreground);
   --color-sale: var(--destructive);
+  --color-sale-foreground: var(--destructive-foreground);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-success-soft-foreground: var(--success-soft-foreground);
@@ -71,126 +84,176 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
+  /* Stitch roundness: 4 / 6 / 8 / 12 / 16 px. */
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+  --radius-3xl: 1.5rem;
+  --radius-4xl: 9999px;
 }
 
 :root {
   color-scheme: light;
-  --radius: 0.625rem;
+  --radius: 0.5rem;
 
-  --background: #ffffff;
-  --foreground: #09090b;
+  --background: #fcf8fb;
+  --surface-lowest: #ffffff;
+  --surface: #f6f2f5;
+  --surface-mid: #f0edf0;
+  --surface-high: #eae7ea;
+  --surface-highest: #e5e1e4;
+  --inverse: #313032;
+  --inverse-foreground: #f3f0f2;
+  --foreground: #1c1b1d;
   --card: #ffffff;
-  --card-foreground: #09090b;
+  --card-foreground: #1c1b1d;
   --popover: #ffffff;
-  --popover-foreground: #09090b;
-  --primary: #0f766e;
+  --popover-foreground: #1c1b1d;
+  --primary: #1c1b1d;
   --primary-foreground: #ffffff;
-  --secondary: #f4f4f5;
-  --secondary-foreground: #18181b;
-  --muted: #f4f4f5;
-  --muted-foreground: #52525b;
-  --accent: #f4f4f5;
-  --accent-foreground: #18181b;
-  --border: #e4e4e7;
-  --input: #8e8e96;
-  --ring: #14b8a6;
+  --primary-soft: #515154;
+  --brand: #006a63;
+  --brand-foreground: #ffffff;
+  --brand-container: #99efe5;
+  --brand-container-foreground: #006f67;
+  --secondary: #f0edf0;
+  --secondary-foreground: #1c1b1d;
+  --muted: #f6f2f5;
+  --muted-foreground: #4a5150;
+  --accent: #eae7ea;
+  --accent-foreground: #1c1b1d;
+  --border: #eae7ea;
+  --input: #bdc9c6;
+  --field: #f6f2f5;
+  --ring: #006a63;
+  --card-shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 1px 8px rgb(0 0 0 / 0.03);
+  --header-shadow: 0 1px 8px rgb(0 0 0 / 0.04);
 
-  --brand-soft: #f0fdfa;
-  --brand-soft-foreground: #115e59;
-  --destructive: #dc2626;
+  --brand-soft: #ddf6f3;
+  --brand-soft-foreground: #00504a;
+  --destructive: #ba1a1a;
   --destructive-foreground: #ffffff;
-  --destructive-soft: #fef2f2;
-  --destructive-soft-foreground: #b91c1c;
+  --destructive-soft: #ffdad6;
+  --destructive-soft-foreground: #93000a;
   --success: #15803d;
-  --success-soft: #f0fdf4;
-  --success-soft-foreground: #15803d;
-  --warning: #b45309;
-  --warning-soft: #fffbeb;
-  --warning-soft-foreground: #92400e;
+  --success-soft: #dcf4e4;
+  --success-soft-foreground: #14532d;
+  --warning: #863b00;
+  --warning-soft: #ffdbca;
+  --warning-soft-foreground: #763300;
   --info: #0369a1;
-  --info-soft: #f0f9ff;
-  --info-soft-foreground: #0369a1;
-  --highlight: #b45309;
-  --highlight-soft: #fef3c7;
-  --highlight-soft-foreground: #92400e;
+  --info-soft: #e0f0fb;
+  --info-soft-foreground: #075985;
+  --highlight: #863b00;
+  --highlight-soft: #ffdbca;
+  --highlight-soft-foreground: #331200;
 
-  --chart-1: #0f766e;
-  --chart-2: #d97706;
-  --chart-3: #0284c7;
-  --chart-4: #dc2626;
-  --chart-5: #71717a;
+  --chart-1: #006a63;
+  --chart-2: #ac4d01;
+  --chart-3: #0369a1;
+  --chart-4: #ba1a1a;
+  --chart-5: #6e7977;
 
-  --sidebar: #fafafa;
-  --sidebar-foreground: #09090b;
-  --sidebar-primary: #0f766e;
+  --sidebar: #f6f2f5;
+  --sidebar-foreground: #1c1b1d;
+  --sidebar-primary: #515154;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f0fdfa;
-  --sidebar-accent-foreground: #115e59;
-  --sidebar-border: #e4e4e7;
-  --sidebar-ring: #14b8a6;
+  --sidebar-accent: #99efe5;
+  --sidebar-accent-foreground: #006f67;
+  --sidebar-border: #eae7ea;
+  --sidebar-ring: #006a63;
 }
 
+/* Admin buttons use the softer ink from the Stitch admin screens. */
+:root:has(.admin-theme) {
+  --primary: var(--primary-soft);
+}
+
+/*
+  Dark theme: the "Obsidian Editorial" design system from the same Stitch project
+  (assets/23f347e864ea4a49b3bdf169d2f6ce77). Stepped near-black layers, 1px hairlines instead of
+  shadows, a lifted teal, and tinted status chips. Values are Stitch's; don't re-derive them.
+*/
 .dark {
   color-scheme: dark;
 
   --background: #0a0a0b;
-  --foreground: #fafafa;
-  --card: #141416;
-  --card-foreground: #fafafa;
-  --popover: #18181b;
-  --popover-foreground: #fafafa;
-  --primary: #2dd4bf;
-  --primary-foreground: #042f2e;
-  --secondary: #232326;
-  --secondary-foreground: #fafafa;
-  --muted: #232326;
+  --surface-lowest: #16161a;
+  --surface: #111113;
+  --surface-mid: #1e1e24;
+  --surface-high: #2a2a2b;
+  --surface-highest: #353436;
+  --inverse: #e5e2e3;
+  --inverse-foreground: #313031;
+  --foreground: #f4f4f5;
+  --card: #16161a;
+  --card-foreground: #f4f4f5;
+  --popover: #1e1e24;
+  --popover-foreground: #f4f4f5;
+  --primary: #f4f4f5;
+  --primary-foreground: #0a0a0b;
+  --primary-soft: #e5e2e3;
+  --brand: #2dd4bf;
+  --brand-foreground: #0a0a0b;
+  --brand-container: #0c2523;
+  --brand-container-foreground: #2dd4bf;
+  --secondary: #1e1e24;
+  --secondary-foreground: #f4f4f5;
+  --muted: #1e1e24;
   --muted-foreground: #a1a1aa;
-  --accent: #232326;
-  --accent-foreground: #fafafa;
-  --border: #2a2a2e;
-  --input: #66666f;
+  --accent: #2a2a2b;
+  --accent-foreground: #f4f4f5;
+  --border: #27272a;
+  --input: #3c4a46;
+  --field: #111113;
   --ring: #2dd4bf;
+  --card-shadow: 0 0 0 1px #27272a;
+  --header-shadow: 0 1px 0 #27272a;
+  --overlay-shadow: 0 16px 40px rgb(0 0 0 / 0.45);
 
   --brand-soft: #0c2523;
-  --brand-soft-foreground: #5eead4;
+  --brand-soft-foreground: #62fae3;
   --destructive: #f87171;
-  --destructive-foreground: #1f0507;
-  --destructive-soft: #2a1214;
-  --destructive-soft-foreground: #fca5a5;
-  --success: #4ade80;
-  --success-soft: #0d2416;
-  --success-soft-foreground: #86efac;
+  --destructive-foreground: #0a0a0b;
+  --destructive-soft: color-mix(in srgb, #f87171 14%, #16161a);
+  --destructive-soft-foreground: #f87171;
+  --success: #34d399;
+  --success-soft: color-mix(in srgb, #34d399 14%, #16161a);
+  --success-soft-foreground: #34d399;
   --warning: #fbbf24;
-  --warning-soft: #2a1d05;
-  --warning-soft-foreground: #fcd34d;
+  --warning-soft: color-mix(in srgb, #fbbf24 14%, #16161a);
+  --warning-soft-foreground: #fbbf24;
   --info: #38bdf8;
-  --info-soft: #0b2130;
-  --info-soft-foreground: #7dd3fc;
-  --highlight: #fbbf24;
-  --highlight-soft: #2a1d05;
-  --highlight-soft-foreground: #fcd34d;
+  --info-soft: color-mix(in srgb, #38bdf8 14%, #16161a);
+  --info-soft-foreground: #38bdf8;
+  --highlight: #ffac5a;
+  --highlight-soft: color-mix(in srgb, #ffac5a 14%, #16161a);
+  --highlight-soft-foreground: #ffd1aa;
 
   --chart-1: #2dd4bf;
-  --chart-2: #fbbf24;
+  --chart-2: #ffac5a;
   --chart-3: #38bdf8;
   --chart-4: #f87171;
   --chart-5: #a1a1aa;
 
-  --sidebar: #0f0f11;
-  --sidebar-foreground: #fafafa;
-  --sidebar-primary: #2dd4bf;
-  --sidebar-primary-foreground: #042f2e;
+  --sidebar: #111113;
+  --sidebar-foreground: #f4f4f5;
+  --sidebar-primary: #f4f4f5;
+  --sidebar-primary-foreground: #0a0a0b;
   --sidebar-accent: #0c2523;
-  --sidebar-accent-foreground: #5eead4;
-  --sidebar-border: #232326;
+  --sidebar-accent-foreground: #2dd4bf;
+  --sidebar-border: #27272a;
   --sidebar-ring: #2dd4bf;
+}
+
+/* Dark fields carry a hairline; overlays lift with a diffused shadow. */
+.dark .bg-field:not(:focus-visible):not(:focus-within):not([aria-invalid="true"]) {
+  border-color: var(--border);
+}
+.dark :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="sheet-content"], [data-slot="popover-content"], [data-slot="dropdown-menu-content"], [data-slot="select-content"]) {
+  box-shadow: var(--overlay-shadow), 0 0 0 1px var(--border);
 }
 
 @layer base {
@@ -207,5 +270,17 @@
   button:not(:disabled),
   [role="button"]:not(:disabled) {
     cursor: pointer;
+  }
+}
+
+/* Motion budget (spec v2): transform/opacity only, short, and off for reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
   }
 }

@@ -6,24 +6,15 @@ import ChevronDown from "lucide-react/icons/chevron-down";
 import RotateCcw from "lucide-react/icons/rotate-ccw";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { rupeesToPaisa } from "@/shared/money";
-import type { StorefrontFacets } from "@/shared/storefront";
+import type { StorefrontCategory, StorefrontFacets } from "@/shared/storefront";
+import type { ActiveCatalogFilters } from "./catalog-url";
 
-export interface ActiveCatalogFilters {
-  brand: string[];
-  size: string[];
-  color: string[];
-  /** Minimum effective price in integer paisa. */
-  min?: number;
-  /** Maximum effective price in integer paisa. */
-  max?: number;
-  inStock: boolean;
-}
+export type { ActiveCatalogFilters } from "./catalog-url";
 
 export interface FilterPanelProps {
   /** Unique prefix per rendered copy (mobile sheet, tablet sidebar, desktop sidebar). */
@@ -32,7 +23,11 @@ export interface FilterPanelProps {
   filters: ActiveCatalogFilters;
   hasActiveFilters: boolean;
   disabled?: boolean;
-  /** Optional category slug filter (used on `/search` to filter by category instead of navigating). */
+  /** Full category tree for collapsible parent -> child navigation on `/shop` & `/[category]`. */
+  categoryTree?: StorefrontCategory[];
+  /** Current fixed category route slug (on `/[category]`). */
+  currentCategorySlug?: string;
+  /** Optional category slug filter (used on `/shop` and `/search` to filter by category). */
   selectedCategory?: string;
   onSelectCategory?: (slug: string | undefined) => void;
   onToggleBrand: (slug: string) => void;
@@ -40,36 +35,159 @@ export interface FilterPanelProps {
   onToggleColor: (slug: string) => void;
   onApplyPrice: (minPaisa?: number, maxPaisa?: number) => void;
   onToggleInStock: (checked: boolean) => void;
+  onToggleOnSale: (checked: boolean) => void;
   onClearAll: () => void;
 }
 
-function FilterSection({
-  title,
-  defaultOpen = true,
-  children,
-}: {
-  title: string;
-  defaultOpen?: boolean;
-  children: React.ReactNode;
-}) {
-  const [open, setOpen] = React.useState(defaultOpen);
+function FilterSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <Collapsible open={open} onOpenChange={setOpen} className="py-3 first:pt-0">
-      <CollapsibleTrigger
-        type="button"
-        className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-sm font-semibold text-foreground lg:min-h-8"
-      >
-        <span>{title}</span>
-        <ChevronDown
-          aria-hidden
-          className={cn(
-            "size-4 shrink-0 text-muted-foreground transition-transform duration-150",
-            open && "rotate-180",
-          )}
-        />
-      </CollapsibleTrigger>
-      <CollapsibleContent className="pt-2.5">{children}</CollapsibleContent>
-    </Collapsible>
+    <div className="py-5 first:pt-0 last:pb-0">
+      <h2 className="mb-3 text-xs font-semibold tracking-wider text-foreground uppercase">{title}</h2>
+      {children}
+    </div>
+  );
+}
+
+function CategoryTreeBranch({
+  category,
+  activeSlug,
+  disabled,
+  onSelectCategory,
+  defaultOpen,
+}: {
+  category: StorefrontCategory;
+  activeSlug?: string;
+  disabled: boolean;
+  onSelectCategory?: (slug: string | undefined) => void;
+  defaultOpen: boolean;
+}) {
+  const children = category.children ?? [];
+  const hasChildren = children.length > 0;
+  const [open, setOpen] = React.useState(defaultOpen);
+  const isSelected = activeSlug === category.slug;
+
+  return (
+    <li>
+      <div className="flex items-center gap-1">
+        {onSelectCategory ? (
+          <button
+            type="button"
+            aria-pressed={isSelected}
+            disabled={disabled}
+            onClick={() => onSelectCategory(isSelected ? undefined : category.slug)}
+            className={cn(
+              "flex min-h-11 flex-1 items-center justify-between gap-2 rounded-md text-left text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 lg:min-h-8",
+              isSelected ? "font-medium text-brand" : "text-foreground hover:text-brand",
+            )}
+          >
+            <span className="truncate">{category.name}</span>
+            {category.productCount > 0 ? (
+              <span
+                className={cn(
+                  "shrink-0 text-xs tabular-nums",
+                  "text-muted-foreground",
+                )}
+              >
+                {category.productCount}
+              </span>
+            ) : null}
+          </button>
+        ) : (
+          <Link
+            href={`/${category.slug}`}
+            aria-current={isSelected ? "page" : undefined}
+            className={cn(
+              "flex min-h-11 flex-1 items-center justify-between gap-2 rounded-md text-sm transition-colors lg:min-h-8",
+              isSelected ? "font-medium text-brand" : "text-foreground hover:text-brand",
+            )}
+          >
+            <span className="truncate">{category.name}</span>
+            {category.productCount > 0 ? (
+              <span
+                className={cn(
+                  "shrink-0 text-xs tabular-nums",
+                  "text-muted-foreground",
+                )}
+              >
+                {category.productCount}
+              </span>
+            ) : null}
+          </Link>
+        )}
+
+        {hasChildren ? (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-label={category.name}
+            onClick={() => setOpen((prev) => !prev)}
+            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-8 lg:min-w-8"
+          >
+            <ChevronDown
+              aria-hidden
+              className={cn("size-4 transition-transform duration-150", open && "rotate-180")}
+            />
+          </button>
+        ) : null}
+      </div>
+
+      {hasChildren && open ? (
+        <ul className="ms-3 mt-0.5 flex flex-col gap-0.5">
+          {children.map((child) => {
+            const isChildSelected = activeSlug === child.slug;
+            return (
+              <li key={child.id}>
+                {onSelectCategory ? (
+                  <button
+                    type="button"
+                    aria-pressed={isChildSelected}
+                    disabled={disabled}
+                    onClick={() => onSelectCategory(isChildSelected ? undefined : child.slug)}
+                    className={cn(
+                      "flex min-h-11 w-full items-center justify-between gap-2 rounded-md text-left text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 lg:min-h-7",
+                      isChildSelected ? "font-medium text-brand" : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    <span className="truncate">{child.name}</span>
+                    {child.productCount > 0 ? (
+                      <span
+                        className={cn(
+                          "shrink-0 text-xs tabular-nums",
+                          "text-muted-foreground",
+                        )}
+                      >
+                        {child.productCount}
+                      </span>
+                    ) : null}
+                  </button>
+                ) : (
+                  <Link
+                    href={`/${child.slug}`}
+                    aria-current={isChildSelected ? "page" : undefined}
+                    className={cn(
+                      "flex min-h-11 items-center justify-between gap-2 rounded-md text-sm transition-colors lg:min-h-7",
+                      isChildSelected ? "font-medium text-brand" : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    <span className="truncate">{child.name}</span>
+                    {child.productCount > 0 ? (
+                      <span
+                        className={cn(
+                          "shrink-0 text-xs tabular-nums",
+                          "text-muted-foreground",
+                        )}
+                      >
+                        {child.productCount}
+                      </span>
+                    ) : null}
+                  </Link>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </li>
   );
 }
 
@@ -84,6 +202,8 @@ export function FilterPanel({
   filters,
   hasActiveFilters,
   disabled = false,
+  categoryTree,
+  currentCategorySlug,
   selectedCategory,
   onSelectCategory,
   onToggleBrand,
@@ -91,6 +211,7 @@ export function FilterPanel({
   onToggleColor,
   onApplyPrice,
   onToggleInStock,
+  onToggleOnSale,
   onClearAll,
 }: FilterPanelProps) {
   const [minText, setMinText] = React.useState(() => paisaToInputRupees(filters.min));
@@ -121,21 +242,14 @@ export function FilterPanel({
     onApplyPrice(minPaisa, maxPaisa);
   };
 
-  const minPlaceholder =
-    facets.priceRange.min > 0
-      ? String(Math.floor(facets.priceRange.min / 100))
-      : t("catalog.filter.priceMin");
-  const maxPlaceholder =
-    facets.priceRange.max > 0
-      ? String(Math.ceil(facets.priceRange.max / 100))
-      : t("catalog.filter.priceMax");
-
   const inStockId = `${idPrefix}-in-stock`;
+  const onSaleId = `${idPrefix}-on-sale`;
   const minPriceId = `${idPrefix}-price-min`;
   const maxPriceId = `${idPrefix}-price-max`;
+  const activeTreeSlug = currentCategorySlug ?? selectedCategory;
 
   return (
-    <div className="flex flex-col divide-y divide-border" aria-disabled={disabled || undefined}>
+    <div className="flex flex-col divide-y divide-surface-highest" aria-disabled={disabled || undefined}>
       {hasActiveFilters ? (
         <div className="pb-3">
           <Button
@@ -144,7 +258,7 @@ export function FilterPanel({
             size="sm"
             onClick={onClearAll}
             disabled={disabled}
-            className="w-full justify-start px-2 text-muted-foreground hover:text-foreground"
+            className="w-full justify-start px-2 text-brand hover:bg-brand-soft hover:text-brand-soft-foreground"
           >
             <RotateCcw aria-hidden className="size-3.5" />
             {t("catalog.clearFilters")}
@@ -152,7 +266,39 @@ export function FilterPanel({
         </div>
       ) : null}
 
-      {facets.categories.length > 0 ? (
+      {categoryTree && categoryTree.length > 0 ? (
+        <FilterSection title={t("catalog.filter.category")}>
+          <ul className="flex flex-col gap-0.5">
+            {onSelectCategory && selectedCategory ? (
+              <li>
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => onSelectCategory(undefined)}
+                  className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-2 text-left text-sm text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 lg:min-h-8"
+                >
+                  <span className="truncate">{t("catalog.filter.allCategories")}</span>
+                </button>
+              </li>
+            ) : null}
+            {categoryTree.map((cat, idx) => {
+              const containsActive =
+                activeTreeSlug === cat.slug ||
+                Boolean(cat.children?.some((child) => child.slug === activeTreeSlug));
+              return (
+                <CategoryTreeBranch
+                  key={cat.id}
+                  category={cat}
+                  activeSlug={activeTreeSlug}
+                  disabled={disabled}
+                  onSelectCategory={onSelectCategory}
+                  defaultOpen={containsActive || idx === 0}
+                />
+              );
+            })}
+          </ul>
+        </FilterSection>
+      ) : facets.categories.length > 0 ? (
         <FilterSection
           title={onSelectCategory ? t("search.filter.category") : t("catalog.filter.subcategories")}
         >
@@ -222,43 +368,40 @@ export function FilterPanel({
 
       <FilterSection title={t("catalog.filter.price")}>
         <form onSubmit={handlePriceSubmit} className="flex flex-col gap-2.5">
-          <div className="grid grid-cols-2 gap-2">
-            <div className="flex flex-col gap-1">
-              <label htmlFor={minPriceId} className="text-xs text-muted-foreground">
-                {t("catalog.filter.priceMin")}
-              </label>
-              <Input
-                id={minPriceId}
-                type="number"
-                inputMode="numeric"
-                min={0}
-                step={1}
-                value={minText}
-                onChange={(e) => setMinText(e.target.value)}
-                placeholder={minPlaceholder}
-                disabled={disabled}
-                className="tabular-nums"
-              />
-            </div>
-            <div className="flex flex-col gap-1">
-              <label htmlFor={maxPriceId} className="text-xs text-muted-foreground">
-                {t("catalog.filter.priceMax")}
-              </label>
-              <Input
-                id={maxPriceId}
-                type="number"
-                inputMode="numeric"
-                min={0}
-                step={1}
-                value={maxText}
-                onChange={(e) => setMaxText(e.target.value)}
-                placeholder={maxPlaceholder}
-                disabled={disabled}
-                className="tabular-nums"
-              />
-            </div>
+          <div className="flex items-center gap-2">
+            <label htmlFor={minPriceId} className="sr-only">
+              {t("catalog.filter.priceMin")}
+            </label>
+            <Input
+              id={minPriceId}
+              type="number"
+              inputMode="numeric"
+              min={0}
+              step={1}
+              value={minText}
+              onChange={(e) => setMinText(e.target.value)}
+              placeholder={t("catalog.filter.priceMinShort")}
+              disabled={disabled}
+              className="min-w-0 bg-surface-lowest text-xs tabular-nums md:text-xs"
+            />
+            <span aria-hidden className="text-xs text-muted-foreground">–</span>
+            <label htmlFor={maxPriceId} className="sr-only">
+              {t("catalog.filter.priceMax")}
+            </label>
+            <Input
+              id={maxPriceId}
+              type="number"
+              inputMode="numeric"
+              min={0}
+              step={1}
+              value={maxText}
+              onChange={(e) => setMaxText(e.target.value)}
+              placeholder={t("catalog.filter.priceMaxShort")}
+              disabled={disabled}
+              className="min-w-0 bg-surface-lowest text-xs tabular-nums md:text-xs"
+            />
           </div>
-          <Button type="submit" variant="secondary" size="sm" disabled={disabled} className="w-full">
+          <Button type="submit" variant="secondary" size="sm" disabled={disabled} className="w-full bg-surface-high text-xs hover:bg-surface-highest">
             {t("catalog.filter.priceApply")}
           </Button>
         </form>
@@ -266,7 +409,7 @@ export function FilterPanel({
 
       {facets.sizes.length > 0 ? (
         <FilterSection title={t("catalog.filter.size")}>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-3 gap-2">
             {facets.sizes.map((size) => {
               const selected = filters.size.includes(size.slug);
               return (
@@ -276,21 +419,15 @@ export function FilterPanel({
                   aria-pressed={selected}
                   disabled={disabled}
                   onClick={() => onToggleSize(size.slug)}
+                  aria-label={`${size.label} (${size.count})`}
                   className={cn(
-                    "inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg border px-3 text-sm transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 lg:min-h-9 lg:min-w-9",
-                    selected
-                      ? "border-primary bg-brand-soft font-medium text-brand-soft-foreground"
-                      : "border-border bg-background text-foreground hover:bg-muted",
+                    "flex min-h-11 items-center justify-between gap-1 rounded-lg px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 lg:min-h-9",
+                    selected ? "bg-primary-soft text-primary-foreground" : "bg-surface-lowest text-foreground hover:bg-surface-high",
                   )}
                 >
                   <span>{size.label}</span>
-                  <span
-                    className={cn(
-                      "text-xs tabular-nums",
-                      selected ? "text-brand-soft-foreground/80" : "text-muted-foreground",
-                    )}
-                  >
-                    ({size.count})
+                  <span className={cn("text-[0.625rem] tabular-nums", selected ? "text-primary-foreground/80" : "text-muted-foreground")}>
+                    {size.count}
                   </span>
                 </button>
               );
@@ -301,7 +438,7 @@ export function FilterPanel({
 
       {facets.colors.length > 0 ? (
         <FilterSection title={t("catalog.filter.color")}>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-2 gap-x-2.5 gap-y-1">
             {facets.colors.map((color) => {
               const selected = filters.color.includes(color.slug);
               return (
@@ -312,29 +449,20 @@ export function FilterPanel({
                   disabled={disabled}
                   onClick={() => onToggleColor(color.slug)}
                   className={cn(
-                    "inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 text-sm transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 lg:min-h-9",
-                    selected
-                      ? "border-primary bg-brand-soft font-medium text-brand-soft-foreground"
-                      : "border-border bg-background text-foreground hover:bg-muted",
+                    "flex min-h-11 min-w-0 items-center gap-2 rounded-md text-left text-xs transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 lg:min-h-7",
+                    selected ? "font-semibold text-brand" : "text-foreground hover:text-brand",
                   )}
                 >
                   <span
                     aria-hidden
                     className={cn(
-                      "size-3.5 shrink-0 rounded-full border border-foreground/20",
+                      "size-4 shrink-0 rounded-full shadow-sm ring-1 ring-foreground/15",
+                      selected && "ring-2 ring-brand ring-offset-2 ring-offset-surface",
                       !color.colorHex && "bg-muted",
                     )}
                     style={color.colorHex ? { backgroundColor: color.colorHex } : undefined}
                   />
-                  <span>{color.label}</span>
-                  <span
-                    className={cn(
-                      "text-xs tabular-nums",
-                      selected ? "text-brand-soft-foreground/80" : "text-muted-foreground",
-                    )}
-                  >
-                    ({color.count})
-                  </span>
+                  <span className="truncate">{color.label}</span>
                 </button>
               );
             })}
@@ -352,7 +480,7 @@ export function FilterPanel({
                 <li key={brand.slug}>
                   <label
                     htmlFor={checkboxId}
-                    className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-lg px-1 text-sm text-foreground transition-colors hover:bg-muted/60 lg:min-h-8"
+                    className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-md text-sm text-foreground transition-colors hover:text-brand lg:min-h-8"
                   >
                     <span className="flex min-w-0 items-center gap-2.5">
                       <Checkbox
@@ -363,9 +491,6 @@ export function FilterPanel({
                       />
                       <span className="truncate">{brand.label}</span>
                     </span>
-                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                      {brand.count}
-                    </span>
                   </label>
                 </li>
               );
@@ -373,14 +498,10 @@ export function FilterPanel({
           </ul>
         </FilterSection>
       ) : null}
-
-      <div className="pt-3">
+      <div className="flex flex-col gap-1 py-5 last:pb-0">
         <div className="flex min-h-11 items-center justify-between gap-3 lg:min-h-9">
-          <label htmlFor={inStockId} className="cursor-pointer text-sm font-medium text-foreground">
+          <label htmlFor={inStockId} className="cursor-pointer text-sm text-foreground">
             {t("catalog.filter.inStockOnly")}
-            <span className="ml-1.5 text-xs font-normal text-muted-foreground tabular-nums">
-              ({facets.inStockCount})
-            </span>
           </label>
           <Switch
             id={inStockId}
@@ -389,7 +510,20 @@ export function FilterPanel({
             onCheckedChange={onToggleInStock}
           />
         </div>
+
+        <div className="flex min-h-11 items-center justify-between gap-3 lg:min-h-9">
+          <label htmlFor={onSaleId} className="cursor-pointer text-sm text-foreground">
+            {t("catalog.filter.onSaleOnly")}
+          </label>
+          <Switch
+            id={onSaleId}
+            checked={filters.onSale}
+            disabled={disabled}
+            onCheckedChange={onToggleOnSale}
+          />
+        </div>
       </div>
+
     </div>
   );
 }

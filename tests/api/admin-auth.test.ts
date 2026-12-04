@@ -32,14 +32,32 @@ describe("sign-in (Better Auth)", () => {
     expect(row?.password).not.toContain(PASSWORD);
   });
 
-  it("has public sign-up turned off", async () => {
+  it("allows public customer sign-up with role forced to customer and blocks role self-elevation", async () => {
     const res = await app.request("/api/auth/sign-up/email", {
       method: "POST",
       headers: { "content-type": "application/json", origin: ORIGIN },
-      body: JSON.stringify({ email: "x@y.pk", password: "long-enough-pass", name: "X" }),
+      body: JSON.stringify({ email: "x@y.pk", password: "long-enough-pass", name: "Xena" }),
     });
-    expect(res.status).toBeGreaterThanOrEqual(400);
-    expect(getDb().select().from(user).all()).toHaveLength(0);
+    expect(res.status).toBe(200);
+    const created = await res.json();
+    expect(created.user.role).toBe("customer");
+    expect(getDb().select().from(user).all()).toHaveLength(1);
+    expect(getDb().select().from(user).all()[0]?.role).toBe("customer");
+
+    for (const badRole of ["admin", "staff"] as const) {
+      const attempt = await app.request("/api/auth/sign-up/email", {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: ORIGIN },
+        body: JSON.stringify({
+          email: `${badRole}-attempt@y.pk`,
+          password: "long-enough-pass",
+          name: "Attempt",
+          role: badRole,
+        }),
+      });
+      expect(attempt.status).toBe(403);
+    }
+    expect(getDb().select().from(user).all()).toHaveLength(1);
   });
 
   it("rejects sign-in from an untrusted origin (CSRF, NFR-7)", async () => {

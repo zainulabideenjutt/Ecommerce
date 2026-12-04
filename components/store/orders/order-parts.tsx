@@ -25,9 +25,9 @@ export function StorePageShell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:py-8">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-12 lg:py-8">
       <Breadcrumb>
-        <BreadcrumbList>
+        <BreadcrumbList className="text-xs">
           <BreadcrumbItem>
             <BreadcrumbLink asChild>
               <Link href="/">{t("nav.home")}</Link>
@@ -35,7 +35,7 @@ export function StorePageShell({
           </BreadcrumbItem>
           {crumbs.map((c) => (
             <React.Fragment key={c.label}>
-              <BreadcrumbSeparator />
+              <BreadcrumbSeparator>/</BreadcrumbSeparator>
               <BreadcrumbItem>
                 {c.href ? (
                   <BreadcrumbLink asChild>
@@ -56,7 +56,7 @@ export function StorePageShell({
 
 export function PageShellSkeleton({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:py-8" aria-hidden>
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-12 lg:py-8" aria-hidden>
       <div className="flex items-center gap-2">
         <Skeleton className="h-4 w-12" />
         <Skeleton className="h-4 w-3" />
@@ -90,6 +90,7 @@ export function OrderStatusBadge({
 }) {
   return (
     <Badge variant={statusVariant[status]} data-testid={testId} data-status={status}>
+      <span aria-hidden className="size-1.5 rounded-full bg-current" />
       {label}
     </Badge>
   );
@@ -168,7 +169,7 @@ export function SectionCard({
   titleId?: string;
 }) {
   return (
-    <section aria-labelledby={titleId} className={`flex flex-col gap-4 rounded-xl border bg-card p-4 sm:p-5 ${className}`}>
+    <section aria-labelledby={titleId} className={`flex flex-col gap-4 rounded-xl bg-card p-4 shadow-card sm:p-5 ${className}`}>
       <h2 id={titleId} className="font-heading text-lg font-semibold">
         {title}
       </h2>

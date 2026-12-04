@@ -14,7 +14,6 @@ export default async function NewBlacklistPage() {
       <BackBar
         href="/admin/blacklist"
         label={t("adminOrders.ui.blacklistPage.back")}
-        crumbs={[{ label: t("adminOrders.ui.blacklistPage.title"), href: "/admin/blacklist" }, { label: t("adminOrders.ui.blacklistPage.addTitle") }]}
       />
       <PageHeader title={t("adminOrders.ui.blacklistPage.addTitle")} description={t("adminOrders.ui.blacklistPage.addDescription")} />
       <BlacklistForm />

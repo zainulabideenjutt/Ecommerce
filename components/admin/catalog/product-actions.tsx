@@ -1,7 +1,10 @@
 "use client";
 
+import Check from "lucide-react/icons/check";
 import Copy from "lucide-react/icons/copy";
+import ExternalLink from "lucide-react/icons/external-link";
 import Trash2 from "lucide-react/icons/trash-2";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -9,14 +12,23 @@ import { ConfirmDialog } from "@/components/admin/confirm-dialog";
 import { toast } from "sonner";
 import { adminFetch } from "@/client/admin-api";
 
-// FR-A2.1: duplicate (as a draft) and delete (kept for order history).
-export function ProductActions({ id, name }: { id: number; name: string }) {
+// FR-A2.1: view on store (if published), duplicate (as a draft), and delete (kept for order history).
+export function ProductActions({ id, name, viewUrl }: { id: number; name: string; viewUrl?: string }) {
   const router = useRouter();
   const [copying, setCopying] = useState(false);
   return (
     <div className="flex flex-wrap gap-2">
+      {viewUrl ? (
+        <Button variant="ghost" className="bg-surface-lowest shadow-card" asChild>
+          <Link href={viewUrl} target="_blank" rel="noopener noreferrer">
+            <ExternalLink aria-hidden />
+            View on store
+          </Link>
+        </Button>
+      ) : null}
       <Button
-        variant="outline"
+        variant="ghost"
+        className="bg-surface-lowest shadow-card"
         disabled={copying}
         onClick={async () => {
           setCopying(true);
@@ -35,7 +47,7 @@ export function ProductActions({ id, name }: { id: number; name: string }) {
       </Button>
       <ConfirmDialog
         trigger={
-          <Button variant="outline" className="text-destructive hover:text-destructive">
+          <Button variant="ghost" className="bg-destructive-soft text-destructive-soft-foreground hover:bg-destructive-soft/80">
             <Trash2 aria-hidden />
             Delete
           </Button>
@@ -51,6 +63,10 @@ export function ProductActions({ id, name }: { id: number; name: string }) {
           router.push("/admin/products");
         }}
       />
+      <Button type="submit" form="product-form" className="bg-foreground text-background">
+        <Check aria-hidden />
+        Save product
+      </Button>
     </div>
   );
 }

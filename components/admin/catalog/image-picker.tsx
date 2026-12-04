@@ -41,7 +41,7 @@ export function SingleImagePicker({
         <span>{label}</span>
       </FieldLabel>
       <div className="flex items-center gap-4">
-        <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted">
+        <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface-mid">
           {src ? <img src={src} alt="" width={80} height={80} className="size-full object-cover" /> : <span className="px-2 text-center text-xs text-muted-foreground">{emptyLabel}</span>}
         </div>
         <div className="flex flex-wrap gap-2">
@@ -99,7 +99,7 @@ export function DraftImagePicker({
         <span>{label}</span>
       </FieldLabel>
       <div className="flex items-center gap-4">
-        <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted">
+        <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface-mid">
           {preview ? (
             <img src={preview} alt="" width={80} height={80} className="size-full object-cover" />
           ) : (

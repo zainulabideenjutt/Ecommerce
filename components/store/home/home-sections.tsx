@@ -1,12 +1,26 @@
 import Link from "next/link";
+import ArrowRight from "lucide-react/icons/arrow-right";
+import ChevronRight from "lucide-react/icons/chevron-right";
 import LayoutGrid from "lucide-react/icons/layout-grid";
+import { routes } from "@/components/store/links";
 import { ProductCard } from "@/components/store/product-card";
 import { t } from "@/i18n";
-import type { StorefrontHomeSection } from "@/shared/storefront";
+import { cn } from "@/lib/utils";
+import type { HomeSectionKey, StorefrontHomeSection } from "@/shared/storefront";
 
 function itemCountLabel(count: number): string {
   return count === 1 ? t("home.categories.itemCountOne") : t("home.categories.itemCountMany", { count });
 }
+
+const sectionMeta: Record<
+  HomeSectionKey,
+  { kicker: string; href: string }
+> = {
+  category_tiles: { kicker: "01 · Collections", href: routes.shop },
+  featured: { kicker: "02 · Curated", href: "/shop?featured=1" },
+  new_arrivals: { kicker: "03 · Just landed", href: routes.newArrivals },
+  on_sale: { kicker: "04 · Offers", href: routes.onSale },
+};
 
 export function HomeSections({ sections }: { sections: StorefrontHomeSection[] }) {
   const visibleSections = sections.filter((section) =>
@@ -16,43 +30,61 @@ export function HomeSections({ sections }: { sections: StorefrontHomeSection[] }
   if (visibleSections.length === 0) return null;
 
   return (
-    <div className="divide-y divide-border/70 border-b">
+    <div className="flex flex-col gap-7 pb-7 lg:gap-20 lg:pb-20">
       {visibleSections.map((section) => {
         const headingId = `home-section-${section.key}`;
+        const meta = sectionMeta[section.key];
+        const isCategories = section.key === "category_tiles";
+
+        const header = (
+          <div className="mb-4 flex items-baseline justify-between gap-4 lg:mb-8 lg:items-end">
+            <div>
+              <p className="mb-1 hidden font-mono text-xs tracking-widest text-muted-foreground uppercase lg:block">
+                {meta.kicker}
+              </p>
+              <h2 id={headingId} className="text-lg font-semibold tracking-tight lg:text-3xl">
+                {section.title}
+              </h2>
+            </div>
+            <Link
+              href={meta.href}
+              className={cn(
+                "min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-brand underline-offset-4 hover:underline lg:inline-flex lg:min-h-9 lg:text-sm lg:font-medium",
+                isCategories ? "hidden" : "inline-flex",
+              )}
+            >
+              <span>{isCategories ? t("home.section.browseAll") : t("home.section.viewAll")}</span>
+              <ChevronRight aria-hidden className="size-4 lg:hidden" />
+              <ArrowRight aria-hidden className="hidden size-4 lg:block" />
+            </Link>
+          </div>
+        );
 
         if (section.key === "category_tiles") {
           return (
-            <section
-              key={section.key}
-              aria-labelledby={headingId}
-              className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:py-14"
-            >
-              <div className="mb-6 flex items-end justify-between gap-4">
-                <h2 id={headingId} className="text-2xl font-semibold tracking-tight sm:text-3xl">
-                  {section.title}
-                </h2>
-              </div>
-
-              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+            <section key={section.key} aria-labelledby={headingId} className="mx-auto w-full max-w-7xl lg:px-12">
+              <div className="px-4 lg:px-0">{header}</div>
+              {/* A swipeable strip below lg, a four-column grid on desktop. */}
+              <ul className="flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 lg:grid lg:grid-cols-4 lg:gap-6 lg:overflow-visible lg:px-0 lg:pb-0">
                 {section.categories.map((cat) => (
-                  <li key={cat.id}>
+                  <li key={cat.id} className="w-36 shrink-0 snap-start sm:w-48 lg:w-auto">
                     <Link
                       href={`/${cat.slug}`}
                       aria-label={t("home.section.shopCategory", { name: cat.name })}
-                      className="group flex h-full flex-col overflow-hidden rounded-xl border bg-card transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                      className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                     >
-                      <div className="aspect-[4/3] w-full overflow-hidden bg-muted">
+                      <div className="mb-2 aspect-[4/5] w-full overflow-hidden rounded-xl bg-surface-mid lg:mb-3">
                         {cat.image ? (
                           <img
                             src={cat.image.src}
                             srcSet={cat.image.srcSet}
-                            sizes="(min-width: 1024px) 24vw, (min-width: 640px) 31vw, 47vw"
+                            sizes="(min-width: 1024px) 24vw, (min-width: 640px) 192px, 144px"
                             alt={cat.name}
                             width={640}
-                            height={480}
+                            height={800}
                             loading="lazy"
                             decoding="async"
-                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+                            className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
                           />
                         ) : (
                           <div className="flex h-full w-full items-center justify-center text-muted-foreground/60">
@@ -60,12 +92,11 @@ export function HomeSections({ sections }: { sections: StorefrontHomeSection[] }
                           </div>
                         )}
                       </div>
-
-                      <div className="flex flex-1 items-center justify-between gap-2 p-3 sm:p-4">
-                        <span className="truncate text-sm font-medium text-foreground transition-colors group-hover:text-primary sm:text-base">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="truncate text-sm font-medium text-foreground transition-colors group-hover:text-brand lg:text-base lg:font-semibold">
                           {cat.name}
                         </span>
-                        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                        <span className="hidden shrink-0 font-mono text-xs text-muted-foreground tabular-nums lg:inline">
                           {itemCountLabel(cat.productCount)}
                         </span>
                       </div>
@@ -81,15 +112,10 @@ export function HomeSections({ sections }: { sections: StorefrontHomeSection[] }
           <section
             key={section.key}
             aria-labelledby={headingId}
-            className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:py-14"
+            className="mx-auto w-full max-w-7xl px-4 lg:px-12"
           >
-            <div className="mb-6 flex items-end justify-between gap-4">
-              <h2 id={headingId} className="text-2xl font-semibold tracking-tight sm:text-3xl">
-                {section.title}
-              </h2>
-            </div>
-
-            <ul className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 sm:gap-x-4 sm:gap-y-8 lg:grid-cols-4 lg:gap-x-6">
+            {header}
+            <ul className="grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-6">
               {section.products.map((product) => (
                 <li key={product.id}>
                   <ProductCard product={product} />

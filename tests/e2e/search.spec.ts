@@ -440,7 +440,7 @@ test.describe("Phase 5 storefront search", () => {
 
         await page.getByRole("button", { name: "Filters" }).click();
         await expect(sheet).toBeVisible();
-        await sheet.getByRole("switch").click();
+        await sheet.getByRole("switch", { name: "In stock only" }).click();
         await expect(sheet.getByRole("button", { name: /Show results \(2\)/ })).toBeVisible();
         await sheet.getByRole("button", { name: /Show results \(2\)/ }).click();
         await expect(sheet).toBeHidden();
@@ -465,7 +465,7 @@ test.describe("Phase 5 storefront search", () => {
         await sidebar.getByRole("button", { name: "Clear all" }).click();
         await expect(page.locator("main article")).toHaveCount(3);
 
-        await sidebar.getByRole("switch").click();
+        await sidebar.getByRole("switch", { name: "In stock only" }).click();
         await expect(page).toHaveURL(/inStock=true/);
         await expect(page.locator("main article")).toHaveCount(2);
         await expect(page.locator("main article").filter({ hasText: soldOutName })).toHaveCount(0);

@@ -70,8 +70,8 @@ export function FileDropArea({ accept, maxSize, onFiles, onReject, disabled, cla
         if (!disabled) check([...e.dataTransfer.files], accept, maxSize, onFiles, onReject);
       }}
       className={cn(
-        "flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed px-4 py-8 text-center transition-colors",
-        over && "border-primary bg-muted",
+        "flex flex-col items-center justify-center gap-3 rounded-xl bg-surface px-4 py-8 text-center transition-colors",
+        over && "border-brand bg-brand-soft/40",
         className,
       )}
     >

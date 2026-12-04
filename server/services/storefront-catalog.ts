@@ -3,6 +3,7 @@ import { imageSources } from "@/shared/images";
 import type {
   ProductSortOption,
   StorefrontBrand,
+  StorefrontCardSwatch,
   StorefrontCategory,
   StorefrontCategoryDetail,
   StorefrontEffectivePrice,
@@ -15,6 +16,7 @@ import type {
   StorefrontProductListResult,
   StorefrontProductQuery,
   StorefrontProductVariant,
+  StorefrontQuickAdd,
   StorefrontVariantOption,
 } from "@/shared/storefront";
 import type { Conn, DB } from "../db/client";
@@ -146,7 +148,7 @@ function categoryScopeIds(cats: ActiveCategoryIndex, slug: string): number[] | n
   return [target.id, ...children.map((c) => c.id)];
 }
 
-/** Hydrates raw product rows into public StorefrontProductCard objects in 2 batched queries max. */
+/** Hydrates raw product rows into public StorefrontProductCard objects in 4 batched queries max. */
 export function hydrateProductCards(
   conn: Conn,
   rows: Array<{
@@ -198,12 +200,19 @@ export function hydrateProductCards(
     .where(and(inArray(productImages.productId, productIds), eq(productImages.status, "ready")))
     .orderBy(asc(productImages.sortOrder), asc(productImages.id))
     .all();
+  // Second ready image (by sort order) is the desktop hover rollover (spec v2).
+  const hoverImageMap = new Map<number, { src: string; srcSet: string; alt: string | null }>();
   for (const img of imgRows) {
     if (!imageMap.has(img.productId)) {
       const urls = imageSources(img.storageKey, "product");
       imageMap.set(img.productId, { ...urls, alt: img.alt });
+    } else if (!hoverImageMap.has(img.productId)) {
+      const urls = imageSources(img.storageKey, "product");
+      hoverImageMap.set(img.productId, { ...urls, alt: img.alt });
     }
   }
+
+  const variantInfo = loadCardVariantInfo(conn, productIds);
 
   return rows.map((row) => {
     const cat = cats.byId.get(row.categoryId);
@@ -231,9 +240,143 @@ export function hydrateProductCards(
       ratingAvg: row.ratingAvg,
       ratingCount: row.ratingCount,
       image: imageMap.get(row.id) ?? null,
+      hoverImage: hoverImageMap.get(row.id) ?? null,
+      swatches: variantInfo.get(row.id)?.swatches ?? [],
+      quickAdd: variantInfo.get(row.id)?.quickAdd ?? { kind: "none" },
       createdAt: row.createdAt,
     };
   });
+}
+
+interface CardVariantOption {
+  attributeId: number;
+  attributeName: string;
+  attributeKind: string;
+  attributeSort: number;
+  valueId: number;
+  value: string;
+  colorHex: string | null;
+  valueSort: number;
+}
+
+/**
+ * Card swatches and quick add for many products in 2 batched queries (spec v2).
+ * Only active variants count. Stock is per variant; the cart re-checks it on the server.
+ */
+function loadCardVariantInfo(
+  conn: Conn,
+  productIds: number[],
+): Map<number, { swatches: StorefrontCardSwatch[]; quickAdd: StorefrontQuickAdd }> {
+  const result = new Map<number, { swatches: StorefrontCardSwatch[]; quickAdd: StorefrontQuickAdd }>();
+  if (productIds.length === 0) return result;
+
+  const variantRows = conn
+    .select({ id: productVariants.id, productId: productVariants.productId, stock: productVariants.stock })
+    .from(productVariants)
+    .where(and(inArray(productVariants.productId, productIds), eq(productVariants.isActive, true)))
+    .orderBy(asc(productVariants.sortOrder), asc(productVariants.id))
+    .all();
+  if (variantRows.length === 0) return result;
+
+  const optionsByVariant = new Map<number, CardVariantOption[]>();
+  const optRows = conn
+    .select({
+      variantId: variantOptionValues.variantId,
+      attributeId: attributes.id,
+      attributeName: attributes.name,
+      attributeKind: attributes.kind,
+      attributeSort: attributes.sortOrder,
+      valueId: attributeValues.id,
+      value: attributeValues.value,
+      colorHex: attributeValues.colorHex,
+      valueSort: attributeValues.sortOrder,
+    })
+    .from(variantOptionValues)
+    .innerJoin(attributeValues, eq(attributeValues.id, variantOptionValues.attributeValueId))
+    .innerJoin(attributes, eq(attributes.id, attributeValues.attributeId))
+    .where(
+      inArray(
+        variantOptionValues.variantId,
+        variantRows.map((v) => v.id),
+      ),
+    )
+    .all();
+  for (const o of optRows) {
+    const list = optionsByVariant.get(o.variantId) ?? [];
+    list.push(o);
+    optionsByVariant.set(o.variantId, list);
+  }
+
+  const variantsByProduct = new Map<number, Array<{ id: number; stock: number; options: CardVariantOption[] }>>();
+  for (const v of variantRows) {
+    const list = variantsByProduct.get(v.productId) ?? [];
+    list.push({ id: v.id, stock: v.stock, options: optionsByVariant.get(v.id) ?? [] });
+    variantsByProduct.set(v.productId, list);
+  }
+
+  for (const [productId, variants] of variantsByProduct) {
+    // Attributes used by this product's variants, with their distinct values.
+    const attrs = new Map<
+      number,
+      { name: string; kind: string; sort: number; values: Map<number, CardVariantOption> }
+    >();
+    for (const v of variants) {
+      for (const o of v.options) {
+        let a = attrs.get(o.attributeId);
+        if (!a) {
+          a = { name: o.attributeName, kind: o.attributeKind, sort: o.attributeSort, values: new Map() };
+          attrs.set(o.attributeId, a);
+        }
+        if (!a.values.has(o.valueId)) a.values.set(o.valueId, o);
+      }
+    }
+    const byValueSort = (x: CardVariantOption, y: CardVariantOption) => x.valueSort - y.valueSort || x.valueId - y.valueId;
+
+    // Swatches: the colour attribute (kind "color" or values carrying a hex).
+    const colourAttr = Array.from(attrs.values())
+      .sort((a, b) => a.sort - b.sort)
+      .find((a) => a.kind === "color" || Array.from(a.values.values()).some((v) => v.colorHex));
+    const swatches: StorefrontCardSwatch[] = colourAttr
+      ? Array.from(colourAttr.values.values())
+          .sort(byValueSort)
+          .map((v) => ({ label: v.value, colorHex: v.colorHex }))
+      : [];
+
+    let quickAdd: StorefrontQuickAdd = { kind: "none" };
+    if (variants.length === 1) {
+      quickAdd = { kind: "single", variantId: variants[0].id, stock: variants[0].stock };
+    } else {
+      const varying = Array.from(attrs.entries()).filter(([, a]) => a.values.size > 1);
+      if (varying.length === 1) {
+        const [attrId, attr] = varying[0];
+        // Each value must map to exactly one variant, otherwise the choice is ambiguous.
+        const variantByValue = new Map<number, { id: number; stock: number }>();
+        let ambiguous = false;
+        for (const v of variants) {
+          const opt = v.options.find((o) => o.attributeId === attrId);
+          if (!opt || variantByValue.has(opt.valueId)) {
+            ambiguous = true;
+            break;
+          }
+          variantByValue.set(opt.valueId, { id: v.id, stock: v.stock });
+        }
+        if (!ambiguous) {
+          quickAdd = {
+            kind: "options",
+            attributeName: attr.name,
+            options: Array.from(attr.values.values())
+              .sort(byValueSort)
+              .map((val) => {
+                const v = variantByValue.get(val.valueId)!;
+                return { label: val.value, variantId: v.id, stock: v.stock };
+              }),
+          };
+        }
+      }
+    }
+    result.set(productId, { swatches, quickAdd });
+  }
+  return result;
 }
 
 // ── Filter resolution ───────────────────────────────────────────────────────
@@ -310,8 +453,8 @@ export function resolveFilters(conn: Conn, cats: ActiveCategoryIndex, query: Sto
     brandIds,
     sizeValueIds,
     colorValueIds,
-    min: query.min,
-    max: query.max,
+    min: query.min ?? query.minPrice,
+    max: query.max ?? query.maxPrice,
     inStock: query.inStock,
     onSale: query.onSale,
     featured: query.featured,

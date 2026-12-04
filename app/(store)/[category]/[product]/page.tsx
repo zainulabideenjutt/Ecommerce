@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/breadcrumb";
 import { t } from "@/i18n";
 import { getDb } from "@/server/db/client";
+import { findPublicPage } from "@/server/services/pages";
 import { getRelatedProducts, getStorefrontProductDetail } from "@/server/services/storefront-catalog";
 
 export const dynamic = "force-dynamic";
@@ -46,11 +47,14 @@ export default async function ProductPage({ params }: ProductPageProps) {
   }
 
   const related = getRelatedProducts(db, product.slug, 4);
+  // Show "Size guide" only when the store has published a size page (spec v2).
+  const sizeGuideSlug = ["size-chart", "size-guide"].find((slug) => findPublicPage(db, slug));
+  const sizeGuideHref = sizeGuideSlug ? `/pages/${sizeGuideSlug}` : null;
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:py-8">
-      <Breadcrumb aria-label={t("catalog.breadcrumbLabel")}>
-        <BreadcrumbList>
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 sm:px-6 sm:pt-4 lg:px-12 lg:py-6">
+      <Breadcrumb aria-label={t("catalog.breadcrumbLabel")} className="hidden sm:block">
+        <BreadcrumbList className="text-xs">
           <BreadcrumbItem>
             <BreadcrumbLink asChild>
               <Link href="/">{t("nav.home")}</Link>
@@ -58,7 +62,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
           </BreadcrumbItem>
           {product.category.parent ? (
             <>
-              <BreadcrumbSeparator />
+              <BreadcrumbSeparator>/</BreadcrumbSeparator>
               <BreadcrumbItem>
                 <BreadcrumbLink asChild>
                   <Link href={`/${product.category.parent.slug}`}>
@@ -68,20 +72,20 @@ export default async function ProductPage({ params }: ProductPageProps) {
               </BreadcrumbItem>
             </>
           ) : null}
-          <BreadcrumbSeparator />
+          <BreadcrumbSeparator>/</BreadcrumbSeparator>
           <BreadcrumbItem>
             <BreadcrumbLink asChild>
               <Link href={`/${product.category.slug}`}>{product.category.name}</Link>
             </BreadcrumbLink>
           </BreadcrumbItem>
-          <BreadcrumbSeparator />
+          <BreadcrumbSeparator>/</BreadcrumbSeparator>
           <BreadcrumbItem>
             <BreadcrumbPage>{product.name}</BreadcrumbPage>
           </BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>
 
-      <ProductDetail product={product} related={related} />
+      <ProductDetail product={product} related={related} sizeGuideHref={sizeGuideHref} />
     </div>
   );
 }

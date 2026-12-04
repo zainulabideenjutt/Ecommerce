@@ -12,6 +12,7 @@ export function StatCard({
   testId,
   icon: Icon,
   tint,
+  tone = "default",
   hint,
   link,
 }: {
@@ -20,17 +21,24 @@ export function StatCard({
   testId: string;
   icon: ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
   tint: string;
+  tone?: "default" | "warning" | "muted";
   hint?: ReactNode;
   link?: { href: string; label: string };
 }) {
   return (
-    <Card className="gap-3">
+    <Card
+      className={cn(
+        "gap-3",
+        tone === "warning" && "bg-warning-soft/50 text-warning-soft-foreground",
+        tone === "muted" && "bg-surface",
+      )}
+    >
       <CardHeader className="flex flex-row items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1.5">
           <CardDescription>
-            <h2>{label}</h2>
+            <h2 className={cn(tone !== "default" && "font-semibold text-warning-soft-foreground")}>{label}</h2>
           </CardDescription>
-          <CardTitle className="text-2xl font-semibold tracking-tight tabular-nums" data-testid={testId}>
+          <CardTitle className="mt-2 text-3xl font-semibold tracking-tight tabular-nums" data-testid={testId}>
             {value}
           </CardTitle>
         </div>
@@ -44,7 +52,10 @@ export function StatCard({
           {link ? (
             <Link
               href={link.href}
-              className="-mx-1 inline-flex min-h-11 items-center gap-1.5 rounded-md px-1 font-medium text-primary underline-offset-4 hover:underline lg:min-h-8"
+              className={cn(
+                tone === "default" ? "text-brand" : "text-warning-soft-foreground",
+                "-mx-1 inline-flex min-h-11 items-center gap-1.5 rounded-md px-1 font-semibold underline-offset-4 hover:underline lg:min-h-8",
+              )}
             >
               {link.label}
               <ArrowRight aria-hidden className="size-4" />

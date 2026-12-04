@@ -1,5 +1,6 @@
 import Link from "next/link";
 import ArrowDown from "lucide-react/icons/arrow-down";
+import ArrowRight from "lucide-react/icons/arrow-right";
 import Banknote from "lucide-react/icons/banknote";
 import MessageCircleMore from "lucide-react/icons/message-circle-more";
 import PackageOpen from "lucide-react/icons/package-open";
@@ -9,7 +10,6 @@ import { HomeSections } from "@/components/store/home/home-sections";
 import { ZipVisual } from "@/components/store/home/zip-visual";
 import { routes } from "@/components/store/links";
 import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { t } from "@/i18n";
@@ -25,10 +25,10 @@ export default function Home() {
   const whatsapp = config.store.whatsappUrl;
 
   const benefits = [
-    { Icon: Truck, tint: "bg-brand-soft text-brand-soft-foreground", title: config.delivery.message, body: t("home.benefit.deliveryBody") },
-    { Icon: PackageOpen, tint: "bg-info-soft text-info-soft-foreground", title: t("home.benefit.openTitle"), body: t("home.benefit.openBody") },
-    { Icon: Banknote, tint: "bg-success-soft text-success-soft-foreground", title: t("home.benefit.codTitle"), body: t("home.benefit.codBody") },
-    { Icon: MessageCircleMore, tint: "bg-highlight-soft text-highlight-soft-foreground", title: t("home.benefit.confirmTitle"), body: t("home.benefit.confirmBody") },
+    { Icon: Truck, title: config.delivery.message, body: t("home.benefit.deliveryBody") },
+    { Icon: PackageOpen, title: t("home.benefit.openTitle"), body: t("home.benefit.openBody") },
+    { Icon: Banknote, title: t("home.benefit.codTitle"), body: t("home.benefit.codBody") },
+    { Icon: MessageCircleMore, title: t("home.benefit.confirmTitle"), body: t("home.benefit.confirmBody") },
   ];
 
   const steps = [
@@ -37,16 +37,16 @@ export default function Home() {
     { title: t("home.step3.title"), body: t("home.step3.body") },
   ];
 
-  const primaryAction = whatsapp ? (
-    <Button size="lg" asChild>
-      <a href={whatsapp} target="_blank" rel="noopener">
-        <WhatsAppIcon className="size-4" />
-        {t("home.cta.whatsapp")}
-      </a>
-    </Button>
-  ) : (
-    <Button size="lg" asChild>
-      <Link href={routes.contact}>{t("home.cta.contact")}</Link>
+  const primaryAction = (
+    <Button variant="ghost" asChild className="bg-surface-lowest text-foreground shadow-card hover:bg-surface-high">
+      {whatsapp ? (
+        <a href={whatsapp} target="_blank" rel="noopener">
+          <WhatsAppIcon className="size-4 text-brand" />
+          {t("home.cta.whatsapp")}
+        </a>
+      ) : (
+        <Link href={routes.contact}>{t("home.cta.contact")}</Link>
+      )}
     </Button>
   );
 
@@ -57,19 +57,26 @@ export default function Home() {
           <h1 className="sr-only">
             {config.store.name} — {t("store.tagline")}
           </h1>
-          <BannerSlider banners={home.banners} />
+          <BannerSlider banners={home.banners} kicker={t("home.hero.kicker")} tagline={config.store.tagline} />
         </>
       ) : (
-        <section className="relative overflow-hidden border-b">
-          <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(60rem_30rem_at_0%_0%,var(--brand-soft),transparent)]" />
-          <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:gap-16 lg:py-24">
-            <div className="max-w-xl">
-              <Badge variant="brand" className="h-6 px-2.5">{t("home.hero.kicker")}</Badge>
-              <h1 className="mt-5 text-4xl font-semibold tracking-tight text-balance sm:text-5xl lg:text-6xl">{t("home.hero.title")}</h1>
-              <p className="mt-5 text-base leading-7 text-muted-foreground sm:text-lg">{t("home.hero.body")}</p>
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-                {primaryAction}
-                <Button size="lg" variant="outline" asChild>
+        // No banners yet: the same split hero with the drawn zip visual.
+        <section className="mx-auto w-full max-w-7xl px-4 pt-4 lg:px-12 lg:pt-8">
+          <div className="grid overflow-hidden rounded-xl bg-surface shadow-card lg:grid-cols-12">
+            <div className="flex flex-col justify-center gap-5 p-6 sm:p-10 lg:col-span-5 lg:gap-6 lg:p-14">
+              <p className="text-xs font-semibold tracking-[0.2em] text-brand uppercase">{t("home.hero.kicker")}</p>
+              <h1 className="text-3xl font-semibold tracking-tight text-balance lg:text-5xl lg:leading-[1.08]">
+                {t("home.hero.title")}
+              </h1>
+              <p className="max-w-md text-base leading-relaxed text-muted-foreground">{t("home.hero.body")}</p>
+              <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center lg:pt-2">
+                <Button asChild className="h-12 bg-inverse px-7 text-inverse-foreground hover:bg-inverse/90 lg:h-12">
+                  <Link href={routes.shop}>
+                    {t("home.hero.shopCta")}
+                    <ArrowRight aria-hidden />
+                  </Link>
+                </Button>
+                <Button variant="outline" asChild className="h-12 lg:h-12">
                   <a href="#how-it-works">
                     {t("home.hero.secondaryCta")}
                     <ArrowDown aria-hidden />
@@ -77,72 +84,83 @@ export default function Home() {
                 </Button>
               </div>
             </div>
-            <ZipVisual className="aspect-[4/3] w-full rounded-2xl shadow-xl ring-1 ring-foreground/10 lg:aspect-[4/5]" />
+            <div className="lg:col-span-7">
+              <ZipVisual className="aspect-[4/5] w-full sm:aspect-[4/3] lg:h-full lg:min-h-[540px]" />
+            </div>
           </div>
         </section>
       )}
 
-      <HomeSections sections={home.sections} />
-
-      <section aria-labelledby="benefits-heading" className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:py-16">
-        <h2 id="benefits-heading" className="sr-only">{t("home.benefits.heading")}</h2>
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {benefits.map(({ Icon, tint, title, body }) => (
-            <li key={title}>
-              <Card className="h-full">
-                <CardContent className="flex flex-col gap-3">
-                  <span className={`flex size-10 items-center justify-center rounded-lg ${tint}`}>
-                    <Icon aria-hidden className="size-5" />
-                  </span>
-                  <div>
-                    <p className="font-medium">{title}</p>
-                    <p className="mt-1 text-sm leading-6 text-muted-foreground">{body}</p>
-                  </div>
-                </CardContent>
-              </Card>
-            </li>
-          ))}
-        </ul>
+      <section aria-labelledby="benefits-heading" className="py-6 lg:my-16 lg:bg-surface lg:py-12">
+        <div className="mx-auto max-w-7xl px-4 lg:px-12">
+          <h2
+            id="benefits-heading"
+            className="sr-only text-xs font-semibold tracking-[0.18em] text-muted-foreground uppercase lg:not-sr-only lg:mb-8"
+          >
+            {t("home.benefits.heading")}
+          </h2>
+          <ul className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-8">
+            {benefits.map(({ Icon, title, body }) => (
+              <li key={title} className="flex items-center gap-3 rounded-xl bg-surface p-3.5 lg:items-start lg:gap-4 lg:bg-transparent lg:p-0">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-container/60 text-brand-container-foreground lg:size-10 lg:rounded-lg lg:bg-surface-lowest lg:text-brand lg:shadow-card">
+                  <Icon aria-hidden className="size-[1.125rem] lg:size-5" strokeWidth={1.75} />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-xs leading-snug font-medium text-foreground lg:mb-1 lg:text-sm lg:font-semibold">{title}</p>
+                  <p className="hidden text-xs leading-relaxed text-muted-foreground lg:block">{body}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
       </section>
 
-      <section id="how-it-works" aria-labelledby="how-heading" className="scroll-mt-36 border-y bg-muted/40">
-        <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[0.8fr_2fr] lg:gap-16 lg:py-20">
-          <div>
-            <h2 id="how-heading" className="text-3xl font-semibold tracking-tight sm:text-4xl">{t("home.how.heading")}</h2>
-            <p className="mt-3 text-muted-foreground">{t("home.how.body")}</p>
+      <HomeSections sections={home.sections} />
+
+      <section
+        id="how-it-works"
+        aria-labelledby="how-heading"
+        className="mx-auto w-full max-w-7xl scroll-mt-[calc(var(--store-header-h,9rem)+1rem)] px-4 pb-8 lg:px-12 lg:pb-16"
+      >
+        <div className="rounded-xl bg-surface p-5 sm:p-10 lg:p-12">
+          <div className="mb-6 max-w-2xl lg:mb-10">
+            <p className="mb-2 font-mono text-xs tracking-widest text-brand uppercase">{t("home.how.kicker")}</p>
+            <h2 id="how-heading" className="text-2xl font-semibold tracking-tight lg:text-3xl">
+              {t("home.how.heading")}
+            </h2>
           </div>
-          <ol className="grid gap-4 sm:grid-cols-3">
+          <ol className="mb-6 grid gap-3 md:grid-cols-3 md:gap-6 lg:mb-10 lg:gap-10">
             {steps.map((step, i) => (
               <li key={step.title}>
                 <Card className="h-full">
                   <CardContent>
-                    <span aria-hidden className="flex size-8 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
+                    <span
+                      aria-hidden
+                      className="mb-4 flex size-8 items-center justify-center rounded-full bg-brand-container text-xs font-bold text-brand-container-foreground tabular-nums"
+                    >
                       {i + 1}
                     </span>
-                    <h3 className="mt-4 font-semibold">
+                    <h3 className="mb-1.5 text-base font-semibold">
                       <span className="sr-only">Step {i + 1}: </span>
                       {step.title}
                     </h3>
-                    <p className="mt-1.5 text-sm leading-6 text-muted-foreground">{step.body}</p>
+                    <p className="text-sm leading-relaxed text-muted-foreground">{step.body}</p>
                   </CardContent>
                 </Card>
               </li>
             ))}
           </ol>
-        </div>
-      </section>
-
-      <section className="px-4 py-14 sm:px-6 lg:py-20">
-        <div className="mx-auto flex max-w-7xl flex-col items-start gap-6 rounded-2xl border bg-brand-soft px-6 py-10 sm:px-10 md:flex-row md:items-center md:justify-between">
-          <div className="max-w-xl">
-            <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t("home.help.heading")}</h2>
-            <p className="mt-2 text-muted-foreground">{t("home.help.body")}</p>
-          </div>
-          <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-            {primaryAction}
-            <Button size="lg" variant="outline" asChild className="bg-background">
-              <Link href={routes.faqs}>{t("home.help.faqs")}</Link>
-            </Button>
+          <div className="flex flex-col justify-between gap-6 rounded-xl bg-surface-mid p-5 sm:p-8 md:flex-row md:items-center">
+            <div className="space-y-1">
+              <h3 className="text-lg font-semibold">{t("home.help.heading")}</h3>
+              <p className="text-sm text-muted-foreground">{t("home.help.body")}</p>
+            </div>
+            <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:flex-wrap">
+              {primaryAction}
+              <Button variant="ghost" asChild className="bg-surface-lowest text-muted-foreground shadow-card hover:bg-surface-high">
+                <Link href={routes.faqs}>{t("home.help.faqs")}</Link>
+              </Button>
+            </div>
           </div>
         </div>
       </section>

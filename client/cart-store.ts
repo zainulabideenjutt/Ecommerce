@@ -8,6 +8,7 @@ import {
   CART_MAX_ITEM_QUANTITY,
   guestCartItemSchema,
   type CartQuoteResult,
+  type CustomerCartResponse,
   type GuestCartItem,
 } from "@/shared/cart";
 
@@ -94,6 +95,169 @@ function ensureCartSyncStarted(): void {
   }
 }
 
+// ── Signed-in mirror (FR-5.1) ──────────────────────────────────────────────
+// The local collection is what the UI reads. For a signed-in customer every change is also written
+// to the database cart. A change is first recorded in PENDING_KEY and removed once the server has it,
+// so a write cut off by a page change is sent again at the next sync instead of being lost.
+// OWNER_KEY records whose saved cart this browser is showing.
+export const CART_OWNER_STORAGE_KEY = "zainwear_cart_owner_v1";
+const PENDING_KEY = "zainwear_cart_pending_v1";
+
+let remoteWrites: Promise<unknown> = Promise.resolve();
+let mirrorUserId: string | null = null;
+
+export function getCartOwner(): string | null {
+  return resolveStorage()?.getItem(CART_OWNER_STORAGE_KEY) ?? null;
+}
+
+function setCartOwner(userId: string | null): void {
+  const storage = resolveStorage();
+  if (!storage) return;
+  if (userId) void storage.setItem(CART_OWNER_STORAGE_KEY, userId);
+  else void storage.removeItem(CART_OWNER_STORAGE_KEY);
+}
+
+type Pending = Record<string, number>;
+
+function readPending(): Pending {
+  try {
+    const raw = resolveStorage()?.getItem(PENDING_KEY);
+    const parsed: unknown = raw ? JSON.parse(String(raw)) : {};
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const clean: Pending = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (/^\d+$/.test(k) && Number.isInteger(v) && (v as number) >= 0) clean[k] = v as number;
+    }
+    return clean;
+  } catch {
+    return {};
+  }
+}
+
+function writePending(pending: Pending): void {
+  const storage = resolveStorage();
+  if (!storage) return;
+  if (Object.keys(pending).length === 0) void storage.removeItem(PENDING_KEY);
+  else void storage.setItem(PENDING_KEY, JSON.stringify(pending));
+}
+
+// quantity 0 removes the line. Writes run one after another so the last change wins.
+function sendToServer(variantId: number, quantity: number): Promise<void> {
+  return fetch(`/api/cart/items/${variantId}`, {
+    method: quantity > 0 ? "PUT" : "DELETE",
+    credentials: "same-origin",
+    keepalive: true,
+    ...(quantity > 0
+      ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ quantity }) }
+      : {}),
+  })
+    .then((res) => {
+      // 4xx (sold out, removed product) will never succeed, so stop retrying it.
+      if (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 401)) {
+        const pending = readPending();
+        if (pending[variantId] === quantity) {
+          delete pending[variantId];
+          writePending(pending);
+        }
+      }
+    })
+    .catch(() => undefined);
+}
+
+function pushToServer(variantId: number, quantity: number): void {
+  if (typeof window === "undefined" || (!mirrorUserId && !getCartOwner())) return;
+  writePending({ ...readPending(), [variantId]: quantity });
+  remoteWrites = remoteWrites.then(() => sendToServer(variantId, quantity));
+}
+
+function replaceLocalCart(items: GuestCartItem[]): void {
+  ensureCartSyncStarted();
+  const next = new Map(items.map((i) => [i.variantId, i]));
+  for (const key of Array.from(guestCartCollection.keys())) {
+    if (!next.has(Number(key))) guestCartCollection.delete(key);
+  }
+  for (const item of next.values()) {
+    if (!guestCartCollection.has(item.variantId)) guestCartCollection.insert(item);
+    else if (guestCartCollection.get(item.variantId)!.quantity !== item.quantity) {
+      guestCartCollection.update(item.variantId, (draft) => {
+        draft.quantity = item.quantity;
+      });
+    }
+  }
+}
+
+/** Server lines with the not-yet-saved local changes laid on top. */
+function withPending(serverItems: GuestCartItem[]): GuestCartItem[] {
+  const pending = readPending();
+  const merged = new Map(serverItems.map((i) => [i.variantId, i]));
+  for (const [key, quantity] of Object.entries(pending)) {
+    const variantId = Number(key);
+    if (quantity === 0) merged.delete(variantId);
+    else {
+      const local = guestCartCollection.get(variantId);
+      merged.set(variantId, { variantId, quantity, addedAt: local?.addedAt ?? merged.get(variantId)?.addedAt ?? Date.now() });
+    }
+  }
+  return [...merged.values()];
+}
+
+/**
+ * Call when a customer is signed in. A guest cart is merged into the saved cart once; after that the
+ * saved cart (which may have changed on another device) replaces the local copy. Local changes that
+ * the server has not confirmed yet are sent first and always win.
+ */
+export async function syncCartForUser(userId: string): Promise<void> {
+  ensureCartSyncStarted();
+  const owner = getCartOwner();
+  // Pending writes belong to whoever owned this cart; never send them to a different account.
+  if (owner && owner !== userId) {
+    writePending({});
+    replaceLocalCart([]);
+    setCartOwner(null);
+  }
+  mirrorUserId = userId;
+  const merging = getCartOwner() !== userId;
+  if (merging) writePending({});
+  for (const [key, quantity] of Object.entries(readPending())) {
+    remoteWrites = remoteWrites.then(() => sendToServer(Number(key), quantity));
+  }
+  await remoteWrites;
+  const res = await fetch(merging ? "/api/cart/merge" : "/api/cart", {
+    method: merging ? "POST" : "GET",
+    credentials: "same-origin",
+    cache: "no-store",
+    ...(merging
+      ? {
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ items: Array.from(guestCartCollection.values(), (i) => ({ ...i })) }),
+        }
+      : {}),
+  });
+  if (!res.ok || mirrorUserId !== userId) return;
+  const body = (await res.json()) as CustomerCartResponse;
+  if (body.userId !== userId) return;
+  setCartOwner(userId);
+  replaceLocalCart(withPending(body.items));
+}
+
+/** Call when nobody is signed in: a customer's cart must not stay on a shared phone. */
+export function forgetCustomerCart(): void {
+  mirrorUserId = null;
+  if (!getCartOwner()) return;
+  setCartOwner(null);
+  writePending({});
+  replaceLocalCart([]);
+}
+
+/** Staff have no saved cart: stop mirroring but keep their own bag; never keep a customer's. */
+export function keepCartOnDevice(userId: string): void {
+  mirrorUserId = null;
+  if (getCartOwner() === userId) {
+    setCartOwner(null);
+    writePending({});
+  } else forgetCustomerCart();
+}
+
 export interface AddCartItemResult {
   addedQuantity: number;
   newQuantity: number;
@@ -148,6 +312,8 @@ export function addCartItem(
     });
   }
 
+  if (target !== currentQty) pushToServer(variantId, target);
+
   return {
     addedQuantity,
     newQuantity: target,
@@ -181,6 +347,7 @@ export function setCartItemQuantity(
 
   const target = Math.min(cap, Math.max(1, Math.floor(quantity)));
   const existing = guestCartCollection.get(variantId);
+  const before = existing?.quantity;
 
   if (existing) {
     if (existing.quantity !== target) {
@@ -196,6 +363,7 @@ export function setCartItemQuantity(
     });
   }
 
+  if (before !== target) pushToServer(variantId, target);
   return target;
 }
 
@@ -206,6 +374,7 @@ export function removeCartItem(variantId: number): void {
   ensureCartSyncStarted();
   if (guestCartCollection.has(variantId)) {
     guestCartCollection.delete(variantId);
+    pushToServer(variantId, 0);
   }
 }
 
@@ -213,6 +382,7 @@ export function clearCart(): void {
   ensureCartSyncStarted();
   const keys = Array.from(guestCartCollection.keys());
   if (keys.length > 0) {
+    for (const key of keys) pushToServer(Number(key), 0);
     guestCartCollection.delete(keys);
   }
   guestCartCollection.utils.clearStorage();

@@ -16,7 +16,6 @@ export default async function NewProductPage() {
       <BackBar
         href="/admin/products"
         label="Back to products"
-        crumbs={[{ label: "Products", href: "/admin/products" }, { label: "Add product" }]}
       />
       <PageHeader title="Add product" description="Fill in the details and save. You'll add photos on the next screen." />
       <ProductEditor lookups={editorLookups(getDb())} />

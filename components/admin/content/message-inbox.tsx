@@ -42,7 +42,7 @@ export function MessageInbox({ messages, unreadOnly }: { messages: ContactMessag
 
   if (messages.length === 0) {
     return (
-      <Empty className="border">
+      <Empty className="bg-surface">
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <Inbox />
@@ -61,7 +61,7 @@ export function MessageInbox({ messages, unreadOnly }: { messages: ContactMessag
           key={m.id}
           data-testid={`message-${m.id}`}
           data-read={m.isRead ? "true" : "false"}
-          className={cn("flex flex-col gap-3 rounded-xl border bg-card p-4", !m.isRead && "border-primary/40 bg-brand-soft/30")}
+          className={cn("flex flex-col gap-3 rounded-xl bg-card shadow-card p-4", !m.isRead && "border-brand/40 bg-brand-soft/30")}
         >
           <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
             <div className="flex min-w-0 flex-col">

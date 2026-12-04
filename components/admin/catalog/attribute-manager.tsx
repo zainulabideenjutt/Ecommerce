@@ -22,7 +22,7 @@ export function AttributeManager({ attributes }: { attributes: AttributeWithValu
 
   if (attributes.length === 0) {
     return (
-      <Empty className="border">
+      <Empty className="bg-surface">
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <Ruler />
@@ -45,7 +45,7 @@ export function AttributeManager({ attributes }: { attributes: AttributeWithValu
   return (
     <div className="flex flex-col gap-4">
       {attributes.map((a) => (
-        <section key={a.id} aria-labelledby={`attr-${a.id}`} className="rounded-xl border bg-card p-4 shadow-xs sm:p-6">
+        <section key={a.id} aria-labelledby={`attr-${a.id}`} className="rounded-xl bg-card shadow-card p-4 shadow-xs sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id={`attr-${a.id}`} className="flex items-center gap-2 font-semibold">
               <Link href={`/admin/attributes/${a.id}`} className="underline-offset-4 hover:underline">

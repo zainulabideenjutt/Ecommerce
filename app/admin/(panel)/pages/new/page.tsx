@@ -15,7 +15,6 @@ export default async function NewPagePage() {
       <BackBar
         href="/admin/pages"
         label={t("content.ui.pages.back")}
-        crumbs={[{ label: t("content.ui.pages.title"), href: "/admin/pages" }, { label: t("content.ui.pages.add") }]}
       />
       <PageHeader title={t("content.ui.pages.add")} description={t("content.ui.pages.newDescription")} />
       <PageForm />

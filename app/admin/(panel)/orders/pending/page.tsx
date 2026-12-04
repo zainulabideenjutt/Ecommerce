@@ -61,7 +61,7 @@ export default async function PendingOrdersPage({ searchParams }: { searchParams
         </Button>
       </form>
       {orders.length === 0 ? (
-        <Empty className="border">
+        <Empty className="bg-surface">
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <CircleCheck />
@@ -84,11 +84,11 @@ export default async function PendingOrdersPage({ searchParams }: { searchParams
 
 function PendingCard({ order: o }: { order: AdminOrderRow }) {
   return (
-    <li data-testid={`pending-card-${o.orderNumber}`} className="flex flex-col gap-3 rounded-xl border bg-card p-4">
+    <li data-testid={`pending-card-${o.orderNumber}`} className="flex flex-col gap-3 rounded-xl bg-card shadow-card p-4">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <Link href={`/admin/orders/${o.id}`} className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline lg:min-h-0">
-            {o.orderNumber}
+            #{o.orderNumber}
           </Link>
           <p className="text-xs text-muted-foreground">{formatDateTime(o.createdAt)}</p>
         </div>

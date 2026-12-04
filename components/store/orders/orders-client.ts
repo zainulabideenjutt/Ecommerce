@@ -1,0 +1,67 @@
+"use client";
+
+import { StoreApiError } from "@/client/orders-api";
+import { t } from "@/i18n";
+import { ORDER_TOKEN_HEADER, type CancelOrderResult, type OrderDetail } from "@/shared/orders";
+
+// M3 cross-device order client: accepts optional guest token (string | null) and sends
+// credentials: "include" so signed-in owners can view or cancel orders on any device, while
+// guest orders still authenticate via X-Order-Token.
+async function requestOrder<T>(
+  path: string,
+  init: { method?: "GET" | "POST"; json?: unknown; token?: string | null; signal?: AbortSignal } = {},
+): Promise<T> {
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (init.json !== undefined) headers["Content-Type"] = "application/json";
+  if (init.token) headers[ORDER_TOKEN_HEADER] = init.token;
+
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method: init.method ?? (init.json !== undefined ? "POST" : "GET"),
+      headers,
+      body: init.json !== undefined ? JSON.stringify(init.json) : undefined,
+      signal: init.signal,
+      credentials: "include",
+    });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    throw new StoreApiError(0, "NETWORK_ERROR", t("orders.ui.error.network"));
+  }
+
+  const body: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    const err = (body as { error?: { code?: string; message?: string; fields?: Record<string, string> } } | null)
+      ?.error;
+    throw new StoreApiError(
+      res.status,
+      err?.code ?? "UNKNOWN",
+      err?.message ?? t("orders.ui.error.generic"),
+      err?.fields ?? {},
+    );
+  }
+  return body as T;
+}
+
+export function fetchOrderDetail(
+  orderNumber: string,
+  token?: string | null,
+  signal?: AbortSignal,
+): Promise<OrderDetail> {
+  return requestOrder<OrderDetail>(`/api/orders/${encodeURIComponent(orderNumber)}`, {
+    token: token ?? null,
+    signal,
+  });
+}
+
+export function cancelOrder(
+  orderNumber: string,
+  token?: string | null,
+  reason?: string | null,
+): Promise<CancelOrderResult> {
+  return requestOrder<CancelOrderResult>(`/api/orders/${encodeURIComponent(orderNumber)}/cancel`, {
+    method: "POST",
+    json: { reason: reason ?? null },
+    token: token ?? null,
+  });
+}

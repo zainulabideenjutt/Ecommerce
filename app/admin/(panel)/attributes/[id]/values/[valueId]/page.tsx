@@ -29,11 +29,6 @@ export default async function EditAttributeValuePage({
       <BackBar
         href="/admin/attributes"
         label="Back to sizes & colours"
-        crumbs={[
-          { label: "Sizes & colours", href: "/admin/attributes" },
-          { label: attribute.name, href: `/admin/attributes/${attribute.id}` },
-          { label: value.value },
-        ]}
       />
       <PageHeader
         title={`Edit ${value.value}`}

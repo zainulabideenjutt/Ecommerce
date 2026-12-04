@@ -31,7 +31,6 @@ export default async function EditBannerPage({ params }: { params: Promise<{ id:
       <BackBar
         href="/admin/banners"
         label={t("admin.banners.back")}
-        crumbs={[{ label: t("admin.banners.title"), href: "/admin/banners" }, { label: banner.title }]}
       />
       <PageHeader
         title={banner.title}

@@ -5,8 +5,11 @@ import { getDb } from "../db/client";
 import { validate } from "../lib/validate";
 import { adminCatalogRoutes } from "./admin-catalog";
 import { adminContentRoutes } from "./admin-content";
+import { adminCouponRoutes } from "./admin-coupons";
+import { adminCustomerRoutes } from "./admin-customers";
 import { adminHomeRoutes } from "./admin-home";
 import { adminOrderRoutes } from "./admin-orders";
+import { adminPaymentRoutes } from "./admin-payments";
 import { listActivity } from "../services/activity-log";
 import { getDashboard } from "../services/dashboard";
 import {
@@ -26,6 +29,9 @@ export const adminRoutes = new Hono<AdminEnv>()
   .route("/", adminHomeRoutes)
   .route("/", adminOrderRoutes)
   .route("/", adminContentRoutes)
+  .route("/", adminCustomerRoutes)
+  .route("/", adminCouponRoutes)
+  .route("/", adminPaymentRoutes)
 
   // FR-A1.1/A1.2: Staff sees order figures only; sales are null for Staff.
   .get("/dashboard", requirePermission("orders", "read"), (c) => c.json(getDashboard(getDb(), c.get("staff")), 200))

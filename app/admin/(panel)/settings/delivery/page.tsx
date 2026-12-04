@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { NoAccess, PageHeader } from "@/components/admin/admin-shell";
 import { CityList } from "@/components/admin/settings/city-list";
 import { DeliverySettingsForm } from "@/components/admin/settings/delivery-settings-form";
+import { SettingsNav } from "@/components/admin/settings/settings-nav";
 import { t } from "@/i18n";
 import { requireStaffPage } from "@/server/auth/page";
 import { getDb } from "@/server/db/client";
@@ -17,6 +18,7 @@ export default async function DeliverySettingsPage() {
   return (
     <>
       <PageHeader title={t("settings.ui.delivery.title")} description={t("settings.ui.delivery.description")} />
+      <SettingsNav current="delivery" />
       <div className="flex flex-col gap-6">
         <DeliverySettingsForm settings={getDeliverySettings(db)} />
         <CityList cities={listAdminCities(db)} />

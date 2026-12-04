@@ -22,11 +22,6 @@ export default async function EditOrderPage({ params }: { params: Promise<{ id: 
       <BackBar
         href={`/admin/orders/${order.id}`}
         label={t("adminOrders.ui.edit.back")}
-        crumbs={[
-          { label: t("adminOrders.ui.title"), href: "/admin/orders" },
-          { label: order.orderNumber, href: `/admin/orders/${order.id}` },
-          { label: t("adminOrders.ui.edit.crumb") },
-        ]}
       />
       <PageHeader title={t("adminOrders.ui.edit.title", { number: order.orderNumber })} description={t("adminOrders.ui.edit.description")} />
       <OrderEditor key={order.updatedAt} order={order} cities={cities} />

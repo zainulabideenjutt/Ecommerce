@@ -53,9 +53,9 @@ export function RichTextEditor({
       <span id={`${id}-label`} className="text-sm leading-snug font-medium">
         {label}
       </span>
-      <div className="overflow-hidden rounded-lg border border-input transition-[color,box-shadow] focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
+      <div className="overflow-hidden rounded-lg border border-transparent bg-field transition-[color,box-shadow] focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
         {/* Native buttons: onMouseDown keeps the text selection while formatting. */}
-        <div role="toolbar" aria-label={`${label} formatting`} className="flex flex-wrap gap-0.5 border-b bg-muted/50 p-1">
+        <div role="toolbar" aria-label={`${label} formatting`} className="flex flex-wrap gap-0.5 bg-surface-mid p-1">
           {commands.map((c) => (
             <button
               key={c.label}

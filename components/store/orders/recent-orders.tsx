@@ -53,7 +53,7 @@ export function RecentOrders() {
           <h1 className="font-heading text-2xl font-semibold tracking-tight sm:text-3xl">{t("orders.ui.recent.heading")}</h1>
           <p className="text-sm text-muted-foreground">{t("orders.ui.recent.subtitle")}</p>
         </div>
-        <Button asChild variant="outline">
+        <Button asChild variant="outline" className="min-h-11 lg:h-10 lg:min-h-0">
           <Link href={routes.trackOrder}>{t("orders.ui.recent.trackOther")}</Link>
         </Button>
       </div>
@@ -63,25 +63,25 @@ export function RecentOrders() {
       ) : state.status === "error" ? (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/40 bg-destructive-soft p-5 text-destructive-soft-foreground"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-destructive-soft p-5 text-destructive-soft-foreground"
         >
           <p className="text-sm font-medium">{t("orders.ui.recent.error")}</p>
-          <Button type="button" variant="outline" onClick={() => setRetry((n) => n + 1)}>
+          <Button type="button" variant="outline" className="min-h-11 lg:h-9 lg:min-h-0" onClick={() => setRetry((n) => n + 1)}>
             {t("cart.error.retry")}
           </Button>
         </div>
       ) : state.orders.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-12 text-center">
+        <div className="flex flex-col items-center gap-3 rounded-xl bg-surface px-6 py-12 text-center">
           <span className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
             <PackageSearch aria-hidden className="size-6" />
           </span>
           <h2 className="font-heading text-lg font-semibold">{t("orders.ui.recent.emptyTitle")}</h2>
           <p className="max-w-sm text-sm text-muted-foreground">{t("orders.ui.recent.emptyBody")}</p>
           <div className="mt-2 flex flex-wrap justify-center gap-2">
-            <Button asChild>
+            <Button asChild className="min-h-11">
               <Link href={routes.trackOrder}>{t("orders.ui.recent.trackCta")}</Link>
             </Button>
-            <Button asChild variant="outline">
+            <Button asChild variant="outline" className="min-h-11">
               <Link href="/">{t("cart.empty.cta")}</Link>
             </Button>
           </div>
@@ -94,12 +94,12 @@ export function RecentOrders() {
                 href={`/orders/${encodeURIComponent(order.orderNumber)}`}
                 data-testid="recent-order"
                 data-order-number={order.orderNumber}
-                className="flex items-center gap-3 rounded-xl border bg-card p-3 transition-colors hover:border-primary/50 hover:bg-accent/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:gap-4 sm:p-4"
+                className="flex min-h-11 items-center gap-3 rounded-xl bg-card shadow-card p-3.5 transition-colors hover:border-brand/50 hover:bg-surface focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:gap-4 sm:p-4"
               >
                 <ItemThumb image={order.firstItemImage} />
                 <span className="flex min-w-0 flex-1 flex-col gap-1">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="font-semibold">{t("orders.ui.orderNumber", { number: order.orderNumber })}</span>
+                    <span className="font-semibold tabular-nums">{t("orders.ui.orderNumber", { number: order.orderNumber })}</span>
                     <OrderStatusBadge status={order.status} label={order.statusLabel} />
                   </span>
                   <span className="truncate text-sm text-muted-foreground">
@@ -111,7 +111,7 @@ export function RecentOrders() {
                     {t("orders.ui.recent.placed", { date: formatDate(order.createdAt) })}
                   </span>
                 </span>
-                <span className="flex items-center gap-1">
+                <span className="flex items-center gap-1.5">
                   <span className="font-semibold tabular-nums">{formatPKR(order.grandTotal)}</span>
                   <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
                 </span>
@@ -128,7 +128,7 @@ export function RecentOrdersSkeleton() {
   return (
     <ul className="flex flex-col gap-3" aria-hidden>
       {[0, 1, 2].map((i) => (
-        <li key={i} className="flex items-center gap-3 rounded-xl border bg-card p-3 sm:gap-4 sm:p-4">
+        <li key={i} className="flex items-center gap-3 rounded-xl bg-card shadow-card p-3.5 sm:gap-4 sm:p-4">
           <Skeleton className="aspect-[4/5] w-14 rounded-lg sm:w-16" />
           <div className="flex flex-1 flex-col gap-2">
             <Skeleton className="h-4 w-40" />

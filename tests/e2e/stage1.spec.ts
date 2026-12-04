@@ -79,7 +79,9 @@ test("Stage 1: guest browses, checks out with COD; admin confirms and cancels; s
     // Cart: add 2, check the bag.
     await page.getByRole("button", { name: "Increase quantity" }).locator("visible=true").first().click();
     await visibleButton(page, "Add to bag").click();
-    await expect(page.getByRole("banner").getByRole("link", { name: "Bag, 2 items" })).toBeVisible();
+    await expect(page.getByTestId("cart-drawer")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("banner").getByRole("button", { name: "Bag, 2 items" })).toBeVisible();
     await page.goto("/cart");
     await page.waitForLoadState("networkidle");
     await expect(page.getByTestId("cart-line-total")).toHaveText("Rs. 5,998");

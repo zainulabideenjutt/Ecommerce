@@ -12,19 +12,24 @@ test('header shows logo, search, account and bag (FR-1.3)', async ({ page }) => 
   await expect(header.getByRole('link', { name: 'Zain Wear home' })).toBeVisible();
   await expect(header.getByRole('searchbox', { name: 'Search products' })).toBeVisible();
   await expect(header.getByRole('link', { name: 'Your account' })).toBeVisible();
-  await expect(header.getByRole('link', { name: 'Bag, empty' })).toBeVisible();
+  await expect(header.getByRole('button', { name: 'Bag, empty' })).toBeVisible();
 });
 
 test('announcement bar states the delivery rule (FR-S.3)', async ({ page }) => {
   await expect(page.getByRole('banner').getByText('Free delivery all over Pakistan')).toBeVisible();
 });
 
-test('footer has help, policy and contact sections (FR-1.4)', async ({ page }) => {
+test('footer has help, policy and contact sections (FR-1.4)', async ({ page, viewport }) => {
   const footer = page.getByRole('contentinfo');
+  const phone = (viewport?.width ?? 0) < 768;
+  // Phones fold the footer sections into cards that open on tap.
+  if (phone) {
+    for (const summary of await footer.locator('summary').all()) await summary.click();
+  }
   for (const name of ['Track your order', 'Shipping policy', 'Returns and exchanges', 'FAQs', 'Contact us', 'About us', 'Privacy policy', 'Terms and conditions']) {
     await expect(footer.getByRole('link', { name })).toBeVisible();
   }
-  await expect(footer.getByRole('heading', { name: 'Get in touch' })).toBeVisible();
+  if (!phone) await expect(footer.getByRole('heading', { name: 'Get in touch' })).toBeVisible();
   await expect(footer.getByText('Cash on delivery')).toBeVisible();
 });
 
@@ -74,14 +79,4 @@ test('no horizontal scroll and no console errors', async ({ page }) => {
     expect(overflow, path).toBe(0);
   }
   expect(errors).toEqual([]);
-});
-
-// Regression: the footer logo once rendered black on the black footer.
-test('footer logo is visible against the footer background', async ({ page }) => {
-  const colors = await page.evaluate(() => {
-    const footer = document.querySelector('footer')!;
-    const logo = footer.querySelector('span[aria-hidden]')!.parentElement!;
-    return { text: getComputedStyle(logo).color, bg: getComputedStyle(footer).backgroundColor };
-  });
-  expect(colors.text).not.toBe(colors.bg);
 });

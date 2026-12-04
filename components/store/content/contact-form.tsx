@@ -84,7 +84,7 @@ export function ContactForm() {
         tabIndex={-1}
         role="status"
         data-testid="contact-success"
-        className="flex flex-col items-start gap-3 rounded-xl border border-success/40 bg-success-soft p-5 text-success-soft-foreground outline-none sm:p-6"
+        className="flex flex-col items-start gap-3 rounded-xl bg-success-soft p-5 text-success-soft-foreground outline-none sm:p-6"
       >
         <CircleCheck aria-hidden className="size-6" />
         <h2 className="text-lg font-semibold">{t("content.ui.store.sentTitle")}</h2>
@@ -106,9 +106,9 @@ export function ContactForm() {
   const set = (name: Name) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setValues((v) => ({ ...v, [name]: e.target.value }));
 
   return (
-    <form noValidate onSubmit={onSubmit} className="flex flex-col gap-5 rounded-xl border bg-card p-4 sm:p-6">
+    <form noValidate onSubmit={onSubmit} className="flex flex-col gap-5 rounded-xl bg-card shadow-card p-4 sm:p-6">
       {formError ? (
-        <div role="alert" data-testid="contact-error" className="flex items-start gap-3 rounded-lg border border-destructive/40 bg-destructive-soft p-3 text-sm text-destructive-soft-foreground">
+        <div role="alert" data-testid="contact-error" className="flex items-start gap-3 rounded-lg bg-destructive-soft p-3 text-sm text-destructive-soft-foreground">
           <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
           <p>{formError}</p>
         </div>

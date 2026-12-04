@@ -19,7 +19,6 @@ export default async function NewCategoryPage({ searchParams }: { searchParams: 
       <BackBar
         href="/admin/categories"
         label="Back to categories"
-        crumbs={[{ label: "Categories", href: "/admin/categories" }, { label: parent ? `New inside ${parent.name}` : "Add category" }]}
       />
       <PageHeader
         title={parent ? `Add sub-category inside ${parent.name}` : "Add category"}

@@ -106,7 +106,7 @@ function RenameTag({ tag }: { tag: TagWithCount }) {
           <Pencil aria-hidden />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-72 max-w-[calc(100vw-2rem)]">
+      <PopoverContent align="end" className="max-h-(--radix-popover-content-available-height) w-72 max-w-[calc(100vw-2rem)] overflow-y-auto">
         <PopoverHeader>
           <PopoverTitle>Rename tag</PopoverTitle>
           <PopoverDescription>Products keep the tag; only its name changes.</PopoverDescription>
@@ -134,7 +134,7 @@ export function TagManager({ tags }: { tags: TagWithCount[] }) {
     <>
       <AddTag />
       {tags.length === 0 ? (
-        <Empty className="border">
+        <Empty className="bg-surface">
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <Tags />
@@ -144,7 +144,7 @@ export function TagManager({ tags }: { tags: TagWithCount[] }) {
           </EmptyHeader>
         </Empty>
       ) : (
-        <ul className="divide-y rounded-xl border bg-card px-4" aria-label="Tags">
+        <ul className="divide-y rounded-xl bg-card shadow-card px-4" aria-label="Tags">
           {tags.map((tag) => (
             <li key={tag.id} data-testid={`tag-row-${tag.slug}`} className="flex items-center gap-3 py-3">
               <div className="min-w-0 flex-1">

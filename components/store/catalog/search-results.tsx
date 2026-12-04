@@ -9,6 +9,7 @@ import Search from "lucide-react/icons/search";
 import SearchX from "lucide-react/icons/search-x";
 import SlidersHorizontal from "lucide-react/icons/sliders-horizontal";
 import X from "lucide-react/icons/x";
+import { routes } from "@/components/store/links";
 import { ProductCard } from "@/components/store/product-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -52,6 +53,11 @@ import {
   type StorefrontProductCard,
   type StorefrontSearchResult,
 } from "@/shared/storefront";
+import {
+  buildBrowserSearchUrl,
+  buildSearchApiParams,
+  toggleSlug,
+} from "./catalog-url";
 import { FilterPanel, type ActiveCatalogFilters } from "./filter-panel";
 
 export interface SearchResultsInitialParams extends ActiveCatalogFilters {
@@ -74,10 +80,6 @@ const sortLabelKeys: Record<SearchSortOption, MessageKey> = {
   best_selling: "search.sort.best_selling",
 };
 
-function toggleSlug(list: string[], slug: string): string[] {
-  return list.includes(slug) ? list.filter((s) => s !== slug) : [...list, slug];
-}
-
 function serializeInitialParams(params: SearchResultsInitialParams): string {
   return JSON.stringify([
     params.q,
@@ -88,53 +90,9 @@ function serializeInitialParams(params: SearchResultsInitialParams): string {
     params.min ?? null,
     params.max ?? null,
     params.inStock,
+    params.onSale,
     params.sort,
   ]);
-}
-
-function buildSearchApiParams(
-  q: string,
-  category: string | undefined,
-  filters: ActiveCatalogFilters,
-  sort: SearchSortOption,
-  page?: number,
-  limit?: number,
-): URLSearchParams {
-  const params = new URLSearchParams();
-  if (q.trim()) params.set("q", q.trim());
-  if (category) params.set("category", category);
-  if (filters.brand.length > 0) params.set("brand", filters.brand.join(","));
-  if (filters.size.length > 0) params.set("size", filters.size.join(","));
-  if (filters.color.length > 0) params.set("color", filters.color.join(","));
-  if (filters.min !== undefined) params.set("min", String(filters.min));
-  if (filters.max !== undefined) params.set("max", String(filters.max));
-  if (filters.inStock) params.set("inStock", "true");
-  if (page !== undefined) {
-    params.set("sort", sort);
-    params.set("page", String(page));
-    if (limit !== undefined) params.set("limit", String(limit));
-  }
-  return params;
-}
-
-function buildBrowserSearchUrl(
-  q: string,
-  category: string | undefined,
-  filters: ActiveCatalogFilters,
-  sort: SearchSortOption,
-): string {
-  const params = new URLSearchParams();
-  if (q.trim()) params.set("q", q.trim());
-  if (category) params.set("category", category);
-  if (filters.brand.length > 0) params.set("brand", filters.brand.join(","));
-  if (filters.size.length > 0) params.set("size", filters.size.join(","));
-  if (filters.color.length > 0) params.set("color", filters.color.join(","));
-  if (filters.min !== undefined) params.set("min", String(filters.min));
-  if (filters.max !== undefined) params.set("max", String(filters.max));
-  if (filters.inStock) params.set("inStock", "true");
-  if (sort !== "relevance") params.set("sort", sort);
-  const qs = params.toString();
-  return qs ? `/search?${qs}` : "/search";
 }
 
 function countActiveSearchFilters(
@@ -147,7 +105,8 @@ function countActiveSearchFilters(
     filters.size.length +
     filters.color.length +
     (filters.min !== undefined || filters.max !== undefined ? 1 : 0) +
-    (filters.inStock ? 1 : 0)
+    (filters.inStock ? 1 : 0) +
+    (filters.onSale ? 1 : 0)
   );
 }
 
@@ -164,7 +123,7 @@ function PopularProductsSection({ products }: { products: StorefrontProductCard[
           {t("search.popular.heading")}
         </h2>
         <Button variant="ghost" size="sm" asChild>
-          <Link href="/">
+          <Link href={routes.shop}>
             {t("search.popular.viewAll")}
             <ArrowRight aria-hidden className="size-4" />
           </Link>
@@ -215,6 +174,7 @@ export function SearchResults({
     min: initialParams.min,
     max: initialParams.max,
     inStock: initialParams.inStock,
+    onSale: initialParams.onSale,
   });
   const [sort, setSort] = React.useState<SearchSortOption>(initialParams.sort);
   const [isUpdating, setIsUpdating] = React.useState(false);
@@ -244,6 +204,7 @@ export function SearchResults({
       min: initialParams.min,
       max: initialParams.max,
       inStock: initialParams.inStock,
+      onSale: initialParams.onSale,
     });
     setSort(initialParams.sort);
     setIsUpdating(false);
@@ -337,7 +298,7 @@ export function SearchResults({
       if (hasActiveFilters || sort !== "relevance") {
         void fetchUpdatedSearch(
           undefined,
-          { brand: [], size: [], color: [], min: undefined, max: undefined, inStock: false },
+          { brand: [], size: [], color: [], min: undefined, max: undefined, inStock: false, onSale: false },
           "relevance",
         );
       }
@@ -419,10 +380,14 @@ export function SearchResults({
     void fetchUpdatedSearch(category, { ...filters, inStock: checked }, sort);
   };
 
+  const handleToggleOnSale = (checked: boolean) => {
+    void fetchUpdatedSearch(category, { ...filters, onSale: checked }, sort);
+  };
+
   const handleClearAll = () => {
     void fetchUpdatedSearch(
       undefined,
-      { brand: [], size: [], color: [], min: undefined, max: undefined, inStock: false },
+      { brand: [], size: [], color: [], min: undefined, max: undefined, inStock: false, onSale: false },
       sort,
     );
   };
@@ -487,8 +452,15 @@ export function SearchResults({
   if (filters.inStock) {
     activePills.push({
       key: "inStock",
-      label: t("catalog.filter.inStockOnly"),
+      label: t("catalog.activeFilter.inStock"),
       onRemove: () => handleToggleInStock(false),
+    });
+  }
+  if (filters.onSale) {
+    activePills.push({
+      key: "onSale",
+      label: t("catalog.activeFilter.onSale"),
+      onRemove: () => handleToggleOnSale(false),
     });
   }
 
@@ -496,6 +468,8 @@ export function SearchResults({
     result.total === 1
       ? t("search.countOne", { query: trimmedQuery })
       : t("search.countMany", { count: result.total, query: trimmedQuery });
+
+  const progressRatio = result.total > 0 ? Math.min(1, result.items.length / result.total) : 0;
 
   const filterPanelSharedProps = {
     facets,
@@ -509,6 +483,7 @@ export function SearchResults({
     onToggleColor: handleToggleColor,
     onApplyPrice: handleApplyPrice,
     onToggleInStock: handleToggleInStock,
+    onToggleOnSale: handleToggleOnSale,
     onClearAll: handleClearAll,
   };
 
@@ -565,7 +540,7 @@ export function SearchResults({
               <EmptyMedia variant="icon">
                 <Search aria-hidden />
               </EmptyMedia>
-              <EmptyTitle>{t("search.empty.promptTitle")}</EmptyTitle>
+              <EmptyTitle role="heading" aria-level={2} className="wrap-anywhere">{t("search.empty.promptTitle")}</EmptyTitle>
               <EmptyDescription>{t("search.empty.promptBody")}</EmptyDescription>
             </EmptyHeader>
           </Empty>
@@ -580,7 +555,7 @@ export function SearchResults({
               <EmptyMedia variant="icon">
                 <SearchX aria-hidden />
               </EmptyMedia>
-              <EmptyTitle>{t("search.empty.noResultsTitle", { query: trimmedQuery })}</EmptyTitle>
+              <EmptyTitle role="heading" aria-level={2} className="wrap-anywhere">{t("search.empty.noResultsTitle", { query: trimmedQuery })}</EmptyTitle>
               <EmptyDescription>{t("search.empty.noResultsBody")}</EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
@@ -595,8 +570,8 @@ export function SearchResults({
       ) : (
         /* State 3: Results present OR 0 results with active filters */
         <div className="flex flex-col gap-5">
-          {/* Toolbar: filter trigger + live result count + sort dropdown */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-y py-3">
+          {/* Toolbar: sticky on mobile/tablet below header; static on desktop */}
+          <div className="sticky top-[var(--store-header-h,6.5rem)] z-30 -mx-4 flex flex-wrap items-center justify-between gap-3 border-y bg-background/95 px-4 py-2.5 backdrop-blur supports-backdrop-filter:bg-background/85 sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:py-3 lg:backdrop-blur-none">
             <div className="flex min-w-0 flex-wrap items-center gap-2.5">
               {/* Mobile (< 640px): bottom-sheet filter trigger */}
               <Sheet open={mobileSheetOpen} onOpenChange={setMobileSheetOpen}>
@@ -696,7 +671,7 @@ export function SearchResults({
                   onClick={pill.onRemove}
                   disabled={isUpdating}
                   aria-label={t("catalog.removeFilter", { label: pill.label })}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-primary/30 bg-brand-soft px-3 text-xs font-medium text-brand-soft-foreground transition-colors hover:bg-brand-soft/80 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 lg:min-h-8"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-brand-soft px-3 text-xs font-medium text-brand-soft-foreground transition-colors hover:bg-brand-soft/80 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 lg:min-h-8"
                 >
                   <span>{pill.label}</span>
                   <X aria-hidden className="size-3.5" />
@@ -708,7 +683,7 @@ export function SearchResults({
                 size="sm"
                 onClick={handleClearAll}
                 disabled={isUpdating}
-                className="text-xs text-muted-foreground hover:text-foreground"
+                className="text-xs font-medium text-brand hover:bg-brand-soft hover:text-brand-soft-foreground"
               >
                 {t("catalog.clearFilters")}
               </Button>
@@ -720,7 +695,7 @@ export function SearchResults({
             {/* Desktop (>= 1024px): fixed left sidebar */}
             <aside
               aria-label={t("catalog.filters")}
-              className="hidden w-64 shrink-0 rounded-xl border bg-card p-4 lg:block"
+              className="hidden w-64 shrink-0 rounded-xl bg-card shadow-card p-4 lg:sticky lg:top-[calc(var(--store-header-h,7rem)+1rem)] lg:block lg:max-h-[calc(100dvh-var(--store-header-h,7rem)-2rem)] lg:overflow-y-auto"
             >
               <FilterPanel idPrefix="search-desktop" {...filterPanelSharedProps} />
             </aside>
@@ -729,7 +704,7 @@ export function SearchResults({
             {tabletSidebarOpen ? (
               <aside
                 aria-label={t("catalog.filters")}
-                className="hidden w-60 shrink-0 rounded-xl border bg-card p-4 sm:block lg:hidden"
+                className="hidden w-60 shrink-0 rounded-xl bg-card shadow-card p-4 sm:block lg:hidden"
               >
                 <FilterPanel idPrefix="search-tablet" {...filterPanelSharedProps} />
               </aside>
@@ -751,7 +726,7 @@ export function SearchResults({
                     <EmptyMedia variant="icon">
                       <SearchX aria-hidden />
                     </EmptyMedia>
-                    <EmptyTitle>
+                    <EmptyTitle role="heading" aria-level={2} className="wrap-anywhere">
                       {t("search.empty.filteredTitle", { query: trimmedQuery })}
                     </EmptyTitle>
                     <EmptyDescription>{t("search.empty.filteredBody")}</EmptyDescription>
@@ -778,6 +753,15 @@ export function SearchResults({
                         total: result.total,
                       })}
                     </p>
+                    <div
+                      aria-hidden
+                      className="h-1 w-full max-w-xs overflow-hidden rounded-full bg-muted"
+                    >
+                      <div
+                        className="h-full origin-left rounded-full bg-brand transition-transform duration-300 ease-out"
+                        style={{ transform: `scaleX(${progressRatio})` }}
+                      />
+                    </div>
                     {result.hasMore ? (
                       <Button
                         type="button"

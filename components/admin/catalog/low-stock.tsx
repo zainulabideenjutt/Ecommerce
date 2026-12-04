@@ -66,7 +66,7 @@ export function LowStock({ threshold, items, canEdit }: { threshold: number; ite
     <div className="flex flex-col gap-4">
       {canEdit ? <ThresholdForm threshold={threshold} /> : <p className="text-sm text-muted-foreground">Shown when stock is {threshold} or less.</p>}
       {items.length === 0 ? (
-        <Empty className="border">
+        <Empty className="bg-surface">
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <PackageCheck />
@@ -80,7 +80,7 @@ export function LowStock({ threshold, items, canEdit }: { threshold: number; ite
           <DataTable table={table} label="Low stock variants" className="hidden lg:block" />
           <ul className="flex flex-col gap-3 lg:hidden" aria-label="Low stock variants">
             {items.map((i) => (
-              <li key={i.variantId} className="flex items-center justify-between gap-3 rounded-xl border bg-card p-4">
+              <li key={i.variantId} className="flex items-center justify-between gap-3 rounded-xl bg-card shadow-card p-4">
                 <div className="min-w-0">
                   <p className="text-sm font-medium">{i.productName}</p>
                   <p className="truncate font-mono text-xs text-muted-foreground">{i.sku}</p>

@@ -5,9 +5,11 @@ import { getAuth } from "./auth";
 import { handleError, handleNotFound } from "./lib/errors";
 import { trustedOrigins } from "./lib/origins";
 import { adminRoutes } from "./routes/admin";
+import { authExtrasRoutes } from "./routes/auth-extras";
 import { cartRoutes } from "./routes/cart";
 import { contentRoutes } from "./routes/content";
 import { healthRoutes } from "./routes/health";
+import { meRoutes } from "./routes/me";
 import { checkoutRoutes, orderRoutes } from "./routes/orders";
 import { storeRoutes } from "./routes/store";
 import { storefrontRoutes } from "./routes/storefront";
@@ -24,8 +26,10 @@ const app = new Hono()
   // configured origins, not the request URL, which is http:// behind a TLS proxy.
   .use(csrf({ origin: (origin) => trustedOrigins().includes(origin) }))
   // Better Auth (www.better-auth.com/docs/integrations/hono): sign-in, sign-out, session.
+  .route("/auth", authExtrasRoutes)
   .all("/auth/*", (c) => getAuth().handler(c.req.raw))
   .route("/health", healthRoutes)
+  .route("/me", meRoutes)
   .route("/store", storeRoutes)
   .route("/cart", cartRoutes)
   .route("/checkout", checkoutRoutes)

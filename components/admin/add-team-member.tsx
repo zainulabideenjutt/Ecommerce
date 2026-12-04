@@ -149,7 +149,7 @@ export function AddTeamMemberForm() {
         </CardContent>
       </Card>
 
-      <div className="sticky bottom-0 z-20 -mx-4 border-t bg-background/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur md:bottom-4 md:mx-0 md:rounded-xl md:border md:shadow-sm">
+      <div className="sticky bottom-0 z-20 -mx-4 bg-card shadow-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:bottom-4 md:mx-0 md:rounded-xl">
         <div className="flex items-center justify-between gap-3">
           <p role={formError ? "alert" : undefined} className={formError ? "text-sm text-destructive" : "hidden text-sm text-muted-foreground sm:block"}>
             {formError ?? "You can edit their email, password or role any time later."}
@@ -303,7 +303,7 @@ export function EditTeamMemberForm({ member, isSelf }: { member: StaffUserRow; i
         </CardContent>
       </Card>
 
-      <div className="sticky bottom-0 z-20 -mx-4 border-t bg-background/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur md:bottom-4 md:mx-0 md:rounded-xl md:border md:shadow-sm">
+      <div className="sticky bottom-0 z-20 -mx-4 bg-card shadow-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:bottom-4 md:mx-0 md:rounded-xl">
         <div className="flex items-center justify-between gap-3">
           <p role={formError ? "alert" : undefined} className={formError ? "text-sm text-destructive" : "hidden text-sm text-muted-foreground sm:block"}>
             {formError ?? "Changes are kept only after you save."}

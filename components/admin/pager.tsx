@@ -23,9 +23,9 @@ export function Pager({
 }) {
   if (pages <= 1) return null;
   return (
-    <nav aria-label={label} className="mt-4 flex items-center justify-between gap-2">
+    <nav aria-label={label} className="mt-4 flex items-center justify-between gap-2 rounded-xl bg-surface p-3">
       {prev ? (
-        <Button variant="outline" asChild>
+        <Button variant="ghost" asChild className="bg-surface-lowest shadow-card">
           <Link href={prev}>
             <ChevronLeft />
             {prevLabel}
@@ -38,7 +38,7 @@ export function Pager({
         Page {page} of {pages}
       </span>
       {next ? (
-        <Button variant="outline" asChild>
+        <Button variant="ghost" asChild className="bg-surface-lowest shadow-card">
           <Link href={next}>
             {nextLabel}
             <ChevronRight />

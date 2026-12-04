@@ -14,7 +14,7 @@ import { formatDate } from "@/shared/format";
 export function PageList({ pages }: { pages: PageRow[] }) {
   if (pages.length === 0) {
     return (
-      <Empty className="border">
+      <Empty className="bg-surface">
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <FileText />
@@ -35,7 +35,7 @@ export function PageList({ pages }: { pages: PageRow[] }) {
   }
 
   return (
-    <ul className="divide-y rounded-xl border bg-card px-4" aria-label={t("content.ui.pages.title")}>
+    <ul className="divide-y rounded-xl bg-card shadow-card px-4" aria-label={t("content.ui.pages.title")}>
       {pages.map((p) => (
         <li key={p.id} data-testid={`page-row-${p.slug}`} className="flex items-center gap-3 py-3">
           <Link href={`/admin/pages/${p.id}`} className="group flex min-w-0 flex-1 flex-col gap-1">

@@ -100,7 +100,7 @@ function SortableSectionCard({
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
-        "rounded-xl border bg-card p-4 transition-opacity",
+        "rounded-xl bg-card shadow-card p-4 transition-opacity",
         isDragging && "opacity-40",
       )}
     >
@@ -340,8 +340,8 @@ export function HomeSectionsManager({ sections: initialSections }: { sections: A
 
         <DragOverlay>
           {draggingSection ? (
-            <div className="flex items-center gap-3 rounded-xl border bg-card px-4 py-3 shadow-lg ring-2 ring-primary">
-              <GripVertical aria-hidden className="size-4 text-primary" />
+            <div className="flex items-center gap-3 rounded-xl bg-card shadow-card px-4 py-3 shadow-lg ring-2 ring-brand">
+              <GripVertical aria-hidden className="size-4 text-brand" />
               <span className="text-sm font-medium">
                 {draggingSection.title || t(SECTION_LABEL_KEY[draggingSection.key])}
               </span>
@@ -350,7 +350,7 @@ export function HomeSectionsManager({ sections: initialSections }: { sections: A
         </DragOverlay>
       </DndContext>
 
-      <div className="sticky bottom-0 z-20 -mx-4 border-t bg-background/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur md:bottom-4 md:mx-0 md:rounded-xl md:border md:shadow-sm">
+      <div className="sticky bottom-0 z-20 -mx-4 bg-card shadow-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:bottom-4 md:mx-0 md:rounded-xl">
         <div className="flex items-center justify-between gap-3">
           <p
             role={formError ? "alert" : undefined}

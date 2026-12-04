@@ -7,6 +7,7 @@ import {
   type CartQuoteResult,
   type CartQuoteWarning,
 } from "@/shared/cart";
+import type { AppliedCoupon } from "@/shared/coupons";
 import { imageSources } from "@/shared/images";
 import type { StorefrontProductImage } from "@/shared/storefront";
 import type { Conn } from "../db/client";
@@ -18,6 +19,7 @@ import {
   productVariants,
   variantOptionValues,
 } from "../db/schema";
+import { validateAndComputeCoupon } from "./coupons";
 import { getSettings } from "./settings";
 import { deliveryMessage } from "./store-config";
 import { computeEffectivePrice, loadActiveCategories } from "./storefront-catalog";
@@ -120,7 +122,12 @@ export function computeDeliveryQuote(
  * Resolves a guest cart (variant IDs + quantities) against live catalog prices, sale windows,
  * stock availability, delivery settings, and GST rules. Client-supplied prices are ignored.
  */
-export function quoteCart(db: Conn, input: CartQuoteRequest, now = Date.now()): CartQuoteResult {
+export function quoteCart(
+  db: Conn,
+  input: CartQuoteRequest,
+  now = Date.now(),
+  ctx: { userId?: string | null; phone?: string | null } = {},
+): CartQuoteResult {
   const s = getSettings(db, [
     "delivery.charge_enabled",
     "delivery.free_above_enabled",
@@ -161,6 +168,8 @@ export function quoteCart(db: Conn, input: CartQuoteRequest, now = Date.now()): 
       itemCount: 0,
       subtotal: 0,
       discountTotal: 0,
+      appliedCoupon: null,
+      couponError: null,
       deliveryFee: delivery.fee,
       delivery,
       pricesIncludeTax,
@@ -389,10 +398,31 @@ export function quoteCart(db: Conn, input: CartQuoteRequest, now = Date.now()): 
     });
   }
 
-  const discountTotal = 0;
+  let discountTotal = 0;
+  let appliedCoupon: AppliedCoupon | null = null;
+  let couponError: string | null = null;
+
+  if (input.couponCode && input.couponCode.trim().length > 0 && subtotal > 0) {
+    const evalResult = validateAndComputeCoupon(db, {
+      code: input.couponCode,
+      lines,
+      subtotal,
+      userId: ctx.userId,
+      phone: ctx.phone,
+      now,
+    });
+    discountTotal = evalResult.discountPaisa;
+    appliedCoupon = evalResult.appliedCoupon;
+    couponError = evalResult.error;
+  }
+
+  // D6: Free-delivery threshold is always evaluated against subtotal BEFORE coupon discount.
   const delivery = computeDeliveryQuote(subtotal, deliveryRule);
   const deliveryFee = delivery.fee;
-  const grandTotal = subtotal - discountTotal + deliveryFee + (pricesIncludeTax ? 0 : taxTotal);
+  const discountedSubtotal = Math.max(0, subtotal - discountTotal);
+  const effectiveTaxTotal =
+    discountTotal > 0 && subtotal > 0 ? Math.round((taxTotal * discountedSubtotal) / subtotal) : taxTotal;
+  const grandTotal = discountedSubtotal + deliveryFee + (pricesIncludeTax ? 0 : effectiveTaxTotal);
   const hasCodDisabledItem = lines.some((l) => l.codDisabled);
   const canCheckout = itemCount > 0 && lines.every((l) => !l.outOfStock);
 
@@ -403,10 +433,12 @@ export function quoteCart(db: Conn, input: CartQuoteRequest, now = Date.now()): 
     itemCount,
     subtotal,
     discountTotal,
+    appliedCoupon,
+    couponError,
     deliveryFee,
     delivery,
     pricesIncludeTax,
-    taxTotal,
+    taxTotal: effectiveTaxTotal,
     grandTotal,
     hasCodDisabledItem,
     canCheckout,

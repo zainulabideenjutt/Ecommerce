@@ -49,7 +49,7 @@ const ROOT_ZONE_ID = "drop-root";
 
 function Thumb({ path, size = 48 }: { path: string | null; size?: number }) {
   return (
-    <div className="shrink-0 overflow-hidden rounded-lg border bg-muted" style={{ width: size, height: size }}>
+    <div className="shrink-0 overflow-hidden rounded-lg bg-surface-mid" style={{ width: size, height: size }}>
       {path ? <img src={imageUrl(path, 320)} alt="" width={size} height={size} loading="lazy" className="size-full object-cover" /> : null}
     </div>
   );
@@ -176,7 +176,7 @@ function RootDropZone({ visible }: { visible: boolean }) {
       ref={setNodeRef}
       className={cn(
         "mb-3 flex items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-3 text-sm font-medium transition-colors",
-        isOver ? "border-primary bg-primary/10 text-primary" : "border-border bg-muted/40 text-muted-foreground",
+        isOver ? "border-brand bg-brand/10 text-brand" : "border-border bg-muted/40 text-muted-foreground",
       )}
     >
       <FolderUp aria-hidden className="size-4" />
@@ -192,7 +192,7 @@ function NestDropPill({ parentId, parentName }: { parentId: number; parentName: 
       ref={setNodeRef}
       className={cn(
         "mt-2 flex items-center justify-center gap-2 rounded-lg border border-dashed px-3 py-2 text-xs font-medium transition-colors",
-        isOver ? "border-primary bg-primary/10 text-primary" : "border-border bg-muted/40 text-muted-foreground",
+        isOver ? "border-brand bg-brand/10 text-brand" : "border-border bg-muted/40 text-muted-foreground",
       )}
     >
       <FolderInput aria-hidden className="size-3.5" />
@@ -354,7 +354,7 @@ export function CategoryManager({ tree: initialTree }: { tree: CategoryTreeNode[
 
   if (tree.length === 0) {
     return (
-      <Empty className="border">
+      <Empty className="bg-surface">
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <FolderTree />
@@ -414,8 +414,8 @@ export function CategoryManager({ tree: initialTree }: { tree: CategoryTreeNode[
                 <li
                   key={parent.id}
                   className={cn(
-                    "rounded-xl border bg-card px-4 transition-all",
-                    highlighted && "ring-2 ring-primary bg-primary/5",
+                    "rounded-xl bg-card shadow-card px-4 transition-all",
+                    highlighted && "ring-2 ring-brand bg-brand/5",
                   )}
                 >
                   <SortableCategoryRow category={parent} />
@@ -443,8 +443,8 @@ export function CategoryManager({ tree: initialTree }: { tree: CategoryTreeNode[
 
         <DragOverlay>
           {dragging ? (
-            <div className="flex items-center gap-2.5 rounded-xl border bg-card px-4 py-3 shadow-lg ring-2 ring-primary">
-              <GripVertical aria-hidden className="size-4 text-primary" />
+            <div className="flex items-center gap-2.5 rounded-xl bg-card shadow-card px-4 py-3 shadow-lg ring-2 ring-brand">
+              <GripVertical aria-hidden className="size-4 text-brand" />
               <span className="text-sm font-medium">{dragging.name}</span>
               {dragging.parentId !== null ? <Badge variant="secondary">Sub-category</Badge> : null}
             </div>

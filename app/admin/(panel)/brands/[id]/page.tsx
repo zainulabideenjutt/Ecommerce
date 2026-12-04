@@ -19,7 +19,7 @@ export default async function EditBrandPage({ params }: { params: Promise<{ id: 
 
   return (
     <>
-      <BackBar href="/admin/brands" label="Back to brands" crumbs={[{ label: "Brands", href: "/admin/brands" }, { label: brand.name }]} />
+      <BackBar href="/admin/brands" label="Back to brands" />
       <PageHeader title={brand.name} description={`/${brand.slug}`} action={<DeleteBrandButton id={brand.id} name={brand.name} />} />
       <BrandForm brand={brand} />
     </>

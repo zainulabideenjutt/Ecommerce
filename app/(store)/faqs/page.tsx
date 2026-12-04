@@ -29,7 +29,7 @@ export default function FaqsPage() {
           <p className="text-sm text-muted-foreground">{t("content.ui.store.faqsDescription")}</p>
         </header>
         {faqs.length ? (
-          <Accordion type="multiple" className="rounded-xl border bg-card px-4">
+          <Accordion type="multiple" className="rounded-xl bg-card shadow-card px-4">
             {faqs.map((f) => (
               <AccordionItem key={f.id} value={String(f.id)}>
                 <AccordionTrigger className="py-3 text-base">{f.question}</AccordionTrigger>
@@ -38,9 +38,9 @@ export default function FaqsPage() {
             ))}
           </Accordion>
         ) : (
-          <p className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">{t("content.ui.store.faqsEmpty")}</p>
+          <p className="rounded-xl bg-card shadow-card p-6 text-sm text-muted-foreground">{t("content.ui.store.faqsEmpty")}</p>
         )}
-        <section aria-labelledby="faqs-help" className="flex flex-col gap-3 rounded-xl border bg-muted/40 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <section aria-labelledby="faqs-help" className="flex flex-col gap-3 rounded-xl bg-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
           <div>
             <h2 id="faqs-help" className="font-semibold">{t("content.ui.store.stillQuestions")}</h2>
             <p className="text-sm text-muted-foreground">{t("content.ui.store.stillQuestionsBody")}</p>

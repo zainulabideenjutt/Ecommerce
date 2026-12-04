@@ -81,7 +81,7 @@ function SortableTile({ id, className, children }: { id: string; className?: str
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={cn("relative", isDragging && "z-10 shadow-lg ring-2 ring-primary", className)}
+      className={cn("relative", isDragging && "z-10 shadow-lg ring-2 ring-brand", className)}
     >
       <HandleContext.Provider value={{ attributes, listeners, setActivatorNodeRef, isDragging }}>{children}</HandleContext.Provider>
     </li>

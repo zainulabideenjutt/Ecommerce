@@ -29,27 +29,32 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
     if (error instanceof AppError && error.status === 404) notFound();
     throw error;
   }
+  const viewUrl = product.status === "published" ? `/${product.category.slug}/${product.slug}` : undefined;
+
   return (
     <>
       <BackBar
         href="/admin/products"
         label="Back to products"
-        crumbs={[{ label: "Products", href: "/admin/products" }, { label: product.name }]}
       />
       <PageHeader
-        title={product.name}
+        title={`Edit product · ${product.name}`}
         description={
           <span className="flex flex-wrap items-center gap-2">
-            <Badge variant={product.status === "published" ? "success" : product.status === "hidden" ? "outline" : "secondary"}>{statusLabel[product.status]}</Badge>
+            <Badge variant={product.status === "published" ? "success" : product.status === "hidden" ? "outline" : "secondary"}>
+              {statusLabel[product.status]}
+            </Badge>
             <span>{product.category.name}</span>
           </span>
         }
-        action={<ProductActions id={product.id} name={product.name} />}
+        action={<ProductActions id={product.id} name={product.name} viewUrl={viewUrl} />}
       />
-      <div className="flex flex-col gap-6">
-        <ProductPhotos productId={product.id} productName={product.name} initial={product.images} />
-        <ProductEditor key={product.updatedAt} product={product} lookups={editorLookups(db)} />
-      </div>
+      <ProductEditor
+        key={product.updatedAt}
+        product={product}
+        lookups={editorLookups(db)}
+        photosSlot={<ProductPhotos productId={product.id} productName={product.name} initial={product.images} />}
+      />
     </>
   );
 }

@@ -76,7 +76,10 @@ export function SwitchField({
   disabled?: boolean;
 }) {
   return (
-    <FieldLabel htmlFor={id} className="has-[[data-state=checked]]:bg-transparent">
+    <FieldLabel
+      htmlFor={id}
+      className="has-data-checked:bg-transparent has-[>[data-slot=field]]:border-0 has-[>[data-slot=field]]:*:data-[slot=field]:p-0"
+    >
       <Field orientation="horizontal" className="min-h-11">
         <FieldContent>
           <span className="text-sm font-medium">{label}</span>
@@ -117,7 +120,7 @@ export function ChoiceChips({
           key={o.value}
           value={o.value}
           aria-label={o.label}
-          className="px-3 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+          className="px-3 border-0 bg-surface-lowest shadow-card data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
         >
           {o.swatch ? <span aria-hidden className="size-3.5 rounded-full ring-1 ring-foreground/15" style={{ backgroundColor: o.swatch }} /> : null}
           {o.label}

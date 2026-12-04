@@ -23,7 +23,7 @@ export default async function EditPagePage({ params }: { params: Promise<{ id: s
 
   return (
     <>
-      <BackBar href="/admin/pages" label={t("content.ui.pages.back")} crumbs={[{ label: t("content.ui.pages.title"), href: "/admin/pages" }, { label: page.title }]} />
+      <BackBar href="/admin/pages" label={t("content.ui.pages.back")} />
       <PageHeader
         title={page.title}
         description={page.isSystem ? t("content.ui.pages.systemNote", { slug: page.slug }) : `/pages/${page.slug}`}

@@ -1,0 +1,155 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import Plus from "lucide-react/icons/plus";
+import X from "lucide-react/icons/x";
+import { toast } from "sonner";
+import { openCartDrawer } from "@/client/cart-drawer";
+import { addCartItem } from "@/client/cart-store";
+import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
+import { cn } from "@/lib/utils";
+import type { StorefrontQuickAdd } from "@/shared/storefront";
+
+// Spec v2 quick add. Mouse/trackpad (pointer: fine): the bar slides up while the card is hovered.
+// Touch and keyboard: the "+" button toggles the same bar; tapping outside closes it. Never a modal.
+// The cart re-prices and re-checks stock on the server (NFR-15); stock here only caps the bag.
+
+export function ProductCardQuickAdd({
+  productName,
+  href,
+  quickAdd,
+}: {
+  productName: string;
+  href: string;
+  quickAdd: StorefrontQuickAdd;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const rootRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  const add = (variantId: number, stock: number) => {
+    const result = addCartItem(variantId, 1, stock);
+    setOpen(false);
+    if (result.addedQuantity === 0) {
+      toast.info(t("cart.toast.maxInBag", { count: stock }));
+      return;
+    }
+    openCartDrawer({ highlightVariantId: variantId });
+  };
+
+  return (
+    <div
+      ref={rootRef}
+      className="pointer-events-none absolute inset-x-0 top-0 z-10 aspect-[4/5] overflow-hidden rounded-xl"
+    >
+      {!open ? (
+        <Button
+          type="button"
+          variant="secondary"
+          size="icon"
+          aria-label={t("card.quickAdd.open", { name: productName })}
+          aria-expanded={false}
+          className={cn(
+            "pointer-events-auto absolute end-1 bottom-1 size-11 rounded-full bg-transparent p-0 hover:bg-transparent",
+            "pointer-fine:pointer-events-none pointer-fine:opacity-0 pointer-fine:focus-visible:opacity-100",
+          )}
+          onClick={() => setOpen(true)}
+        >
+          {/* 36px visible circle inside a 44px hit area. */}
+          <span className="flex size-9 items-center justify-center rounded-full bg-foreground text-background shadow-md">
+            <Plus aria-hidden className="size-4" />
+          </span>
+        </Button>
+      ) : null}
+      <div
+        data-open={open}
+        data-testid="card-quick-add"
+        className={cn(
+          "pointer-events-auto absolute inset-x-2 bottom-2 flex flex-col gap-1.5 rounded-lg bg-background/95 p-2 shadow-md backdrop-blur-sm",
+          "invisible translate-y-3 opacity-0 transition-[opacity,transform,visibility] duration-200 ease-out",
+          "pointer-fine:group-hover/card:visible pointer-fine:group-hover/card:translate-y-0 pointer-fine:group-hover/card:opacity-100",
+          "data-[open=true]:visible data-[open=true]:translate-y-0 data-[open=true]:opacity-100",
+        )}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-medium text-muted-foreground">
+            {quickAdd.kind === "options" ? `${t("card.quickAdd.label")} · ${quickAdd.attributeName}` : t("card.quickAdd.label")}
+          </span>
+          {open ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="-m-1.5 size-11 lg:size-8"
+              aria-label={t("card.quickAdd.close")}
+              onClick={() => setOpen(false)}
+            >
+              <X aria-hidden className="size-4" />
+            </Button>
+          ) : null}
+        </div>
+
+        {quickAdd.kind === "options" ? (
+          <div className="flex flex-wrap gap-1">
+            {quickAdd.options.map((o) => {
+              const soldOut = o.stock <= 0;
+              return (
+                <Button
+                  key={o.variantId}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={soldOut}
+                  aria-label={
+                    soldOut
+                      ? t("card.quickAdd.soldOutOption", { option: o.label })
+                      : t("card.quickAdd.addOption", { name: productName, option: o.label })
+                  }
+                  className={cn(
+                    "h-11 min-w-11 flex-1 px-2 lg:h-9 lg:min-w-9",
+                    soldOut && "line-through opacity-50",
+                  )}
+                  onClick={() => add(o.variantId, o.stock)}
+                >
+                  {o.label}
+                </Button>
+              );
+            })}
+          </div>
+        ) : quickAdd.kind === "single" ? (
+          <Button
+            type="button"
+            size="sm"
+            className="h-11 w-full lg:h-9"
+            aria-label={t("card.quickAdd.addSingle", { name: productName })}
+            onClick={() => add(quickAdd.variantId, quickAdd.stock)}
+          >
+            {t("card.quickAdd.addToBag")}
+          </Button>
+        ) : (
+          <Button asChild variant="outline" size="sm" className="h-11 w-full lg:h-9">
+            <Link href={href}>{t("card.quickAdd.chooseOptions")}</Link>
+          </Button>
+        )}
+      </div>
+
+    </div>
+  );
+}

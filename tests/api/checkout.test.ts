@@ -105,7 +105,13 @@ describe("POST /api/checkout/quote", () => {
     const { variantId } = seedProduct(5);
     const q = await expectJson<CheckoutQuoteResult>(await quote({ items: [{ variantId, quantity: 2, price: 1 }], cityId: lahore }), 200);
     expect(q.quote.grandTotal).toBe(699_800);
-    expect(q.paymentOptions).toEqual([expect.objectContaining({ method: "cod", available: true, reason: null, reasonCode: null })]);
+    expect(q.paymentOptions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ method: "cod", available: true, reason: null, reasonCode: null }),
+        expect.objectContaining({ method: "jazzcash", available: false }),
+        expect.objectContaining({ method: "easypaisa", available: false }),
+      ]),
+    );
   });
 
   it("explains why COD is blocked: max value, city, product, blacklisted phone, disabled", async () => {

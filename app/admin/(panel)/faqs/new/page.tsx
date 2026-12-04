@@ -12,7 +12,7 @@ export default async function NewFaqPage() {
   if (staff.role !== "admin") return <NoAccess />;
   return (
     <>
-      <BackBar href="/admin/faqs" label={t("content.ui.faqs.back")} crumbs={[{ label: t("content.ui.faqs.title"), href: "/admin/faqs" }, { label: t("content.ui.faqs.add") }]} />
+      <BackBar href="/admin/faqs" label={t("content.ui.faqs.back")} />
       <PageHeader title={t("content.ui.faqs.add")} description={t("content.ui.faqs.newDescription")} />
       <FaqForm />
     </>

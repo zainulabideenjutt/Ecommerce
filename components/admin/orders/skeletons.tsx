@@ -27,7 +27,7 @@ export function OrderQueueSkeleton() {
       <Skeleton className="mb-4 h-11 w-72 max-w-full rounded-lg lg:h-9" />
       <div className="grid gap-3 md:grid-cols-2">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="flex flex-col gap-3 rounded-xl border bg-card p-4">
+          <div key={i} className="flex flex-col gap-3 rounded-xl bg-card shadow-card p-4">
             <div className="flex justify-between gap-2">
               <div className="flex flex-col gap-1.5">
                 <Skeleton className="h-5 w-28" />

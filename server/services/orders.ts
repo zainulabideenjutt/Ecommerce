@@ -1,5 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { t } from "@/i18n";
 import type { CartQuoteResult } from "@/shared/cart";
 import { imageSources } from "@/shared/images";
@@ -22,24 +22,34 @@ import {
 import { normalizePkMobile } from "@/shared/phone";
 import type { PaymentMethod } from "@/shared/settings";
 import type { StorefrontProductImage } from "@/shared/storefront";
+import type { AuthenticatedUser } from "../auth/middleware";
 import type { Conn, DB } from "../db/client";
 import {
+  addresses,
   categories,
   cities,
+  couponRedemptions,
+  coupons,
   orderItems,
   orders,
   orderStatusHistory,
+  payments,
   phoneBlacklist,
   productImages,
   products,
+  user,
 } from "../db/schema";
 import { parseEncryptionKey } from "../lib/crypto";
 import { env } from "../lib/env";
-import { AppError, conflict } from "../lib/errors";
+import { AppError, conflict, notFound } from "../lib/errors";
+import { getQueue } from "../queue";
+import { drainSoon } from "../queue/drain";
 import { logActivity } from "./activity-log";
+import { removeCartVariants } from "./customer-cart";
 import { quoteCart } from "./pricing";
 import { getSettings } from "./settings";
 import { changeStock, InsufficientStockError } from "./stock";
+import type { NotifySendPayload } from "./whatsapp";
 
 // Orders: COD checkout, guest access, status transitions, cancel (FR-5.5, FR-6.*, FR-8.*, FR-C.1,
 // FR-T.1, D2, D10, NFR-15). Prices, stock and COD rules are decided here only.
@@ -76,11 +86,30 @@ function tokenFor(order: Order): string {
   return order.idempotencyKey ? orderToken(order.orderNumber, order.idempotencyKey) : "";
 }
 
+function userOwnsOrder(order: Pick<Order, "userId" | "phone">, user: AuthenticatedUser | null | undefined): boolean {
+  if (!user) return false;
+  if (order.userId && order.userId === user.id) return true;
+  if (user.phoneNumberVerified && user.phoneNumber && order.phone === user.phoneNumber) return true;
+  return false;
+}
+
+/** Loads an order by number and checks guest token OR authenticated customer ownership. */
+export function getOrderForViewer(
+  db: Conn,
+  orderNumber: string,
+  viewer: { token?: string | null; user?: AuthenticatedUser | null },
+): Order {
+  const order = db.select().from(orders).where(eq(orders.orderNumber, orderNumber)).get();
+  if (!order) throw orderNotFound();
+  if (tokenMatches(order, viewer.token) || userOwnsOrder(order, viewer.user)) {
+    return order;
+  }
+  throw orderNotFound();
+}
+
 /** Loads an order by number and checks the guest token. Unknown number and bad token look the same. */
 export function getOrderForGuest(db: Conn, orderNumber: string, token: string | null | undefined): Order {
-  const order = db.select().from(orders).where(eq(orders.orderNumber, orderNumber)).get();
-  if (!order || !tokenMatches(order, token)) throw orderNotFound();
-  return order;
+  return getOrderForViewer(db, orderNumber, { token });
 }
 
 // ── COD rules (D2, FR-C.*) ───────────────────────────────────────────────────
@@ -128,18 +157,49 @@ export function listStoreCities(db: Conn) {
   return { cities: rows };
 }
 
-/** POST /api/checkout/quote: server totals + COD availability. Unknown city / partial phone are ignored. */
-export function checkoutQuote(db: DB, input: CheckoutQuoteRequestInput, now = Date.now()): CheckoutQuoteResult {
-  const quote = quoteCart(db, { items: input.items }, now);
-  const city = activeCity(db, input.cityId);
+/** POST /api/checkout/quote: server totals + payment availability. Unknown city / partial phone are ignored. */
+export function checkoutQuote(
+  db: DB,
+  input: CheckoutQuoteRequestInput,
+  now = Date.now(),
+  ctx: { userId?: string | null } = {},
+): CheckoutQuoteResult {
   const phone = input.phone ? normalizePkMobile(input.phone) : null;
-  return { quote, paymentOptions: [codOption(db, { quote, city, phone })] };
+  const quote = quoteCart(
+    db,
+    { items: input.items, couponCode: input.couponCode, cityId: input.cityId },
+    now,
+    { userId: ctx.userId, phone },
+  );
+  const city = activeCity(db, input.cityId);
+  const s = getSettings(db, ["payments.jazzcash.enabled", "payments.easypaisa.enabled"]);
+  const jazzcashEnabled = Boolean(s["payments.jazzcash.enabled"]);
+  const easypaisaEnabled = Boolean(s["payments.easypaisa.enabled"]);
+  return {
+    quote,
+    paymentOptions: [
+      codOption(db, { quote, city, phone }),
+      {
+        method: "jazzcash",
+        available: jazzcashEnabled,
+        reason: jazzcashEnabled ? null : t("orders.server.methodUnavailable", { method: paymentMethodLabel("jazzcash") }),
+        reasonCode: null,
+      },
+      {
+        method: "easypaisa",
+        available: easypaisaEnabled,
+        reason: easypaisaEnabled ? null : t("orders.server.methodUnavailable", { method: paymentMethodLabel("easypaisa") }),
+        reasonCode: null,
+      },
+    ],
+  };
 }
 
 // ── Place order (FR-5.5, FR-6, FR-6.1–6.3) ──────────────────────────────────
 export interface OrderRequestMeta {
   ipAddress?: string | null;
   userAgent?: string | null;
+  userId?: string | null;
   now?: number;
 }
 
@@ -149,7 +209,26 @@ function nextOrderNumber(tx: Conn): string {
 }
 
 function placed(order: Order): PlaceOrderResult {
-  return { orderNumber: order.orderNumber, token: tokenFor(order), status: order.status, grandTotal: order.grandTotal, redirectUrl: null };
+  return {
+    orderNumber: order.orderNumber,
+    token: tokenFor(order),
+    status: order.status,
+    grandTotal: order.grandTotal,
+    redirectUrl: order.paymentMethod === "cod" ? null : `/checkout/pay/${order.orderNumber}`,
+  };
+}
+
+/** A blocked customer can't order, signed in or as a guest with the same phone / email (FR-A4.2). */
+function assertNotBlocked(tx: Conn, who: { userId?: string | null; phone: string; email?: string | null }): void {
+  const matches = [eq(user.phoneNumber, who.phone)];
+  if (who.userId) matches.push(eq(user.id, who.userId));
+  if (who.email) matches.push(eq(user.email, who.email.trim().toLowerCase()));
+  const blocked = tx
+    .select({ id: user.id })
+    .from(user)
+    .where(and(eq(user.banned, true), or(...matches)))
+    .get();
+  if (blocked) throw new AppError(403, "CUSTOMER_BLOCKED", t("orders.server.customerBlocked"));
 }
 
 export function placeOrder(db: DB, input: PlaceOrderRequest, meta: OrderRequestMeta = {}): PlaceOrderResult {
@@ -159,16 +238,48 @@ export function placeOrder(db: DB, input: PlaceOrderRequest, meta: OrderRequestM
     const existing = tx.select().from(orders).where(eq(orders.idempotencyKey, input.idempotencyKey)).get();
     if (existing) return placed(existing);
 
-    if (input.paymentMethod !== "cod") {
-      throw new AppError(422, "PAYMENT_METHOD_UNAVAILABLE", t("orders.server.methodUnavailable", { method: paymentMethodLabel(input.paymentMethod) }), {
-        paymentMethod: [t("orders.server.methodUnavailable", { method: paymentMethodLabel(input.paymentMethod) })],
-      });
+    let savedAddr: typeof addresses.$inferSelect | undefined;
+    if (input.addressId) {
+      if (!meta.userId) {
+        throw new AppError(401, "UNAUTHENTICATED", "Please sign in to use a saved address.");
+      }
+      savedAddr = tx
+        .select()
+        .from(addresses)
+        .where(and(eq(addresses.id, input.addressId), eq(addresses.userId, meta.userId)))
+        .get();
+      if (!savedAddr) {
+        throw notFound("That saved address was not found.");
+      }
     }
-    const city = activeCity(tx, input.cityId);
+
+    const customerName = input.customerName ?? savedAddr?.fullName ?? "";
+    const phone = input.phone ?? savedAddr?.phone ?? "";
+    const cityId = input.cityId ?? savedAddr?.cityId ?? 0;
+    const addressLine = input.addressLine ?? savedAddr?.addressLine ?? "";
+
+    if (input.paymentMethod !== "cod") {
+      const s = getSettings(tx, ["payments.jazzcash.enabled", "payments.easypaisa.enabled"]);
+      const enabled = s[`payments.${input.paymentMethod}.enabled`];
+      if (!enabled) {
+        throw new AppError(422, "PAYMENT_METHOD_UNAVAILABLE", t("orders.server.methodUnavailable", { method: paymentMethodLabel(input.paymentMethod) }), {
+          paymentMethod: [t("orders.server.methodUnavailable", { method: paymentMethodLabel(input.paymentMethod) })],
+        });
+      }
+    }
+
+    assertNotBlocked(tx, { userId: meta.userId, phone, email: input.email });
+
+    const city = activeCity(tx, cityId);
     if (!city) throw new AppError(422, "CITY_INVALID", t("orders.server.cityInvalid"), { cityId: [t("orders.server.cityInvalid")] });
 
     // Re-price from the catalog; client prices never reach this point (FR-5.5, NFR-15).
-    const quote = quoteCart(tx, { items: input.items }, now);
+    const quote = quoteCart(
+      tx,
+      { items: input.items, couponCode: input.couponCode, cityId: city.id },
+      now,
+      { userId: meta.userId, phone },
+    );
     const unavailable = quote.warnings.find((w) => w.code === "UNAVAILABLE");
     if (unavailable) {
       const name = unavailable.productName ?? "An item";
@@ -178,9 +289,34 @@ export function placeOrder(db: DB, input: PlaceOrderRequest, meta: OrderRequestM
     if (short) throw stockChanged(short.productName, short.availableStock);
     if (quote.itemCount === 0) throw new AppError(422, "VALIDATION_ERROR", t("orders.server.emptyBag"), { items: [t("orders.server.emptyBag")] });
 
-    const cod = codOption(tx, { quote, city, phone: input.phone });
-    if (!cod.available) {
-      throw new AppError(422, "PAYMENT_METHOD_UNAVAILABLE", cod.reason!, { paymentMethod: [cod.reason!] });
+    if (input.couponCode && input.couponCode.trim().length > 0 && (quote.couponError || !quote.appliedCoupon)) {
+      const msg = quote.couponError ?? t("cart.coupon.error.invalid");
+      throw new AppError(422, "INVALID_COUPON", msg, { couponCode: [msg] });
+    }
+
+    if (input.paymentMethod === "cod") {
+      const cod = codOption(tx, { quote, city, phone });
+      if (!cod.available) {
+        throw new AppError(422, "PAYMENT_METHOD_UNAVAILABLE", cod.reason!, { paymentMethod: [cod.reason!] });
+      }
+    }
+
+    if (quote.appliedCoupon) {
+      const incremented = tx
+        .update(coupons)
+        .set({ usedCount: sql`${coupons.usedCount} + 1`, updatedAt: now })
+        .where(
+          and(
+            eq(coupons.id, quote.appliedCoupon.id),
+            eq(coupons.isActive, true),
+            or(isNull(coupons.usageLimit), lt(coupons.usedCount, coupons.usageLimit)),
+          ),
+        )
+        .returning({ id: coupons.id })
+        .get();
+      if (!incremented) {
+        throw conflict("COUPON_EXHAUSTED", t("cart.coupon.error.limitReached"));
+      }
     }
 
     const orderNumber = nextOrderNumber(tx);
@@ -189,17 +325,18 @@ export function placeOrder(db: DB, input: PlaceOrderRequest, meta: OrderRequestM
       .insert(orders)
       .values({
         orderNumber,
+        userId: meta.userId ?? null,
         guestTokenHash: sha256(token),
         status: "pending_confirmation",
-        paymentMethod: "cod",
+        paymentMethod: input.paymentMethod,
         paymentStatus: "unpaid",
-        customerName: input.customerName,
-        phone: input.phone,
+        customerName,
+        phone,
         email: input.email || null,
         cityId: city.id,
         cityName: city.name,
         province: city.province,
-        addressLine: input.addressLine,
+        addressLine,
         notes: input.notes || null,
         subtotal: quote.subtotal,
         discountTotal: quote.discountTotal,
@@ -207,6 +344,8 @@ export function placeOrder(db: DB, input: PlaceOrderRequest, meta: OrderRequestM
         taxTotal: quote.taxTotal,
         grandTotal: quote.grandTotal,
         pricesIncludeTax: quote.pricesIncludeTax,
+        couponId: quote.appliedCoupon?.id ?? null,
+        couponCode: quote.appliedCoupon?.code ?? null,
         ipAddress: meta.ipAddress ?? null,
         userAgent: meta.userAgent?.slice(0, 300) ?? null,
         idempotencyKey: input.idempotencyKey,
@@ -215,6 +354,33 @@ export function placeOrder(db: DB, input: PlaceOrderRequest, meta: OrderRequestM
       })
       .returning()
       .get();
+
+    if (quote.appliedCoupon) {
+      tx.insert(couponRedemptions)
+        .values({
+          couponId: quote.appliedCoupon.id,
+          orderId: order.id,
+          userId: meta.userId ?? null,
+          phone,
+          discountPaisa: quote.discountTotal,
+          createdAt: now,
+        })
+        .run();
+    }
+
+    tx.insert(payments)
+      .values({
+        orderId: order.id,
+        gateway: input.paymentMethod,
+        amount: order.grandTotal,
+        status: "initiated",
+        gatewayRef: null,
+        rawPayload: null,
+        verifiedAt: null,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .run();
 
     for (const line of quote.lines) {
       tx.insert(orderItems)
@@ -244,10 +410,20 @@ export function placeOrder(db: DB, input: PlaceOrderRequest, meta: OrderRequestM
     }
 
     tx.insert(orderStatusHistory)
-      .values({ orderId: order.id, fromStatus: null, toStatus: "pending_confirmation", actorType: "guest", actorName: input.customerName, createdAt: now })
+      .values({
+        orderId: order.id,
+        fromStatus: null,
+        toStatus: "pending_confirmation",
+        actorType: meta.userId ? "customer" : "guest",
+        actorUserId: meta.userId ?? null,
+        actorName: customerName,
+        createdAt: now,
+      })
       .run();
+    // The ordered lines leave the saved cart even if the browser never comes back (FR-5.1).
+    if (meta.userId) removeCartVariants(tx, meta.userId, quote.lines.map((l) => l.variantId));
     notifyOrderStatus(order, "pending_confirmation");
-    return { orderNumber, token, status: order.status, grandTotal: order.grandTotal, redirectUrl: null };
+    return placed(order);
   });
 }
 
@@ -277,8 +453,42 @@ export interface TransitionInput {
   now?: number;
 }
 
-/** No-op until Phase 11 (WhatsApp + email via Queue). */
-export function notifyOrderStatus(_order: Pick<Order, "id" | "orderNumber">, _status: OrderStatus): void {}
+/** Enqueues WhatsApp + optional email order status notification via Queue (D7). */
+export function notifyOrderStatus(
+  order: Pick<Order, "id" | "orderNumber" | "phone" | "email" | "grandTotal">,
+  status: OrderStatus,
+): void {
+  const queue = getQueue();
+  const event = status === "pending_confirmation" ? "order_received" : "order_status";
+  const body =
+    status === "pending_confirmation"
+      ? `Zain Wear: We received order #${order.orderNumber} (${formatPKR(order.grandTotal)}). We will confirm with you shortly.`
+      : `Zain Wear: Your order #${order.orderNumber} is now ${statusLabel(status)}.`;
+
+  void queue
+    .enqueue<NotifySendPayload>("notify.send", {
+      channel: "whatsapp",
+      event,
+      to: order.phone,
+      template: event,
+      params: { orderNumber: order.orderNumber, status },
+      body,
+    })
+    .catch(() => {});
+
+  if (order.email) {
+    void queue
+      .enqueue<NotifySendPayload>("notify.send", {
+        channel: "email",
+        event,
+        to: order.email,
+        subject: `Zain Wear Order #${order.orderNumber} — ${statusLabel(status)}`,
+        body,
+      })
+      .catch(() => {});
+  }
+  drainSoon();
+}
 
 /**
  * The only writer of orders.status: checks ORDER_TRANSITIONS, sets the matching timestamps,
@@ -350,14 +560,41 @@ export function transition(db: Conn, input: TransitionInput): Order {
   });
 }
 
-/** FR-8.3: guest cancel before shipping; restores stock via transition(). */
-export function cancelOrderAsGuest(db: DB, orderNumber: string, token: string | null | undefined, reason?: string | null, meta: OrderRequestMeta = {}) {
-  const order = getOrderForGuest(db, orderNumber, token);
+/** FR-8.3: guest or owner cancel before shipping; restores stock via transition(). */
+export function cancelOrderForViewer(
+  db: DB,
+  orderNumber: string,
+  viewer: { token?: string | null; user?: AuthenticatedUser | null },
+  reason?: string | null,
+  meta: OrderRequestMeta = {},
+) {
+  const order = getOrderForViewer(db, orderNumber, viewer);
   if (!CUSTOMER_CANCELLABLE.includes(order.status)) {
     throw conflict("ORDER_NOT_CANCELLABLE", t("orders.server.notCancellable"));
   }
-  transition(db, { orderId: order.id, to: "cancelled", actor: { type: "guest", name: order.customerName }, note: reason || null, ipAddress: meta.ipAddress, now: meta.now });
-  return { order: orderDetail(db, getOrderForGuest(db, orderNumber, token)) };
+  transition(db, {
+    orderId: order.id,
+    to: "cancelled",
+    actor: {
+      type: viewer.user ? "customer" : "guest",
+      userId: viewer.user?.id ?? null,
+      name: viewer.user?.name ?? order.customerName,
+    },
+    note: reason || null,
+    ipAddress: meta.ipAddress,
+    now: meta.now,
+  });
+  return { order: orderDetail(db, getOrderForViewer(db, orderNumber, viewer)) };
+}
+
+export function cancelOrderAsGuest(
+  db: DB,
+  orderNumber: string,
+  token: string | null | undefined,
+  reason?: string | null,
+  meta: OrderRequestMeta = {},
+) {
+  return cancelOrderForViewer(db, orderNumber, { token }, reason, meta);
 }
 
 // ── Guest reads (FR-6.3, FR-8.2, FR-8.4) ────────────────────────────────────
@@ -464,6 +701,7 @@ export function orderDetail(db: Conn, order: Order): OrderDetail {
     })),
     subtotal: order.subtotal,
     discountTotal: order.discountTotal,
+    couponCode: order.couponCode ?? null,
     deliveryFee: order.deliveryFee,
     taxTotal: order.taxTotal,
     grandTotal: order.grandTotal,

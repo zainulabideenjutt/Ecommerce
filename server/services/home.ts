@@ -6,6 +6,7 @@ import type {
   bannerUpdateSchema,
   homeSectionsUpdateSchema,
   StorefrontBanner,
+  StorefrontCategory,
   StorefrontHomeData,
   StorefrontHomeSection,
 } from "@/shared/storefront";
@@ -215,6 +216,12 @@ export function updateHomeSections(
 
 // ── Public Home Page (FR-1.1, FR-1.2) ───────────────────────────────────────
 
+// Top-level categories first; spare tiles go to sub-categories that have a photo.
+function categoryTiles(roots: StorefrontCategory[], limit: number): StorefrontCategory[] {
+  const withPhoto = roots.flatMap((root) => root.children ?? []).filter((child) => child.image);
+  return [...roots, ...withPhoto].slice(0, limit);
+}
+
 export function getStorefrontHome(conn: Conn, now = Date.now()): StorefrontHomeData {
   const activeBanners: StorefrontBanner[] = conn
     .select()
@@ -246,7 +253,7 @@ export function getStorefrontHome(conn: Conn, now = Date.now()): StorefrontHomeD
         title: sec.title,
         sortOrder: sec.sortOrder,
         itemLimit: sec.itemLimit,
-        categories: listPublicCategories(conn).slice(0, sec.itemLimit),
+        categories: categoryTiles(listPublicCategories(conn), sec.itemLimit),
       };
     }
     const products =

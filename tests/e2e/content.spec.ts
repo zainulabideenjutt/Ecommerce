@@ -67,6 +67,10 @@ test("admin adds and edits a page and sees it at /pages/<slug>; system pages kee
     await expect(page.getByText("Page added")).toBeVisible();
     // Back on the list; open the new page from its row to edit it.
     await expect(page).toHaveURL(/\/admin\/pages$/);
+    // The toast can sit over the new row. Sonner keeps a toast open while the pointer rests on it (the pointer is
+    // still where "Add page" was), so move the pointer away and let the toast close before tapping the row.
+    await page.mouse.move(0, 0);
+    await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 15_000 });
     await page.getByTestId(`page-row-${slug}`).getByRole("link", { name: title }).first().click();
     await expect(page).toHaveURL(/\/admin\/pages\/\d+$/);
     await page.waitForLoadState("networkidle");

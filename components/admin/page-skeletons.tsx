@@ -31,7 +31,7 @@ export function TablePageSkeleton({
           <Skeleton className="h-10 w-64 max-w-full rounded-lg lg:h-9" />
         </div>
       ) : null}
-      <div className="hidden overflow-hidden rounded-xl border bg-card lg:block">
+      <div className="hidden overflow-hidden rounded-xl bg-card shadow-card lg:block">
         <div className="flex items-center gap-6 border-b bg-muted/40 px-4 py-3">
           <Skeleton className="h-4 w-32" />
           <Skeleton className="h-4 w-24" />
@@ -55,7 +55,7 @@ export function TablePageSkeleton({
       </div>
       <div className="flex flex-col gap-3 lg:hidden">
         {Array.from({ length: rows }).map((_, i) => (
-          <div key={i} className="flex items-center gap-3 rounded-xl border bg-card p-4">
+          <div key={i} className="flex items-center gap-3 rounded-xl bg-card shadow-card p-4">
             <Skeleton className="size-12 shrink-0 rounded-lg" />
             <div className="flex min-w-0 flex-1 flex-col gap-2">
               <Skeleton className="h-4 w-40 max-w-full" />
@@ -76,7 +76,7 @@ export function ListPageSkeleton({ rows = 5, withAction = true }: { rows?: numbe
   return (
     <div role="status" aria-label="Loading" className="flex flex-col">
       <PageHeaderSkeleton withAction={withAction} />
-      <div className="divide-y rounded-xl border bg-card px-4">
+      <div className="divide-y rounded-xl bg-card shadow-card px-4">
         {Array.from({ length: rows }).map((_, i) => (
           <div key={i} className="flex items-center gap-3 py-3.5">
             <Skeleton className="size-12 shrink-0 rounded-lg" />

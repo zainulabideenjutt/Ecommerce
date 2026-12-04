@@ -4,17 +4,27 @@ import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import ArrowRight from "lucide-react/icons/arrow-right";
-import ChevronDown from "lucide-react/icons/chevron-down";
+import ArrowUpRight from "lucide-react/icons/arrow-up-right";
 import Tag from "lucide-react/icons/tag";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import type { StorefrontCategory } from "@/shared/storefront";
+import { routes } from "./links";
+
+const navItemClass =
+  "inline-flex min-h-11 items-center rounded-lg px-3 text-sm whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const navIdleClass = "text-muted-foreground hover:text-foreground";
+const navActiveClass = "bg-primary-soft font-semibold text-primary-foreground";
 
 function itemCountLabel(count: number): string {
   return count === 1 ? t("home.categories.itemCountOne") : t("home.categories.itemCountMany", { count });
 }
 
-export function MegaMenu({ categories }: { categories: StorefrontCategory[] }) {
+// The header row stays on one line; further categories are reached through Shop All.
+const HEADER_CATEGORY_LIMIT = 4;
+
+export function MegaMenu({ categories: allCategories }: { categories: StorefrontCategory[] }) {
+  const categories = allCategories.slice(0, HEADER_CATEGORY_LIMIT);
   const [openId, setOpenId] = useState<number | null>(null);
   const navRef = useRef<HTMLElement>(null);
   const closeTimerRef = useRef<number | null>(null);
@@ -75,20 +85,36 @@ export function MegaMenu({ categories }: { categories: StorefrontCategory[] }) {
     };
   }, [openId]);
 
-  if (categories.length === 0) return null;
-
   const activeCategory = categories.find((cat) => cat.id === openId && (cat.children?.length ?? 0) > 0) ?? null;
+  const activeChildren = activeCategory?.children ?? [];
+  const featuredSubcategories = [
+    ...activeChildren.filter((sub) => Boolean(sub.image)),
+    ...activeChildren.filter((sub) => !sub.image),
+  ].slice(0, 2);
 
   return (
     <nav
       ref={navRef}
       aria-label={t("nav.categories")}
-      className="relative hidden border-t border-border/70 lg:block"
+      className="relative hidden lg:block"
       onMouseLeave={scheduleClose}
       onMouseEnter={clearCloseTimer}
     >
-      <div className="mx-auto max-w-7xl px-4 sm:px-6">
-        <ul className="flex flex-wrap items-center gap-x-1">
+      <div className="mx-auto flex min-h-12 max-w-7xl items-center justify-center px-6 lg:px-12">
+        <ul className="flex flex-wrap items-center justify-center gap-x-6">
+          <li onMouseEnter={() => setOpenId(null)}>
+            <Link
+              href={routes.shop}
+              aria-current={pathname === routes.shop ? "page" : undefined}
+              className={cn(
+                navItemClass,
+                pathname === routes.shop ? navActiveClass : navIdleClass,
+              )}
+            >
+              {t("footer.shopAll")}
+            </Link>
+          </li>
+
           {categories.map((cat) => {
             const hasChildren = (cat.children?.length ?? 0) > 0;
             const isOpen = activeCategory?.id === cat.id;
@@ -100,9 +126,10 @@ export function MegaMenu({ categories }: { categories: StorefrontCategory[] }) {
                 <li key={cat.id} onMouseEnter={() => setOpenId(null)}>
                   <Link
                     href={`/${cat.slug}`}
+                    aria-current={isCurrent ? "page" : undefined}
                     className={cn(
-                      "inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      isCurrent ? "text-primary" : "text-foreground/85",
+                      navItemClass,
+                      isCurrent ? navActiveClass : navIdleClass,
                     )}
                   >
                     {cat.name}
@@ -122,19 +149,27 @@ export function MegaMenu({ categories }: { categories: StorefrontCategory[] }) {
                   aria-controls={panelId}
                   onClick={() => setOpenId((prev) => (prev === cat.id ? null : cat.id))}
                   className={cn(
-                    "inline-flex min-h-11 items-center gap-1 rounded-md px-3 text-sm font-medium transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    isOpen || isCurrent ? "bg-muted/70 text-primary" : "text-foreground/85",
+                    navItemClass,
+                    isCurrent ? navActiveClass : isOpen ? "bg-surface-mid text-foreground" : navIdleClass,
                   )}
                 >
-                  <span>{cat.name}</span>
-                  <ChevronDown
-                    aria-hidden
-                    className={cn("size-4 transition-transform duration-150", isOpen && "rotate-180")}
-                  />
+                  {cat.name}
                 </button>
               </li>
             );
           })}
+
+          <li onMouseEnter={() => setOpenId(null)}>
+            <Link href={routes.newArrivals} className={cn(navItemClass, navIdleClass)}>
+              {t("nav.newArrivals")}
+            </Link>
+          </li>
+
+          <li onMouseEnter={() => setOpenId(null)}>
+            <Link href={routes.onSale} className={cn(navItemClass, navIdleClass)}>
+              {t("nav.onSale")}
+            </Link>
+          </li>
         </ul>
       </div>
 
@@ -142,65 +177,86 @@ export function MegaMenu({ categories }: { categories: StorefrontCategory[] }) {
         <div
           id={`${baseId}-panel-${activeCategory.id}`}
           onMouseEnter={clearCloseTimer}
-          className="absolute inset-x-0 top-full z-40 border-b bg-popover text-popover-foreground shadow-lg"
+          className="absolute inset-x-0 top-full z-40 pt-1 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1"
         >
-          <div className="mx-auto max-w-7xl px-6 py-6">
-            <div className="mb-4 flex items-center justify-between gap-4 border-b pb-3">
-              <div>
-                <p className="text-sm font-semibold text-foreground">{activeCategory.name}</p>
-                {activeCategory.productCount > 0 ? (
-                  <p className="text-xs text-muted-foreground tabular-nums">
-                    {itemCountLabel(activeCategory.productCount)}
-                  </p>
-                ) : null}
+          <div className="mx-auto max-w-7xl px-6 lg:px-12">
+            <div className="grid grid-cols-12 items-stretch gap-8 rounded-xl bg-popover p-8 text-popover-foreground shadow-xl">
+              <div className="col-span-4 flex flex-col justify-between">
+                <div>
+                  <div className="mb-4 flex items-center justify-between gap-2">
+                    <p className="text-xs font-semibold tracking-widest text-brand uppercase">
+                      {t("nav.collectionKicker", { name: activeCategory.name })}
+                    </p>
+                    <p className="font-mono text-[0.6875rem] text-muted-foreground uppercase tabular-nums">
+                      {t("nav.categoryCount", { count: String(activeChildren.length).padStart(2, "0") })}
+                    </p>
+                  </div>
+                  <ul className="flex flex-col gap-1">
+                    {activeChildren.map((sub) => (
+                      <li key={sub.id}>
+                        <Link
+                          href={`/${sub.slug}`}
+                          onClick={() => setOpenId(null)}
+                          className="group flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:bg-surface focus-visible:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <span className="truncate">{sub.name}</span>
+                          <ArrowRight aria-hidden className="size-4 shrink-0 opacity-60 group-hover:opacity-100" />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <Link
+                  href={`/${activeCategory.slug}`}
+                  onClick={() => setOpenId(null)}
+                  className="mt-8 inline-flex w-fit items-center gap-2 rounded-md text-sm font-semibold text-brand underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span>{t("nav.viewAllCategory", { name: activeCategory.name })}</span>
+                  <ArrowUpRight aria-hidden className="size-4" />
+                </Link>
               </div>
-              <Link
-                href={`/${activeCategory.slug}`}
-                onClick={() => setOpenId(null)}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 text-sm font-medium text-primary transition-colors hover:bg-brand-soft hover:text-brand-soft-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <span>{t("nav.viewAllCategory", { name: activeCategory.name })}</span>
-                <ArrowRight aria-hidden className="size-4" />
-              </Link>
-            </div>
 
-            <ul className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-              {activeCategory.children?.map((sub) => (
-                <li key={sub.id}>
+              <div className="col-span-8 grid grid-cols-2 gap-5">
+                {featuredSubcategories.map((sub) => (
                   <Link
+                    key={sub.id}
                     href={`/${sub.slug}`}
                     onClick={() => setOpenId(null)}
-                    className="group flex min-h-11 items-center gap-3 rounded-lg border border-transparent p-2 transition-colors hover:border-border hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="group relative block aspect-[16/10] overflow-hidden rounded-xl bg-surface-mid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   >
-                    <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted text-muted-foreground/70">
-                      {sub.image ? (
-                        <img
-                          src={sub.image.src}
-                          srcSet={sub.image.srcSet}
-                          sizes="48px"
-                          alt={sub.name}
-                          width={48}
-                          height={48}
-                          loading="lazy"
-                          decoding="async"
-                          className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
-                        />
-                      ) : (
-                        <Tag aria-hidden className="size-4" />
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-foreground transition-colors group-hover:text-primary">
-                        {sub.name}
-                      </p>
-                      <p className="text-xs text-muted-foreground tabular-nums">
-                        {itemCountLabel(sub.productCount)}
-                      </p>
+                    {sub.image ? (
+                      <img
+                        src={sub.image.src}
+                        srcSet={sub.image.srcSet}
+                        sizes="(min-width: 1280px) 28vw, 40vw"
+                        alt=""
+                        width={640}
+                        height={400}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-muted-foreground/50">
+                        <Tag aria-hidden className="size-8" />
+                      </div>
+                    )}
+                    <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
+                    <div className="absolute inset-x-4 bottom-4 flex items-end justify-between gap-3 text-white">
+                      <div className="min-w-0">
+                        <p className="text-[0.6875rem] tracking-widest uppercase opacity-80">
+                          {sub.productCount > 0 ? itemCountLabel(sub.productCount) : activeCategory.name}
+                        </p>
+                        <p className="truncate text-base font-semibold tracking-tight">{sub.name}</p>
+                      </div>
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/90 text-black">
+                        <ArrowRight aria-hidden className="size-4" />
+                      </span>
                     </div>
                   </Link>
-                </li>
-              ))}
-            </ul>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       ) : null}

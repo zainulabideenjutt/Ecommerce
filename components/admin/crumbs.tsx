@@ -9,7 +9,6 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 // "Products / Add product" above a page title.
@@ -38,25 +37,17 @@ export function Crumbs({ items, className }: { items: Array<{ label: string; hre
   );
 }
 
-// Consistent top bar for all admin add/edit pages: clear Back button + breadcrumb trail.
-export function BackBar({
-  href,
-  label,
-  crumbs,
-}: {
-  href: string;
-  label: string;
-  crumbs: Array<{ label: string; href?: string }>;
-}) {
+// Consistent top of every admin add/edit page: a clear Back link (the header bar has the trail).
+export function BackBar({ href, label }: { href: string; label: string }) {
   return (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-      <Button variant="outline" size="sm" asChild>
-        <Link href={href}>
-          <ArrowLeft aria-hidden />
-          {label}
-        </Link>
-      </Button>
-      <Crumbs items={crumbs} className="mb-0" />
+    <div className="mb-3">
+      <Link
+        href={href}
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm font-semibold text-brand underline-offset-4 hover:underline lg:min-h-0"
+      >
+        <ArrowLeft aria-hidden className="size-4" />
+        {label}
+      </Link>
     </div>
   );
 }

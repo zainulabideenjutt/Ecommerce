@@ -93,10 +93,11 @@ export function ProductPhotos({ productId, productName, initial }: { productId: 
   return (
     <Card role="region" aria-labelledby="photos-title">
       <CardHeader>
+        <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">02 / Media</p>
         <CardTitle>
-          <h2 id="photos-title">Photos</h2>
+          <h2 id="photos-title">Product photos</h2>
         </CardTitle>
-        <CardDescription>The first photo is the main one.</CardDescription>
+        <CardDescription>The first photo is the main one · 4:5 portrait recommended · auto-converted to WebP.</CardDescription>
         <CardAction>
           <Badge variant="secondary">
             {images.length} / {PRODUCT_MAX_IMAGES}
@@ -121,7 +122,7 @@ export function ProductPhotos({ productId, productName, initial }: { productId: 
           aria-label="Product photos"
           aria-describedby={images.length > 1 ? "photos-help" : undefined}
           className="mt-3"
-          itemClassName="aspect-[4/5] overflow-hidden rounded-lg border bg-muted"
+          itemClassName="aspect-[4/5] overflow-hidden rounded-lg bg-surface-mid"
         >
           {(key, index) => {
             const img = images.find((i) => String(i.id) === key);

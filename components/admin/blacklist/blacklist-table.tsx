@@ -76,7 +76,7 @@ export function BlacklistTable({ entries, canRemove, query }: { entries: Blackli
 
   if (entries.length === 0) {
     return (
-      <Empty className="border">
+      <Empty className="bg-surface">
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <ShieldCheck />
@@ -93,7 +93,7 @@ export function BlacklistTable({ entries, canRemove, query }: { entries: Blackli
       <DataTable table={table} label={t("adminOrders.ui.blacklistPage.title")} className="hidden lg:block" rowTestId={(e) => `blacklist-row-${e.phone}`} />
       <ul className="flex flex-col gap-2 lg:hidden" aria-label={t("adminOrders.ui.blacklistPage.title")}>
         {entries.map((e) => (
-          <li key={e.phone} data-testid={`blacklist-card-${e.phone}`} className="flex flex-col gap-2 rounded-xl border bg-card p-3 text-sm">
+          <li key={e.phone} data-testid={`blacklist-card-${e.phone}`} className="flex flex-col gap-2 rounded-xl bg-card shadow-card p-3 text-sm">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="font-medium tabular-nums">{displayPhone(e.phone)}</p>

@@ -50,7 +50,7 @@ function BannerThumb({ banner }: { banner: AdminBannerRow }) {
       : null;
 
   return (
-    <div className="flex h-14 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted">
+    <div className="flex h-14 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface-mid">
       {src ? (
         <img
           src={src}
@@ -78,7 +78,7 @@ function SortableBannerRow({ banner }: { banner: AdminBannerRow }) {
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
-        "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-card px-3 py-3 transition-opacity sm:px-4",
+        "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-card shadow-card px-3 py-3 transition-opacity sm:px-4",
         isDragging && "opacity-40",
       )}
     >
@@ -208,7 +208,7 @@ export function BannerManager({ banners: initialBanners }: { banners: AdminBanne
 
   if (banners.length === 0) {
     return (
-      <Empty className="border">
+      <Empty className="bg-surface">
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <ImageIcon />
@@ -252,8 +252,8 @@ export function BannerManager({ banners: initialBanners }: { banners: AdminBanne
 
         <DragOverlay>
           {draggingBanner ? (
-            <div className="flex items-center gap-3 rounded-xl border bg-card px-4 py-3 shadow-lg ring-2 ring-primary">
-              <GripVertical aria-hidden className="size-4 text-primary" />
+            <div className="flex items-center gap-3 rounded-xl bg-card shadow-card px-4 py-3 shadow-lg ring-2 ring-brand">
+              <GripVertical aria-hidden className="size-4 text-brand" />
               <span className="text-sm font-medium">{draggingBanner.title}</span>
               <Badge variant={draggingBanner.isActive ? "success" : "outline"}>
                 {draggingBanner.isActive ? t("admin.banners.status.active") : t("admin.banners.status.hidden")}

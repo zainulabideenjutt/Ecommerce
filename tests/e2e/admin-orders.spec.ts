@@ -160,7 +160,7 @@ test("staff confirms a pending order via WhatsApp and moves it to delivered (FR-
   // Detail: packed → shipped → delivered.
   await page.goto(`/admin/orders/${id}`);
   await page.waitForLoadState("networkidle");
-  await expect(page.getByRole("heading", { level: 1, name: `Order ${number}` })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: `Order #${number}` })).toBeVisible();
   const status = page.getByTestId("order-status").locator("visible=true").first();
   await expect(status).toHaveText("Confirmed");
   for (const [button, label] of [
@@ -215,7 +215,7 @@ test("staff edits an order's quantity, then cancels it and stock comes back (FR-
   expect(await page.evaluate(noOverflow)).toBe(0);
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page).toHaveURL(new RegExp(`/admin/orders/${id}$`));
-  await expect(page.getByRole("heading", { level: 1, name: `Order ${number}` })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: `Order #${number}` })).toBeVisible();
   expect(await variantStock(admin, f.productId)).toBe(7);
   const edited = (await (await page.request.get(`/api/admin/orders/${id}`)).json()) as { grandTotal: number; items: { quantity: number }[] };
   expect(edited.items[0]!.quantity).toBe(3);

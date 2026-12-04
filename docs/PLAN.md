@@ -169,7 +169,7 @@ Auth: **P** public, **G** guest token or owner, **C** logged-in customer, **S** 
 | Method & path | Auth | Purpose | FR | Ph |
 | --- | --- | --- | --- | --- |
 | POST `/cart/quote` | P | Price a guest cart `{items, couponCode?, cityId?}` → lines with capped qty + "Only X left" + stock warnings, subtotal, discount, delivery fee/"Free", "Add Rs. X more", total | 5.1–5.4, S.3 | 1 |
-| GET `/cart` | C | Customer cart, quoted | 5.1, 5.2 | 2 |
+| GET `/cart` | C | Customer cart lines (priced by `/cart/quote`) | 5.1, 5.2 | 2 |
 | PUT `/cart/items/:variantId` | C | Set qty (capped at stock) | 5.1, 5.4 | 2 |
 | DELETE `/cart/items/:variantId` | C | Remove line | 5.1 | 2 |
 | POST `/cart/merge` | C | Merge local guest cart after login | 5.1 | 2 |

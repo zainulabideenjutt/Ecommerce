@@ -4,6 +4,7 @@ import type { DB } from "@/server/db/client";
 import { productImages, products, productVariants, variantOptionValues } from "@/server/db/schema";
 import { seedSettings } from "@/server/db/seed/settings";
 import * as productSvc from "@/server/services/products";
+import { getPopularProducts, searchStorefrontProducts, syncProductFts } from "@/server/services/search";
 import {
   computeEffectivePrice,
   getPublicCategoryBySlug,
@@ -712,4 +713,127 @@ describe("NFR-5 performance benchmark (10,000 products < 500 ms)", () => {
     expect(facets.priceRange.max).toBeGreaterThan(facets.priceRange.min);
     expect(facetsMs, `10k facets took ${facetsMs.toFixed(1)} ms`).toBeLessThan(500);
   }, 15_000);
+});
+
+describe("StorefrontProductCard hoverImage, swatches, and quickAdd", () => {
+  it("populates hoverImage from the second ready image in sortOrder and ignores non-ready images", () => {
+    const pOne = addProduct({ name: "Single Photo Tracksuit" });
+    const pTwo = addProduct({ name: "Rollover Tracksuit" });
+
+    db.insert(productImages)
+      .values([
+        { productId: pOne.id, storageKey: "products/one-a", originalKey: "originals/one-a.jpg", alt: "Front", sortOrder: 0, status: "ready", createdAt: NOW, updatedAt: NOW },
+        { productId: pOne.id, storageKey: "products/one-pending", originalKey: "originals/one-pending.jpg", alt: "Pending", sortOrder: 1, status: "processing", createdAt: NOW, updatedAt: NOW },
+        { productId: pTwo.id, storageKey: "products/two-second", originalKey: "originals/two-second.jpg", alt: "Back", sortOrder: 2, status: "ready", createdAt: NOW, updatedAt: NOW },
+        { productId: pTwo.id, storageKey: "products/two-first", originalKey: "originals/two-first.jpg", alt: "Front", sortOrder: 0, status: "ready", createdAt: NOW, updatedAt: NOW },
+        { productId: pTwo.id, storageKey: "products/two-third", originalKey: "originals/two-third.jpg", alt: "Detail", sortOrder: 5, status: "ready", createdAt: NOW, updatedAt: NOW },
+      ])
+      .run();
+
+    const { items } = listStorefrontProducts(db, { limit: 12 }, NOW);
+    const cardOne = items.find((c) => c.id === pOne.id)!;
+    const cardTwo = items.find((c) => c.id === pTwo.id)!;
+
+    expect(cardOne.image?.src).toContain("products/one-a");
+    expect(cardOne.hoverImage).toBeNull();
+
+    expect(cardTwo.image?.src).toContain("products/two-first");
+    expect(cardTwo.hoverImage?.src).toContain("products/two-second");
+    expect(cardTwo.hoverImage?.alt).toBe("Back");
+  });
+
+  it("derives swatches from distinct active-variant colours and quickAdd kind (single / options / none)", () => {
+    // 1. Single active variant → quickAdd.kind === "single"
+    const pSingle = addProduct({
+      name: "One Size Jogger",
+      variants: [{ sku: "SINGLE-1", stock: 7, optionValueIds: [opt.colour.Black!] }],
+    });
+
+    // 2. Single varying attribute (Size) with fixed colour + an inactive variant → quickAdd.kind === "options"
+    const pSized = addProduct({
+      name: "Fleece Zip-Up Tracksuit",
+      variants: [
+        { sku: "FZ-S", stock: 3, optionValueIds: [opt.size.S!, opt.colour.Black!] },
+        { sku: "FZ-M", stock: 0, optionValueIds: [opt.size.M!, opt.colour.Black!] },
+        { sku: "FZ-L", stock: 8, optionValueIds: [opt.size.L!, opt.colour.Black!] },
+        { sku: "FZ-INACTIVE", stock: 5, isActive: false, optionValueIds: [opt.size.XL!, opt.colour.Navy!] },
+      ],
+    });
+
+    // 3. Two varying attributes (Size × Colour) → quickAdd.kind === "none", swatches has all active colours
+    const pMulti = addProduct({
+      name: "Essential 2-Piece Tracksuit",
+      variants: [
+        { sku: "E2-S-BLK", stock: 4, optionValueIds: [opt.size.S!, opt.colour.Black!] },
+        { sku: "E2-M-BLK", stock: 2, optionValueIds: [opt.size.M!, opt.colour.Black!] },
+        { sku: "E2-S-NVY", stock: 5, optionValueIds: [opt.size.S!, opt.colour.Navy!] },
+        { sku: "E2-M-GRY", stock: 1, optionValueIds: [opt.size.M!, opt.colour.Grey!] },
+      ],
+    });
+
+    const { items } = listStorefrontProducts(db, { limit: 12 }, NOW);
+    const singleCard = items.find((c) => c.id === pSingle.id)!;
+    const sizedCard = items.find((c) => c.id === pSized.id)!;
+    const multiCard = items.find((c) => c.id === pMulti.id)!;
+
+    expect(singleCard.quickAdd).toEqual({
+      kind: "single",
+      variantId: pSingle.variants[0]!.id,
+      stock: 7,
+    });
+    expect(singleCard.swatches).toEqual([{ label: "Black", colorHex: expect.any(String) }]);
+
+    expect(sizedCard.quickAdd).toEqual({
+      kind: "options",
+      attributeName: "Size",
+      options: [
+        { label: "S", variantId: pSized.variants[0]!.id, stock: 3 },
+        { label: "M", variantId: pSized.variants[1]!.id, stock: 0 },
+        { label: "L", variantId: pSized.variants[2]!.id, stock: 8 },
+      ],
+    });
+    // Inactive Navy variant must be excluded from swatches.
+    expect(sizedCard.swatches.map((s) => s.label)).toEqual(["Black"]);
+
+    expect(multiCard.quickAdd).toEqual({ kind: "none" });
+    expect(multiCard.swatches.map((s) => s.label)).toEqual(["Black", "Grey", "Navy"]);
+    expect(multiCard.swatches.every((s) => typeof s.colorHex === "string" && s.colorHex.startsWith("#"))).toBe(true);
+  });
+
+  it("populates hoverImage, swatches, and quickAdd identically in search and popular results", () => {
+    const p = addProduct({
+      name: "Searchable Tracksuit Alpha",
+      variants: [
+        { sku: "SRCH-S", stock: 2, optionValueIds: [opt.size.S!, opt.colour.Black!] },
+        { sku: "SRCH-M", stock: 6, optionValueIds: [opt.size.M!, opt.colour.Black!] },
+      ],
+    });
+    db.insert(productImages)
+      .values([
+        { productId: p.id, storageKey: "products/srch-1", originalKey: "originals/srch-1.jpg", alt: "Main", sortOrder: 0, status: "ready", createdAt: NOW, updatedAt: NOW },
+        { productId: p.id, storageKey: "products/srch-2", originalKey: "originals/srch-2.jpg", alt: "Hover", sortOrder: 1, status: "ready", createdAt: NOW, updatedAt: NOW },
+      ])
+      .run();
+    syncProductFts(db, p.id);
+
+    const searchRes = searchStorefrontProducts(db, { q: "Searchable" }, NOW);
+    expect(searchRes.items).toHaveLength(1);
+    const searchCard = searchRes.items[0]!;
+    expect(searchCard.hoverImage?.src).toContain("products/srch-2");
+    expect(searchCard.swatches.map((s) => s.label)).toEqual(["Black"]);
+    expect(searchCard.quickAdd).toEqual({
+      kind: "options",
+      attributeName: "Size",
+      options: [
+        { label: "S", variantId: p.variants[0]!.id, stock: 2 },
+        { label: "M", variantId: p.variants[1]!.id, stock: 6 },
+      ],
+    });
+
+    const popular = getPopularProducts(db, 4, NOW);
+    const popCard = popular.find((c) => c.id === p.id)!;
+    expect(popCard.hoverImage).toEqual(searchCard.hoverImage);
+    expect(popCard.swatches).toEqual(searchCard.swatches);
+    expect(popCard.quickAdd).toEqual(searchCard.quickAdd);
+  });
 });

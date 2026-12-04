@@ -85,18 +85,23 @@ test("guest adds to bag, header count updates, /cart caps qty at stock and total
     await page.goto(`/${f.categorySlug}/${f.productSlug}`);
     await page.waitForLoadState("networkidle");
     const header = page.getByRole("banner");
-    await expect(header.getByRole("link", { name: "Bag, empty" })).toBeVisible();
+    await expect(header.getByRole("button", { name: "Bag, empty" })).toBeVisible();
 
     await visibleButton(page, "Add to bag").click();
-    await expect(header.getByRole("link", { name: "Bag, 1 item" })).toBeVisible();
+    await expect(page.getByTestId("cart-drawer")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("cart-drawer")).toBeHidden();
+    await expect(header.getByRole("button", { name: "Bag, 1 item" })).toBeVisible();
     await expect(page.getByTestId("cart-badge-count")).toHaveText("1");
 
     // The bag survives a reload (localStorage, FR-5.1 guest).
     await page.reload();
     await page.waitForLoadState("networkidle");
-    await expect(header.getByRole("link", { name: "Bag, 1 item" })).toBeVisible();
+    await expect(header.getByRole("button", { name: "Bag, 1 item" })).toBeVisible();
 
-    await header.getByRole("link", { name: "Bag, 1 item" }).click();
+    await header.getByRole("button", { name: "Bag, 1 item" }).click();
+    await expect(page.getByTestId("cart-drawer")).toBeVisible();
+    await page.getByTestId("cart-drawer").getByRole("link", { name: "View bag" }).click();
     await expect(page).toHaveURL(/\/cart$/);
     await expect(page.getByRole("heading", { name: "Shopping bag" })).toBeVisible();
 
@@ -115,7 +120,7 @@ test("guest adds to bag, header count updates, /cart caps qty at stock and total
     await expect(page.getByTestId("cart-total")).toHaveText("Rs. 10,497");
     await expect(plus).toBeDisabled();
     await expect(page.getByTestId("cart-line-only-left")).toHaveText("Only 3 left");
-    await expect(header.getByRole("link", { name: "Bag, 3 items" })).toBeVisible();
+    await expect(header.getByRole("button", { name: "Bag, 3 items" })).toBeVisible();
 
     // Typing above stock is capped too.
     const qty = line.getByRole("spinbutton", { name: "Quantity" });
@@ -161,12 +166,12 @@ test("stock drop lowers the bag quantity with a warning; remove leads to the emp
     await expect(warnings).toBeVisible();
     await expect(warnings).toContainText("Only 2 left");
     await expect(page.getByTestId("cart-line-total")).toHaveText("Rs. 6,998");
-    await expect(page.getByRole("banner").getByRole("link", { name: "Bag, 2 items" })).toBeVisible();
+    await expect(page.getByRole("banner").getByRole("button", { name: "Bag, 2 items" })).toBeVisible();
     expect(await page.evaluate(noOverflow)).toBe(0);
 
     await page.getByTestId("cart-line").getByRole("button", { name: `Remove ${f.productName}` }).click();
     await expect(page.getByRole("heading", { name: "Your bag is empty" })).toBeVisible();
-    await expect(page.getByRole("banner").getByRole("link", { name: "Bag, empty" })).toBeVisible();
+    await expect(page.getByRole("banner").getByRole("button", { name: "Bag, empty" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Continue shopping" })).toBeVisible();
     expect(await page.evaluate(noOverflow)).toBe(0);
     expect(errors).toEqual([]);
@@ -189,14 +194,16 @@ test("empty /cart fits the screen and an unavailable item is removed with a noti
     await page.goto(`/${f.categorySlug}/${f.productSlug}`);
     await page.waitForLoadState("networkidle");
     await visibleButton(page, "Add to bag").click();
-    await expect(page.getByRole("banner").getByRole("link", { name: "Bag, 1 item" })).toBeVisible();
+    await expect(page.getByTestId("cart-drawer")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("banner").getByRole("button", { name: "Bag, 1 item" })).toBeVisible();
 
     await request.delete(`/api/admin/products/${f.productId}`, { headers: MUTATION_HEADERS });
     await page.goto("/cart");
     await page.waitForLoadState("networkidle");
     await expect(page.getByTestId("cart-warnings")).toContainText("no longer available");
     await expect(page.getByRole("heading", { name: "Your bag is empty" })).toBeVisible();
-    await expect(page.getByRole("banner").getByRole("link", { name: "Bag, empty" })).toBeVisible();
+    await expect(page.getByRole("banner").getByRole("button", { name: "Bag, empty" })).toBeVisible();
     expect(errors).toEqual([]);
   } finally {
     await cleanup(request, f);

@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { Input } from "@/components/ui/input";
+import { useHydrated } from "@/components/use-hydrated";
 import { authClient } from "@/client/auth-client";
 
 const schema = z.object({
@@ -26,6 +27,7 @@ function messageFor(status: number | undefined, serverMessage: string | undefine
 }
 
 export function LoginForm() {
+  const hydrated = useHydrated();
   const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -53,6 +55,7 @@ export function LoginForm() {
 
   return (
     <form
+      method="post"
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
@@ -104,7 +107,7 @@ export function LoginForm() {
 
       <form.Subscribe selector={(s) => s.isSubmitting}>
         {(isSubmitting) => (
-          <Button type="submit" disabled={isSubmitting} className="w-full">
+          <Button type="submit" disabled={!hydrated || isSubmitting} className="w-full">
             {isSubmitting ? <Spinner /> : null}
             {isSubmitting ? "Signing in…" : "Sign in"}
           </Button>

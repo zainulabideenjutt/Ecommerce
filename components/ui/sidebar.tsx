@@ -23,6 +23,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import PanelLeftIcon from "lucide-react/icons/panel-left"
+import MenuIcon from "lucide-react/icons/menu"
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state"
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
@@ -270,7 +271,8 @@ function SidebarTrigger({
       }}
       {...props}
     >
-      <PanelLeftIcon />
+      <MenuIcon className="size-6 md:hidden" />
+      <PanelLeftIcon className="hidden md:block" />
       <span className="sr-only">Toggle Sidebar</span>
     </Button>
   )

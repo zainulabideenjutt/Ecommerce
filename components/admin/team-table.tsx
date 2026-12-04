@@ -170,7 +170,7 @@ export function TeamTable({ members, currentUserId }: { members: StaffUserRow[];
           const m = row.original;
           const isSelf = m.id === currentUserId;
           return (
-            <li key={row.id} className="rounded-xl border bg-card p-4">
+            <li key={row.id} className="rounded-xl bg-card shadow-card p-4">
               <div className="flex items-start justify-between gap-3">
                 <Link href={`/admin/users/${m.id}`} className="group min-w-0 flex-1">
                   <p className="font-medium text-foreground underline-offset-4 group-hover:underline">{m.name}</p>

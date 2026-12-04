@@ -34,6 +34,8 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
   const [zoomOpen, setZoomOpen] = React.useState(false);
   const [scale, setScale] = React.useState(1);
   const [offset, setOffset] = React.useState({ x: 0, y: 0 });
+  const [canHoverZoom, setCanHoverZoom] = React.useState(false);
+  const [hoverZoom, setHoverZoom] = React.useState({ active: false, x: 50, y: 50 });
 
   // Touch & drag tracking refs for swipe, pinch-zoom, and pan.
   const swipeStartRef = React.useRef<{ x: number; y: number } | null>(null);
@@ -70,10 +72,47 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
   const goPrev = React.useCallback(() => selectIndex(safeIndex - 1), [safeIndex, selectIndex]);
   const goNext = React.useCallback(() => selectIndex(safeIndex + 1), [safeIndex, selectIndex]);
 
+  const clearHoverZoom = React.useCallback(() => {
+    setHoverZoom((prev) => (prev.active ? { ...prev, active: false } : prev));
+  }, []);
+
+  // Desktop hover zoom is only enabled for fine-pointer devices without reduced motion.
+  React.useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const pointerQuery = window.matchMedia("(hover: hover) and (pointer: fine)");
+    const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    const update = () => {
+      const enabled = pointerQuery.matches && !motionQuery.matches;
+      setCanHoverZoom(enabled);
+      if (!enabled) {
+        setHoverZoom((prev) => (prev.active ? { ...prev, active: false } : prev));
+      }
+    };
+
+    update();
+    pointerQuery.addEventListener("change", update);
+    motionQuery.addEventListener("change", update);
+    return () => {
+      pointerQuery.removeEventListener("change", update);
+      motionQuery.removeEventListener("change", update);
+    };
+  }, []);
+
   const openZoom = () => {
     if (!activeImage) return;
+    clearHoverZoom();
     resetZoomTransform();
     setZoomOpen(true);
+  };
+
+  const updateHoverZoom = (event: React.MouseEvent<HTMLButtonElement>) => {
+    if (!canHoverZoom || zoomOpen) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const x = clamp(((event.clientX - rect.left) / rect.width) * 100, 0, 100);
+    const y = clamp(((event.clientY - rect.top) / rect.height) * 100, 0, 100);
+    setHoverZoom({ active: true, x, y });
   };
 
   const closeZoom = React.useCallback(() => {
@@ -255,6 +294,11 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
     wasDraggingRef.current = Boolean(pan?.moved);
   };
 
+  const handleZoomWheel = (event: React.WheelEvent<HTMLDivElement>) => {
+    if (event.deltaY === 0) return;
+    adjustZoom(event.deltaY < 0 ? 0.25 : -0.25);
+  };
+
   const handleLightboxImageClick = () => {
     if (wasDraggingRef.current) {
       wasDraggingRef.current = false;
@@ -271,7 +315,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
     return (
       <div
         aria-label={t("product.gallery.label")}
-        className="flex aspect-[4/5] w-full flex-col items-center justify-center gap-3 rounded-2xl border bg-muted text-muted-foreground"
+        className="flex aspect-[4/5] w-full flex-col items-center justify-center gap-3 rounded-xl bg-surface-mid text-muted-foreground"
       >
         <Package aria-hidden className="size-12 opacity-60" />
         <p className="text-sm">{t("product.gallery.noImage")}</p>
@@ -279,18 +323,20 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
     );
   }
 
+  const isHoverZooming = canHoverZoom && !zoomOpen && hoverZoom.active;
+
   return (
     <section
       aria-label={t("product.gallery.label")}
       className={cn(
         "flex flex-col gap-3",
-        count > 1 && "lg:grid lg:grid-cols-[4.75rem_minmax(0,1fr)] lg:items-start lg:gap-4",
+        count > 1 && "lg:grid lg:grid-cols-[5rem_minmax(0,1fr)] lg:items-start lg:gap-4",
       )}
     >
       {/* Main 4:5 portrait frame */}
       <div
         className={cn(
-          "relative aspect-[4/5] w-full overflow-hidden rounded-2xl border bg-muted",
+          "group/stage relative aspect-[4/5] w-full overflow-hidden bg-surface-mid sm:rounded-xl",
           count > 1 && "lg:order-2",
         )}
         onTouchStart={handleMainTouchStart}
@@ -299,6 +345,9 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
         <button
           type="button"
           onClick={openZoom}
+          onMouseEnter={updateHoverZoom}
+          onMouseMove={updateHoverZoom}
+          onMouseLeave={clearHoverZoom}
           aria-label={t("product.gallery.zoom")}
           className="group block size-full cursor-zoom-in focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
@@ -311,7 +360,20 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
             height={activeImage.height ?? 1000}
             loading="eager"
             decoding="async"
-            className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+            style={
+              isHoverZooming
+                ? {
+                    transformOrigin: `${hoverZoom.x}% ${hoverZoom.y}%`,
+                    transform: "scale(2)",
+                  }
+                : undefined
+            }
+            className={cn(
+              "size-full object-cover will-change-transform",
+              isHoverZooming
+                ? "transition-none"
+                : "transition-transform duration-150 ease-out motion-reduce:transition-none",
+            )}
           />
         </button>
 
@@ -324,7 +386,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
               size="icon"
               onClick={goPrev}
               aria-label={t("product.gallery.prev")}
-              className="absolute top-1/2 left-2.5 -translate-y-1/2 rounded-full bg-background/85 shadow-sm backdrop-blur-xs hover:bg-background"
+              className="absolute top-1/2 left-2.5 hidden -translate-y-1/2 rounded-full bg-background/85 opacity-0 shadow-sm backdrop-blur-xs group-hover/stage:opacity-100 hover:bg-background focus-visible:opacity-100 lg:inline-flex"
             >
               <ChevronLeft aria-hidden className="size-5" />
             </Button>
@@ -334,38 +396,62 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
               size="icon"
               onClick={goNext}
               aria-label={t("product.gallery.next")}
-              className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-full bg-background/85 shadow-sm backdrop-blur-xs hover:bg-background"
+              className="absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded-full bg-background/85 opacity-0 shadow-sm backdrop-blur-xs group-hover/stage:opacity-100 hover:bg-background focus-visible:opacity-100 lg:inline-flex"
             >
               <ChevronRight aria-hidden className="size-5" />
             </Button>
           </>
         ) : null}
 
-        {/* Photo counter + Zoom trigger */}
-        <div className="pointer-events-none absolute inset-x-3 bottom-3 flex items-center justify-between gap-2">
-          {count > 1 ? (
-            <span className="rounded-full bg-background/85 px-2.5 py-1 text-xs font-medium text-foreground shadow-xs backdrop-blur-xs tabular-nums">
-              {safeIndex + 1} / {count}
-            </span>
-          ) : (
-            <span />
-          )}
-          <Button
-            type="button"
-            variant="secondary"
-            size="icon"
-            onClick={openZoom}
-            aria-label={t("product.gallery.zoom")}
-            className="pointer-events-auto rounded-full bg-background/85 shadow-sm backdrop-blur-xs hover:bg-background"
-          >
-            <ZoomIn aria-hidden className="size-4" />
-          </Button>
-        </div>
+        {/* Photo counter, phone carousel dots and the zoom trigger */}
+        {count > 1 ? (
+          <span className="pointer-events-none absolute top-3 left-3 rounded-full bg-background/85 px-2.5 py-1 text-xs font-medium text-foreground shadow-xs backdrop-blur-xs tabular-nums">
+            {safeIndex + 1} / {count}
+          </span>
+        ) : null}
+        {count > 1 ? (
+          <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
+            <div className="pointer-events-auto inline-flex h-5 items-center rounded-full bg-black/45 px-2 backdrop-blur-xs lg:hidden">
+              {images.map((img, index) => {
+                const isSelected = index === safeIndex;
+                return (
+                  <button
+                    key={img.id}
+                    type="button"
+                    onClick={() => selectIndex(index)}
+                    aria-label={t("product.gallery.thumbnail", { index: index + 1 })}
+                    aria-current={isSelected ? "true" : undefined}
+                    className="-mx-1 flex min-h-11 min-w-11 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "size-1.5 rounded-full transition-colors",
+                        isSelected ? "bg-white" : "bg-white/50",
+                      )}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+        <Button
+          type="button"
+          variant="secondary"
+          size="icon"
+          onClick={openZoom}
+          aria-label={t("product.gallery.zoom")}
+          className="absolute right-3 bottom-3 rounded-full bg-background/85 shadow-sm backdrop-blur-xs hover:bg-background lg:h-9 lg:w-auto lg:gap-1.5 lg:rounded-lg lg:px-3"
+        >
+          <ZoomIn aria-hidden className="size-4" />
+          <span className="hidden text-xs font-medium lg:inline">{t("product.gallery.expand")}</span>
+        </Button>
       </div>
 
       {/* Thumbnail strip */}
       {count > 1 ? (
-        <div className="flex gap-2 overflow-x-auto pb-1 lg:order-1 lg:max-h-[38rem] lg:flex-col lg:overflow-y-auto lg:pr-0.5 lg:pb-0">
+        <div className="flex gap-2 overflow-x-auto px-4 pt-1 pb-1 sm:px-1 lg:order-1 lg:max-h-[38rem] lg:flex-col lg:gap-3 lg:overflow-y-auto lg:p-0.5">
           {images.map((img, index) => {
             const isSelected = index === safeIndex;
             return (
@@ -376,10 +462,10 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
                 aria-label={t("product.gallery.thumbnail", { index: index + 1 })}
                 aria-current={isSelected ? "true" : undefined}
                 className={cn(
-                  "relative aspect-[4/5] w-16 shrink-0 overflow-hidden rounded-lg border bg-muted transition-all outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 lg:w-full",
+                  "relative aspect-[4/5] w-14 shrink-0 overflow-hidden rounded-lg bg-surface-mid transition-opacity outline-none focus-visible:ring-3 focus-visible:ring-ring/50 lg:w-full",
                   isSelected
-                    ? "border-primary ring-2 ring-primary ring-offset-2 ring-offset-background"
-                    : "border-border opacity-75 hover:opacity-100",
+                    ? "ring-2 ring-brand"
+                    : "opacity-75 hover:opacity-100",
                 )}
               >
                 <img
@@ -419,7 +505,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
                 size="icon"
                 onClick={() => adjustZoom(-0.5)}
                 disabled={scale <= MIN_SCALE}
-                aria-label="Zoom out"
+                aria-label={t("product.gallery.zoomOut")}
               >
                 <ZoomOut aria-hidden className="size-4" />
               </Button>
@@ -442,7 +528,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
                   variant="ghost"
                   size="icon"
                   onClick={resetZoomTransform}
-                  aria-label="Reset zoom"
+                  aria-label={t("product.gallery.resetZoom")}
                 >
                   <RotateCcw aria-hidden className="size-4" />
                 </Button>
@@ -469,6 +555,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
             onMouseMove={handleZoomMouseMove}
             onMouseUp={handleZoomMouseUp}
             onMouseLeave={handleZoomMouseUp}
+            onWheel={handleZoomWheel}
           >
             <img
               src={activeImage.src}

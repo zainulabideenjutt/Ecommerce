@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { NoAccess, PageHeader } from "@/components/admin/admin-shell";
+import { SettingsNav } from "@/components/admin/settings/settings-nav";
 import { StoreSettingsForm } from "@/components/admin/settings/store-settings-form";
 import { t } from "@/i18n";
 import { requireStaffPage } from "@/server/auth/page";
@@ -16,6 +17,7 @@ export default async function StoreSettingsPage() {
   return (
     <>
       <PageHeader title={t("settings.ui.store.title")} description={t("settings.ui.store.description")} />
+      <SettingsNav current="store" />
       <StoreSettingsForm settings={settings} />
     </>
   );

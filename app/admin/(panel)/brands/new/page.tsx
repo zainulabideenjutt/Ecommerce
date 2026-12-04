@@ -11,7 +11,7 @@ export default async function NewBrandPage() {
   if (staff.role !== "admin") return <NoAccess />;
   return (
     <>
-      <BackBar href="/admin/brands" label="Back to brands" crumbs={[{ label: "Brands", href: "/admin/brands" }, { label: "Add brand" }]} />
+      <BackBar href="/admin/brands" label="Back to brands" />
       <PageHeader title="Add brand" description="Add the brand details and an optional logo, then save." />
       <BrandForm />
     </>

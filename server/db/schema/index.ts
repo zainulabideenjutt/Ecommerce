@@ -8,3 +8,6 @@ export * from "./catalog";
 export * from "./home";
 export * from "./orders";
 export * from "./content";
+export * from "./customer";
+export * from "./coupons";
+export * from "./payments";

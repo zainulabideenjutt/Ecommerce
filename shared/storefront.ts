@@ -112,6 +112,10 @@ const storefrontFilterFields = {
   min: optionalPaisaParam,
   /** Maximum effective price in integer paisa. */
   max: optionalPaisaParam,
+  /** Optional alias for `min` (integer paisa). */
+  minPrice: optionalPaisaParam,
+  /** Optional alias for `max` (integer paisa). */
+  maxPrice: optionalPaisaParam,
   inStock: optionalBoolParam,
   onSale: optionalBoolParam,
   featured: optionalBoolParam,
@@ -141,6 +145,10 @@ const storefrontSearchFilterFields = {
   min: optionalPaisaParam,
   /** Maximum effective price in integer paisa. */
   max: optionalPaisaParam,
+  /** Optional alias for `min` (integer paisa). */
+  minPrice: optionalPaisaParam,
+  /** Optional alias for `max` (integer paisa). */
+  maxPrice: optionalPaisaParam,
   inStock: optionalBoolParam,
   onSale: optionalBoolParam,
 };
@@ -222,8 +230,35 @@ export interface StorefrontProductCard {
   ratingAvg: number;
   ratingCount: number;
   image: (ImageSources & { alt: string | null }) | null;
+  /** Second photo shown on desktop hover (image rollover). Null when the product has one photo. */
+  hoverImage: (ImageSources & { alt: string | null }) | null;
+  /** Colour swatches for the card (distinct colour values of active variants, gallery order). */
+  swatches: StorefrontCardSwatch[];
+  /** What the card's quick add can do without opening the product page. */
+  quickAdd: StorefrontQuickAdd;
   createdAt: number;
 }
+
+export interface StorefrontCardSwatch {
+  label: string;
+  colorHex: string | null;
+}
+
+/**
+ * Quick add on product cards (spec v2):
+ * - `single`: one active variant → one "Add to bag" button.
+ * - `options`: variants differ by exactly one attribute (usually Size) → one button per value.
+ * - `none`: variants differ by 2+ attributes → card links to the product page ("Choose options").
+ * Prices are display-only; the cart re-prices on the server (NFR-15).
+ */
+export type StorefrontQuickAdd =
+  | { kind: "single"; variantId: number; stock: number }
+  | {
+      kind: "options";
+      attributeName: string;
+      options: { label: string; variantId: number; stock: number }[];
+    }
+  | { kind: "none" };
 
 export interface StorefrontProductListResult {
   items: StorefrontProductCard[];

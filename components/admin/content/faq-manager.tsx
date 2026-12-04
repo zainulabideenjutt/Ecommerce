@@ -53,7 +53,7 @@ export function FaqManager({ faqs: initial }: { faqs: FaqRow[] }) {
 
   if (faqs.length === 0) {
     return (
-      <Empty className="border">
+      <Empty className="bg-surface">
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <CircleHelp />
@@ -85,7 +85,7 @@ export function FaqManager({ faqs: initial }: { faqs: FaqRow[] }) {
         itemLabel={(k) => byKey.get(k)?.question ?? k}
         aria-label={t("content.ui.faqs.title")}
         aria-describedby="faq-order-help"
-        className="grid-cols-1 gap-0 divide-y rounded-xl border bg-card sm:grid-cols-1 lg:grid-cols-1"
+        className="grid-cols-1 gap-0 divide-y rounded-xl bg-card shadow-card sm:grid-cols-1 lg:grid-cols-1"
         itemClassName="bg-card first:rounded-t-xl last:rounded-b-xl"
       >
         {(key, index) => {

@@ -1,9 +1,14 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import Download from "lucide-react/icons/download";
+import { CrumbChip } from "@/components/admin/admin-breadcrumbs";
 import { PageHeader } from "@/components/admin/admin-shell";
 import { OrderFilters } from "@/components/admin/orders/order-filters";
 import { OrderList } from "@/components/admin/orders/order-list";
 import { QueueTabs } from "@/components/admin/orders/queue-tabs";
 import { Pager } from "@/components/admin/pager";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
 import { requireStaffPage } from "@/server/auth/page";
 import { getDb } from "@/server/db/client";
@@ -36,14 +41,44 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <PageHeader title={t("adminOrders.ui.title")} description={t(total === 1 ? "adminOrders.ui.countOne" : "adminOrders.ui.count", { count: total })} />
-      <QueueTabs current="all" pendingCount={pendingCount} />
-      <OrderFilters
-        key={href(1)}
-        values={{ q: query.q, status: query.status, paymentMethod: query.paymentMethod, cityId: query.cityId, from: query.from, to: query.to }}
-        cities={listStoreCities(db).cities.map((c) => ({ id: c.id, name: c.name }))}
-      />
-      <OrderList orders={orders} filtered={filtered} />
+      {/* Phones show the title and pending count in the top bar instead. */}
+      <CrumbChip value={pendingCount} />
+      <h1 className="sr-only md:hidden">{t("adminOrders.ui.title")}</h1>
+      <div className="max-md:hidden">
+        <PageHeader
+          title={t("adminOrders.ui.title")}
+          chip={t(total === 1 ? "adminOrders.ui.countOne" : "adminOrders.ui.count", { count: total })}
+          action={
+            <>
+              <Button type="button" variant="ghost" disabled className="bg-surface-lowest shadow-card">
+                <Download aria-hidden />
+                {t("adminOrders.ui.exportCsv")}
+                <Badge variant="secondary">{t("common.soon")}</Badge>
+              </Button>
+              <Button asChild className="rounded-full bg-brand-container text-brand-container-foreground hover:bg-brand-container/80">
+                <Link href="/admin/orders/pending">{t("adminOrders.ui.tabs.pending", { count: pendingCount })}</Link>
+              </Button>
+            </>
+          }
+        />
+      </div>
+      {/* Below lg the search sits above the status pills. */}
+      <div className="flex flex-col max-lg:flex-col-reverse">
+        <QueueTabs current={query.status ?? "all"} pendingCount={pendingCount} />
+        <OrderFilters
+          key={href(1)}
+          values={{
+            q: query.q,
+            status: query.status,
+            paymentMethod: query.paymentMethod,
+            cityId: query.cityId,
+            from: query.from,
+            to: query.to,
+          }}
+          cities={listStoreCities(db).cities.map((c) => ({ id: c.id, name: c.name }))}
+        />
+      </div>
+      <OrderList orders={orders} filtered={filtered} showActions />
       <Pager
         label={t("adminOrders.ui.pages")}
         page={page}

@@ -29,9 +29,20 @@ export type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 /** Either the database or an open transaction. */
 export type Conn = DB | Tx;
 
-/** Applies all pending drizzle-kit migrations. */
+/**
+ * Applies all pending drizzle-kit migrations.
+ * Foreign keys are off while they run: drizzle-kit rebuilds a table to change its constraints,
+ * and its own `PRAGMA foreign_keys=OFF` does nothing inside the migrator's transaction, so
+ * dropping the old table would cascade-delete every row that points at it.
+ */
 export function runMigrations(db: DB, migrationsFolder = MIGRATIONS_FOLDER): void {
-  migrate(db, { migrationsFolder });
+  const sqlite = db.$client;
+  sqlite.pragma("foreign_keys = OFF");
+  try {
+    migrate(db, { migrationsFolder });
+  } finally {
+    sqlite.pragma("foreign_keys = ON");
+  }
 }
 
 let instance: DB | undefined;

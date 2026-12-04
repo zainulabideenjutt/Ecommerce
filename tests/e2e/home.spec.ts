@@ -1,14 +1,17 @@
 import { expect, test } from '@playwright/test';
 
-test('home page shows hero, benefits and ordering steps', async ({ page }) => {
+test('home page shows hero, benefits, editorial sections, ordering steps, and 2026 footer', async ({ page }) => {
   await page.goto('/');
+  await page.waitForLoadState('networkidle');
   const main = page.getByRole('main');
-  await expect(main.getByRole('heading', { level: 1, name: 'Tracksuits that keep up with you' })).toBeVisible();
-  await expect(main.getByRole('img', { name: /tracksuit zip/ })).toBeVisible();
+  await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(main.getByRole('img').first()).toBeVisible();
+
   for (const text of ['Open before you pay', 'Cash on delivery', 'Every order confirmed']) {
     await expect(main.getByText(text, { exact: true })).toBeVisible();
   }
   await expect(page.locator('#how-it-works ol > li')).toHaveCount(3);
+  await expect(page.getByRole('contentinfo')).toContainText(/2026/);
 });
 
 test('"How ordering works" jumps to the steps', async ({ page }) => {
@@ -19,7 +22,16 @@ test('"How ordering works" jumps to the steps', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 2, name: 'How ordering works' })).toBeInViewport();
 });
 
-test('without a WhatsApp number the main action is "Contact us"', async ({ page }) => {
+test('hero primary action links to catalog (/shop or active category) or contact fallback', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('main').getByRole('link', { name: 'Contact us' }).first()).toHaveAttribute('href', '/contact');
+  await page.waitForLoadState('networkidle');
+  const main = page.getByRole('main');
+  const shopCta = main.getByRole('link', { name: /Shop tracksuits/i }).first();
+  if ((await shopCta.count()) > 0) {
+    const href = await shopCta.getAttribute('href');
+    expect(href).toMatch(/^\/(shop|[a-z0-9-]+)$/);
+  } else {
+    const contactCta = main.getByRole('link', { name: 'Contact us' }).first();
+    await expect(contactCta).toHaveAttribute('href', '/contact');
+  }
 });

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { AppliedCoupon } from "./coupons";
 import type { StorefrontProductImage } from "./storefront";
 
 // Phase 6 guest shopping cart & server-side quote schemas and DTOs (FR-5.1, FR-5.2, FR-5.4, FR-S.3, FR-T.1, D6, D10, NFR-15).
@@ -88,6 +89,8 @@ export interface CartQuoteResult {
   itemCount: number;
   subtotal: number;
   discountTotal: number;
+  appliedCoupon: AppliedCoupon | null;
+  couponError: string | null;
   deliveryFee: number;
   delivery: CartQuoteDelivery;
   pricesIncludeTax: boolean;
@@ -97,4 +100,19 @@ export interface CartQuoteResult {
   canCheckout: boolean;
   lowStockThreshold: number;
   openParcelText: string;
+}
+
+// Signed-in customer cart (FR-5.1). Prices still come from POST /api/cart/quote.
+export const cartItemPutSchema = z.object({
+  quantity: z.number().int().min(1).max(CART_MAX_ITEM_QUANTITY),
+});
+
+export const cartMergeSchema = z.object({
+  items: z.array(guestCartItemSchema).max(CART_MAX_LINES),
+});
+export type CartMergeInput = z.output<typeof cartMergeSchema>;
+
+export interface CustomerCartResponse {
+  userId: string;
+  items: GuestCartItem[];
 }

@@ -74,7 +74,7 @@ export function CityList({ cities: initial }: { cities: AdminCity[] }) {
         {shown.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">{t("settings.ui.cities.none")}</p>
         ) : (
-          <ul className="max-h-[32rem] divide-y overflow-y-auto rounded-lg border" aria-label={t("settings.ui.cities.title")}>
+          <ul className="max-h-[32rem] divide-y overflow-y-auto rounded-lg bg-surface px-3" aria-label={t("settings.ui.cities.title")}>
             {shown.map((c) => {
               const codId = `city-${c.id}-cod`;
               const activeId = `city-${c.id}-active`;

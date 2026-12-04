@@ -22,7 +22,6 @@ export default async function EditAttributePage({ params }: { params: Promise<{ 
       <BackBar
         href="/admin/attributes"
         label="Back to sizes & colours"
-        crumbs={[{ label: "Sizes & colours", href: "/admin/attributes" }, { label: attribute.name }]}
       />
       <PageHeader
         title={`Edit ${attribute.name}`}

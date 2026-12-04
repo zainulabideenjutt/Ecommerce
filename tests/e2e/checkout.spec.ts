@@ -100,7 +100,9 @@ test("guest places a COD order, sees it in My orders, cancels it, and tracks it 
     await page.waitForLoadState("networkidle");
     await page.getByRole("button", { name: "Increase quantity" }).locator("visible=true").first().click();
     await visibleButton(page, "Add to bag").click();
-    await expect(page.getByRole("banner").getByRole("link", { name: "Bag, 2 items" })).toBeVisible();
+    await expect(page.getByTestId("cart-drawer")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("banner").getByRole("button", { name: "Bag, 2 items" })).toBeVisible();
     await page.goto("/cart");
     await page.waitForLoadState("networkidle");
     await page.getByRole("link", { name: "Proceed to checkout" }).locator("visible=true").first().click();
@@ -133,7 +135,7 @@ test("guest places a COD order, sees it in My orders, cancels it, and tracks it 
     await expect(page.getByRole("heading", { name: "We have received your order" })).toBeVisible();
     const orderNumber = (await page.getByTestId("order-number").innerText()).trim();
     expect(orderNumber).toMatch(/^\d{5,}$/);
-    await expect(page.getByRole("banner").getByRole("link", { name: "Bag, empty" })).toBeVisible();
+    await expect(page.getByRole("banner").getByRole("button", { name: "Bag, empty" })).toBeVisible();
     expect(await page.evaluate(noOverflow)).toBe(0);
 
     // Stock was reserved on the server.
@@ -221,7 +223,9 @@ test("COD blocked for a product shows the server reason and disables Place order
     await page.goto(f.productUrl);
     await page.waitForLoadState("networkidle");
     await visibleButton(page, "Add to bag").click();
-    await expect(page.getByRole("banner").getByRole("link", { name: "Bag, 1 item" })).toBeVisible();
+    await expect(page.getByTestId("cart-drawer")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("banner").getByRole("button", { name: "Bag, 1 item" })).toBeVisible();
     await page.goto("/checkout");
     await page.waitForLoadState("networkidle");
     const reason = page.getByTestId("cod-reason");

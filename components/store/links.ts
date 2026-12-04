@@ -3,6 +3,10 @@ import type { MessageKey } from "@/i18n";
 // Storefront routes used by the shell. Pages are built in later phases (see docs/PHASES.md).
 export const routes = {
   home: "/",
+  shop: "/shop",
+  wishlist: "/account/wishlist",
+  newArrivals: "/shop?sort=newest",
+  onSale: "/shop?onSale=1",
   search: "/search",
   cart: "/cart",
   account: "/account",

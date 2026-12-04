@@ -5,7 +5,7 @@ export default function ContactLoading() {
   return (
     <PageShellSkeleton>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="flex flex-col gap-5 rounded-xl border bg-card p-4 sm:p-6">
+        <div className="flex flex-col gap-5 rounded-xl bg-card shadow-card p-4 sm:p-6">
           {[0, 1, 2, 3].map((i) => (
             <div key={i} className="flex flex-col gap-2">
               <Skeleton className="h-4 w-28" />

@@ -73,7 +73,7 @@ export function StockHistoryButton({ variantId, label }: { variantId: number; la
       }
     >
       {loading && !items ? (
-        <div role="status" aria-label={t("admin.stockHistory.loading")} className="flex flex-col divide-y rounded-xl border bg-card">
+        <div role="status" aria-label={t("admin.stockHistory.loading")} className="flex flex-col divide-y rounded-xl bg-card shadow-card">
           {[0, 1, 2, 3].map((i) => (
             <div key={i} className="flex flex-col gap-2 p-3.5">
               <div className="flex items-center justify-between gap-2">
@@ -97,7 +97,7 @@ export function StockHistoryButton({ variantId, label }: { variantId: number; la
           </Button>
         </div>
       ) : items && items.length === 0 ? (
-        <Empty className="border">
+        <Empty className="bg-surface">
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <History />
@@ -107,7 +107,7 @@ export function StockHistoryButton({ variantId, label }: { variantId: number; la
           </EmptyHeader>
         </Empty>
       ) : items ? (
-        <ul aria-label={t("admin.stockHistory.title")} className="flex flex-col divide-y rounded-xl border bg-card">
+        <ul aria-label={t("admin.stockHistory.title")} className="flex flex-col divide-y rounded-xl bg-card shadow-card">
           {items.map((m) => (
             <li key={m.id} className="flex flex-col gap-1.5 p-3.5">
               <div className="flex items-center justify-between gap-2">

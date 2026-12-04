@@ -263,11 +263,11 @@ test.describe("Phase 4 storefront catalog & admin home management", () => {
       await expect(soldOutCard.getByText("Out of stock", { exact: true })).toBeVisible();
 
       // Load more pagination (FR-2.5): 12 shown initially out of 13.
-      await expect(page.getByText("Showing 12 of 13 items")).toBeVisible();
+      await expect(page.getByText("Showing 12 of 13 items").filter({ visible: true }).first()).toBeVisible();
       const loadMoreBtn = page.getByRole("button", { name: "Load more" });
       await expect(loadMoreBtn).toBeVisible();
       await loadMoreBtn.click();
-      await expect(page.getByText("Showing 13 of 13 items")).toBeVisible();
+      await expect(page.getByText("Showing 13 of 13 items").filter({ visible: true }).first()).toBeVisible();
       await expect(page.locator("main article")).toHaveCount(13);
       await expect(loadMoreBtn).toBeHidden();
 
@@ -306,17 +306,17 @@ test.describe("Phase 4 storefront catalog & admin home management", () => {
 
         // Clear filters, then verify "In stock only" hides the 0-stock product.
         await page.getByRole("button", { name: "Clear all" }).click();
-        await expect(page.getByText("13 items", { exact: true })).toBeVisible();
+        await expect(page.getByText(/^(Showing \d+ of )?13 items$/).locator("visible=true").first()).toBeVisible();
 
         await page.getByRole("button", { name: "Filters" }).click();
         await expect(sheet).toBeVisible();
-        await sheet.getByRole("switch").click();
+        await sheet.getByRole("switch", { name: "In stock only" }).click();
         await expect(sheet.getByRole("button", { name: /Show results \(12\)/ })).toBeVisible();
         await sheet.getByRole("button", { name: /Show results \(12\)/ }).click();
         await expect(sheet).toBeHidden();
 
         await expect(page).toHaveURL(/inStock=true/);
-        await expect(page.getByText("12 items", { exact: true })).toBeVisible();
+        await expect(page.getByText(/^(Showing \d+ of )?12 items$/).locator("visible=true").first()).toBeVisible();
         await expect(page.locator("main article").filter({ hasText: outOfStockName })).toHaveCount(0);
       } else {
         if (width < 1024) {
@@ -334,11 +334,11 @@ test.describe("Phase 4 storefront catalog & admin home management", () => {
 
         // Clear all filters, then toggle "In stock only".
         await sidebar.getByRole("button", { name: "Clear all" }).click();
-        await expect(page.getByText("13 items", { exact: true })).toBeVisible();
+        await expect(page.getByText(/^(Showing \d+ of )?13 items$/).locator("visible=true").first()).toBeVisible();
 
-        await sidebar.getByRole("switch").click();
+        await sidebar.getByRole("switch", { name: "In stock only" }).click();
         await expect(page).toHaveURL(/inStock=true/);
-        await expect(page.getByText("12 items", { exact: true })).toBeVisible();
+        await expect(page.getByText(/^(Showing \d+ of )?12 items$/).locator("visible=true").first()).toBeVisible();
         await expect(page.locator("main article").filter({ hasText: outOfStockName })).toHaveCount(0);
       }
 
@@ -432,13 +432,14 @@ test.describe("Phase 4 storefront catalog & admin home management", () => {
       // Delivery & open-parcel trust box (FR-4.5, FR-R.1).
       const deliverySection = page.getByRole("region", { name: "Delivery & open parcel" });
       await expect(deliverySection).toBeVisible();
-      await expect(deliverySection.locator("li")).toHaveCount(3);
+      await expect(deliverySection.locator("li")).toHaveCount(4);
       await expect(deliverySection.getByText(/delivery/i).first()).toBeVisible();
       await expect(deliverySection.getByText(/open/i).first()).toBeVisible();
       await expect(deliverySection.getByText("Cash on delivery available")).toBeVisible();
-
-      // Size chart link.
-      await expect(page.getByRole("link", { name: "Size chart" })).toBeVisible();
+      await expect(deliverySection.getByRole("link", { name: "Read the exchange policy" })).toHaveAttribute(
+        "href",
+        "/pages/return-exchange-policy",
+      );
 
       // Share buttons (FR-4.7): WhatsApp, Facebook, Copy link.
       await expect(page.getByRole("link", { name: "Share on WhatsApp" })).toHaveAttribute("href", /^https:\/\/wa\.me\//);
@@ -475,15 +476,16 @@ test.describe("Phase 4 storefront catalog & admin home management", () => {
       await incBtn.click();
       await expect(qtyInput).toHaveValue("3");
 
-      // Sticky mobile Add-to-bag bar (NFR-1): visible on 375px, hidden on tablet/desktop.
+      // Sticky Add-to-bag bar (NFR-1): below lg, only once the main button has scrolled out of view.
       const width = page.viewportSize()?.width ?? 1280;
       const stickyBar = page.getByRole("region", { name: "Quick add to bag" });
-      if (width < 640) {
+      await expect(stickyBar).toBeHidden();
+      if (width < 1024) {
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
         await expect(stickyBar).toBeVisible();
         await expect(stickyBar.getByText("Rs. 4,599")).toBeVisible();
         await expect(stickyBar.getByRole("button", { name: "Add to bag" })).toBeVisible();
-      } else {
-        await expect(stickyBar).toBeHidden();
+        await page.evaluate(() => window.scrollTo(0, 0));
       }
 
       expect(await page.evaluate(noOverflow), "product detail page overflow").toBe(0);

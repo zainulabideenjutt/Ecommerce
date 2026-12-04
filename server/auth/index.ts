@@ -1,19 +1,30 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import { hash, verify } from "@node-rs/argon2";
 import { betterAuth } from "better-auth";
-import { admin } from "better-auth/plugins";
+import { admin, phoneNumber } from "better-auth/plugins";
+import { eq } from "drizzle-orm";
+import { normalizePkMobile } from "@/shared/phone";
+import { isPlaceholderEmail } from "@/shared/placeholder-email";
 import { getDb, type DB } from "../db/client";
 import * as schema from "../db/schema";
+import { user as userTable } from "../db/schema";
 import { env } from "../lib/env";
 import { consumeRateLimit } from "../lib/rate-limit";
-import { eq } from "drizzle-orm";
-import { user as userTable } from "../db/schema";
-import { logActivity } from "../services/activity-log";
 import { trustedOrigins } from "../lib/origins";
+import { getQueue } from "../queue";
+import { drainSoon } from "../queue/drain";
+import { logActivity } from "../services/activity-log";
+import { recordDevOtp, recordDevResetToken, type NotifySendPayload } from "../services/whatsapp";
 import { ac, isStaffRole, roles } from "./permissions";
 
-// Better Auth (www.better-auth.com/docs): email + password, admin plugin roles,
-// argon2id password hashes (NFR-6), login rate limit stored in SQLite (NFR-7).
+export function googleCredentials(): { clientId: string; clientSecret: string } | null {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  return clientId && clientSecret ? { clientId, clientSecret } : null;
+}
+
+// Better Auth (www.better-auth.com/docs): email + password, phoneNumber (WhatsApp OTP),
+// admin plugin roles, argon2id password hashes (NFR-6), login rate limit stored in SQLite (NFR-7).
 export function createAuth(db: DB) {
   const { appUrl, nodeEnv } = env();
   return betterAuth({
@@ -25,20 +36,47 @@ export function createAuth(db: DB) {
     database: drizzleAdapter(db, { provider: "sqlite", schema }),
     emailAndPassword: {
       enabled: true,
-      // Admin and staff accounts are created by an admin. Customer sign-up opens in Phase 10.
-      disableSignUp: true,
+      disableSignUp: false,
       minPasswordLength: 10,
       maxPasswordLength: 128,
+      // A reset (email link or WhatsApp OTP) signs out every older session.
+      revokeSessionsOnPasswordReset: true,
       password: {
         hash: (password) => hash(password),
         verify: ({ hash: stored, password }) => verify(stored, password),
       },
+      sendResetPassword: async ({ user: u, url, token }) => {
+        if (isPlaceholderEmail(u.email)) return;
+        recordDevResetToken(u.email, { url, token });
+        await getQueue().enqueue<NotifySendPayload>("notify.send", {
+          channel: "email",
+          event: "password_reset",
+          to: u.email,
+          subject: "Reset your Zain Wear password",
+          body: `Reset your Zain Wear password using this link: ${url}`,
+        });
+        drainSoon();
+      },
     },
+    // FR-7.1: optional Google sign-in, on only when both keys are set (better-auth.com/docs/authentication/google).
+    socialProviders: googleCredentials() ? { google: googleCredentials()! } : {},
     session: {
       expiresIn: 60 * 60 * 24 * 7,
       updateAge: 60 * 60 * 24,
     },
     databaseHooks: {
+      user: {
+        create: {
+          before: async (user, ctx) => {
+            // Defense-in-depth: only /admin/create-user (or internal admin seed/createUser)
+            // may create admin/staff accounts. All public sign-ups are forced to "customer".
+            if (ctx?.path && ctx.path !== "/admin/create-user") {
+              return { data: { ...user, role: "customer" } };
+            }
+            return { data: user };
+          },
+        },
+      },
       session: {
         create: {
           // FR-A8.2: record every Admin/Staff sign-in.
@@ -62,6 +100,36 @@ export function createAuth(db: DB) {
         defaultRole: "customer",
         bannedUserMessage: "This account has been disabled. Contact the store admin.",
       }),
+      phoneNumber({
+        otpLength: 6,
+        expiresIn: 300,
+        allowedAttempts: 5,
+        phoneNumberValidator: (value) => normalizePkMobile(value) !== null,
+        sendOTP: async ({ phoneNumber: phone, code }) => {
+          recordDevOtp(phone, code);
+          await getQueue().enqueue<NotifySendPayload>("notify.send", {
+            channel: "whatsapp",
+            event: "otp",
+            to: phone,
+            template: "otp_verify",
+            params: { code },
+            body: `Your Zain Wear verification code is ${code}. It expires in 5 minutes.`,
+          });
+          drainSoon();
+        },
+        sendPasswordResetOTP: async ({ phoneNumber: phone, code }) => {
+          recordDevOtp(phone, code);
+          await getQueue().enqueue<NotifySendPayload>("notify.send", {
+            channel: "whatsapp",
+            event: "password_reset_otp",
+            to: phone,
+            template: "otp_reset",
+            params: { code },
+            body: `Your Zain Wear password reset code is ${code}. It expires in 5 minutes.`,
+          });
+          drainSoon();
+        },
+      }),
     ],
     rateLimit: {
       enabled: nodeEnv !== "test" || process.env.AUTH_RATE_LIMIT === "on",
@@ -69,6 +137,14 @@ export function createAuth(db: DB) {
       max: 100,
       customRules: {
         "/sign-in/email": { window: 60, max: 5 },
+        "/sign-up/email": { window: 60, max: 5 },
+        "/request-password-reset": { window: 600, max: 5 },
+        "/reset-password": { window: 600, max: 5 },
+        "/phone-number/send-otp": { window: 600, max: 5 },
+        "/phone-number/verify": { window: 600, max: 10 },
+        "/sign-in/phone-number": { window: 60, max: 5 },
+        "/phone-number/request-password-reset": { window: 600, max: 5 },
+        "/phone-number/reset-password": { window: 600, max: 5 },
       },
       customStorage: {
         consume: async (key, rule) => {

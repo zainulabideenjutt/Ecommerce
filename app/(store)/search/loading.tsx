@@ -30,7 +30,7 @@ export default function SearchLoading() {
 
       {/* Sidebar + 2/3/4-column product grid skeleton */}
       <div className="flex items-start gap-6 lg:gap-8">
-        <aside className="hidden w-64 shrink-0 flex-col gap-5 rounded-xl border bg-card p-4 lg:flex">
+        <aside className="hidden w-64 shrink-0 flex-col gap-5 rounded-xl bg-card shadow-card p-4 lg:flex">
           <div className="flex flex-col gap-2.5">
             <Skeleton className="h-4 w-24" />
             <Skeleton className="h-7 w-full" />

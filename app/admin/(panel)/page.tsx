@@ -1,12 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import ArrowRight from "lucide-react/icons/arrow-right";
+import type { ComponentType } from "react";
 import Banknote from "lucide-react/icons/banknote";
 import CalendarDays from "lucide-react/icons/calendar-days";
 import Clock from "lucide-react/icons/clock";
+import Image from "lucide-react/icons/image";
+import Package from "lucide-react/icons/package";
 import PackageMinus from "lucide-react/icons/package-minus";
+import PackagePlus from "lucide-react/icons/package-plus";
+import Plus from "lucide-react/icons/plus";
 import ShoppingBag from "lucide-react/icons/shopping-bag";
+import Users from "lucide-react/icons/users";
 import Wallet from "lucide-react/icons/wallet";
-import { PageHeader } from "@/components/admin/admin-shell";
 import { DashboardChart } from "@/components/admin/dashboard/dashboard-chart";
 import { StatCard } from "@/components/admin/dashboard/stat-card";
 import { OrderList } from "@/components/admin/orders/order-list";
@@ -20,13 +26,20 @@ import { formatPKR } from "@/shared/money";
 
 export const metadata: Metadata = { title: t("dashboard.title") };
 
-const quickLinks: Array<{ href: string; labelKey: MessageKey; adminOnly?: boolean }> = [
-  { href: "/admin/orders", labelKey: "dashboard.quick.orders" },
-  { href: "/admin/products/new", labelKey: "dashboard.quick.addProduct", adminOnly: true },
-  { href: "/admin/products", labelKey: "dashboard.quick.products", adminOnly: true },
-  { href: "/admin/inventory", labelKey: "dashboard.quick.inventory" },
-  { href: "/admin/banners", labelKey: "dashboard.quick.banners", adminOnly: true },
-  { href: "/admin/users", labelKey: "dashboard.quick.team", adminOnly: true },
+const todayFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Karachi" });
+
+const quickLinks: Array<{
+  href: string;
+  labelKey: MessageKey;
+  icon: ComponentType<{ className?: string }>;
+  adminOnly?: boolean;
+}> = [
+  { href: "/admin/orders", labelKey: "dashboard.quick.orders", icon: ShoppingBag },
+  { href: "/admin/products/new", labelKey: "dashboard.quick.addProduct", icon: PackagePlus, adminOnly: true },
+  { href: "/admin/products", labelKey: "dashboard.quick.products", icon: Package, adminOnly: true },
+  { href: "/admin/inventory", labelKey: "dashboard.quick.inventory", icon: PackageMinus },
+  { href: "/admin/banners", labelKey: "dashboard.quick.banners", icon: Image, adminOnly: true },
+  { href: "/admin/users", labelKey: "dashboard.quick.team", icon: Users, adminOnly: true },
 ];
 
 // FR-A1.1, FR-A1.2: today's and this month's figures, a 30-day chart and the latest orders.
@@ -40,7 +53,34 @@ export default async function AdminDashboardPage() {
 
   return (
     <>
-      <PageHeader title={t("dashboard.title")} description={t("dashboard.welcome", { name: firstName })} />
+      <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex min-w-0 max-w-3xl flex-col gap-2">
+          <p className="flex flex-wrap items-center gap-2 text-xs font-semibold tracking-widest text-muted-foreground uppercase">
+            <span aria-hidden className="size-1.5 rounded-full bg-brand" />
+            <span className="text-brand">{t("dashboard.kicker")}</span>
+            <span aria-hidden>/</span>
+            <span>PKT (UTC+5)</span>
+          </p>
+          <h1 className="text-2xl font-semibold tracking-tight text-balance sm:text-[1.75rem]">
+            {t("dashboard.title")} — {t("dashboard.welcomeName", { name: firstName })}{" "}
+            <span className="font-normal text-muted-foreground">{t("dashboard.welcomeTail")}</span>
+          </h1>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <span className="inline-flex h-11 items-center gap-2 rounded-lg bg-surface px-4 text-sm font-medium tabular-nums lg:h-9">
+            <CalendarDays aria-hidden className="size-4 text-brand" />
+            {todayFmt.format(new Date())}
+          </span>
+          {isAdmin ? (
+            <Button asChild className="h-11 lg:h-9">
+              <Link href="/admin/products/new">
+                <Plus aria-hidden />
+                {t("dashboard.quick.addProduct")}
+              </Link>
+            </Button>
+          ) : null}
+        </div>
+      </div>
 
       <section aria-label={t("dashboard.figuresAria")} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {isAdmin && data.sales ? (
@@ -50,7 +90,7 @@ export default async function AdminDashboardPage() {
               value={formatPKR(data.sales.today)}
               testId="dashboard-sales-today"
               icon={Banknote}
-              tint="bg-brand-soft text-brand-soft-foreground"
+              tint="bg-surface text-brand"
               hint={t("dashboard.salesHint")}
             />
             <StatCard
@@ -58,7 +98,7 @@ export default async function AdminDashboardPage() {
               value={formatPKR(data.sales.month)}
               testId="dashboard-sales-month"
               icon={Wallet}
-              tint="bg-brand-soft text-brand-soft-foreground"
+              tint="bg-surface text-brand"
               hint={t("dashboard.salesHint")}
             />
           </>
@@ -68,21 +108,22 @@ export default async function AdminDashboardPage() {
           value={data.orders.today}
           testId="dashboard-orders-today"
           icon={ShoppingBag}
-          tint="bg-info-soft text-info-soft-foreground"
+          tint="bg-surface text-muted-foreground"
         />
         <StatCard
           label={t("dashboard.ordersMonth")}
           value={data.orders.month}
           testId="dashboard-orders-month"
           icon={CalendarDays}
-          tint="bg-info-soft text-info-soft-foreground"
+          tint="bg-surface text-muted-foreground"
         />
         <StatCard
           label={t("dashboard.pending")}
           value={data.pendingConfirmation}
           testId="dashboard-pending"
           icon={Clock}
-          tint="bg-warning-soft text-warning-soft-foreground"
+          tint="bg-warning/10 text-warning-soft-foreground"
+          tone={data.pendingConfirmation > 0 ? "warning" : "default"}
           link={{ href: "/admin/orders/pending", label: t("dashboard.pendingLink") }}
         />
         <StatCard
@@ -91,13 +132,14 @@ export default async function AdminDashboardPage() {
           testId="dashboard-low-stock"
           icon={PackageMinus}
           tint="bg-highlight-soft text-highlight-soft-foreground"
+          tone="muted"
           link={{ href: "/admin/inventory", label: t("dashboard.lowStockLink") }}
         />
       </section>
 
       <Card className="mt-6" data-testid="dashboard-chart">
         <CardHeader>
-          <CardTitle>
+          <CardTitle className="text-lg">
             <h2>{isAdmin ? t("dashboard.chart.salesTitle") : t("dashboard.chart.ordersTitle")}</h2>
           </CardTitle>
           <CardDescription>{t("dashboard.chart.description")}</CardDescription>
@@ -109,30 +151,41 @@ export default async function AdminDashboardPage() {
 
       <section aria-labelledby="dashboard-latest" data-testid="dashboard-latest-orders" className="mt-6 flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
-          <h2 id="dashboard-latest" className="text-lg font-semibold tracking-tight">
-            {t("dashboard.latest.title")}
-          </h2>
-          <Button variant="outline" size="sm" asChild>
-            <Link href="/admin/orders">{t("dashboard.latest.viewAll")}</Link>
+          <div className="min-w-0">
+            <h2 id="dashboard-latest" className="text-lg font-semibold tracking-tight">
+              {t("dashboard.latest.title")}
+            </h2>
+            <p className="text-sm text-muted-foreground">{t("dashboard.latest.description")}</p>
+          </div>
+          <Button variant="secondary" size="sm" asChild className="min-h-11 shrink-0 lg:min-h-8">
+            <Link href="/admin/orders">
+              {t("dashboard.latest.viewAll")}
+              <ArrowRight aria-hidden />
+            </Link>
           </Button>
         </div>
-        <OrderList orders={data.latestOrders} filtered={false} />
+        <OrderList orders={data.latestOrders} filtered={false} showActions={false} />
       </section>
 
-      <Card className="mt-6">
-        <CardHeader>
-          <CardTitle>
-            <h2>{t("dashboard.quick.title")}</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-2">
+      <section aria-labelledby="dashboard-quick-heading" className="mt-6 flex flex-col gap-3">
+        <h2 id="dashboard-quick-heading" className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+          {t("dashboard.quick.title")}
+        </h2>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {links.map((l) => (
-            <Button key={l.href} variant="outline" asChild>
-              <Link href={l.href}>{t(l.labelKey)}</Link>
-            </Button>
+            <Link
+              key={l.href}
+              href={l.href}
+              className="group flex min-h-16 items-center gap-3 rounded-xl bg-card p-3.5 text-sm font-semibold shadow-card transition-colors hover:bg-surface"
+            >
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface text-muted-foreground transition-colors group-hover:bg-brand-soft group-hover:text-brand-soft-foreground">
+                <l.icon className="size-4" />
+              </span>
+              <span className="line-clamp-2 leading-tight">{t(l.labelKey)}</span>
+            </Link>
           ))}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
     </>
   );
 }

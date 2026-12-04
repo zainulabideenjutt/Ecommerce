@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
+import { t } from "@/i18n";
 import { AppError, forbidden } from "../lib/errors";
 import { clientIp } from "../lib/rate-limit";
 import type { Actor } from "../services/activity-log";
@@ -11,12 +12,38 @@ export interface StaffUser extends Actor {
   role: StaffRole;
 }
 
+export interface AuthenticatedUser {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  phoneNumber: string | null;
+  phoneNumberVerified: boolean;
+  banned: boolean;
+}
+
 export type AdminEnv = { Variables: { staff: StaffUser } };
+export type AuthEnv = { Variables: { user: AuthenticatedUser } };
 
 type Resource = Exclude<keyof typeof statement, "user" | "session">;
 type Action<R extends Resource> = (typeof statement)[R][number];
 
 const unauthenticated = () => new AppError(401, "UNAUTHENTICATED", "Please sign in to continue.");
+
+export async function getUserFromHeaders(headers: Headers): Promise<AuthenticatedUser | null> {
+  const session = await getAuth().api.getSession({ headers });
+  const u = session?.user;
+  if (!u || u.banned) return null;
+  return {
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    role: u.role ?? "customer",
+    phoneNumber: u.phoneNumber ?? null,
+    phoneNumberVerified: Boolean(u.phoneNumberVerified),
+    banned: Boolean(u.banned),
+  };
+}
 
 export async function getStaffFromHeaders(headers: Headers): Promise<StaffUser | null> {
   const session = await getAuth().api.getSession({ headers });
@@ -24,6 +51,24 @@ export async function getStaffFromHeaders(headers: Headers): Promise<StaffUser |
   if (!user || user.banned || !isStaffRole(user.role)) return null;
   return { id: user.id, name: user.name, email: user.email, role: user.role };
 }
+
+// Any signed-in, non-banned user (customer, staff, or admin).
+export const requireAuth = createMiddleware<AuthEnv>(async (c, next) => {
+  const session = await getAuth().api.getSession({ headers: c.req.raw.headers });
+  const u = session?.user;
+  if (!u) throw unauthenticated();
+  if (u.banned) throw forbidden(t("auth.error.banned"));
+  c.set("user", {
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    role: u.role ?? "customer",
+    phoneNumber: u.phoneNumber ?? null,
+    phoneNumberVerified: Boolean(u.phoneNumberVerified),
+    banned: false,
+  });
+  await next();
+});
 
 // Signed-in Admin or Staff only (Better Auth session cookie). 401 if not signed in, 403 for customers.
 export const requireStaff = createMiddleware<AdminEnv>(async (c, next) => {

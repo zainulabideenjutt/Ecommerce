@@ -135,7 +135,7 @@ export function ActivityTable({ rows }: { rows: ActivityRow[] }) {
   const table = useTable({ features, columns, data: rows, getRowId: (row) => String(row.id) });
   if (rows.length === 0) {
     return (
-      <Empty className="border">
+      <Empty className="bg-surface">
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <History />
@@ -149,7 +149,7 @@ export function ActivityTable({ rows }: { rows: ActivityRow[] }) {
   return (
     <>
       <DataTable table={table} label="Activity" className="hidden lg:block" />
-      <ul className="flex flex-col divide-y rounded-xl border bg-card lg:hidden" aria-label="Activity">
+      <ul className="flex flex-col divide-y rounded-xl bg-card shadow-card lg:hidden" aria-label="Activity">
         {rows.map((r) => (
           <li key={r.id} className="px-4 py-3">
             <p className="text-sm">

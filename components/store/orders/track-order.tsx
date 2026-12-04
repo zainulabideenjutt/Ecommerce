@@ -63,12 +63,12 @@ export function TrackOrder({ defaultNumber = "" }: { defaultNumber?: string }) {
           <p className="text-sm text-muted-foreground">{t("orders.ui.track.subtitle")}</p>
         </div>
 
-        <form noValidate onSubmit={onSubmit} className="flex flex-col gap-5 rounded-xl border bg-card p-4 sm:p-6">
+        <form noValidate onSubmit={onSubmit} className="flex flex-col gap-5 rounded-xl bg-card shadow-card p-5 sm:p-6">
           {formError ? (
             <div
               role="alert"
               data-testid="track-error"
-              className="flex items-start gap-3 rounded-lg border border-destructive/40 bg-destructive-soft p-3 text-sm text-destructive-soft-foreground"
+              className="flex items-start gap-3 rounded-lg bg-destructive-soft p-3 text-sm text-destructive-soft-foreground"
             >
               <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
               <p>{formError}</p>
@@ -108,15 +108,15 @@ export function TrackOrder({ defaultNumber = "" }: { defaultNumber?: string }) {
               {errors.phone ? <FieldError>{errors.phone}</FieldError> : null}
             </Field>
           </FieldGroup>
-          <Button type="submit" size="lg" disabled={pending} className="w-full">
-            {pending ? <Spinner /> : <PackageSearch aria-hidden />}
+          <Button type="submit" size="lg" disabled={pending} className="min-h-11 w-full">
+            {pending ? <Spinner /> : <PackageSearch aria-hidden className="size-4" />}
             {t("orders.ui.track.submit")}
           </Button>
         </form>
 
         <p className="text-center text-sm text-muted-foreground">
           {t("orders.ui.track.recentPrefix")}{" "}
-          <Link href={routes.recentOrders} className="font-medium text-primary underline-offset-4 hover:underline">
+          <Link href={routes.recentOrders} className="font-medium text-brand underline-offset-4 hover:underline">
             {t("orders.ui.navMyOrders")}
           </Link>
         </p>

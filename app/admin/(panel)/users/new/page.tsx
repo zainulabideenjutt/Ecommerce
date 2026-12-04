@@ -11,7 +11,7 @@ export default async function NewTeamMemberPage() {
   if (staff.role !== "admin") return <NoAccess />;
   return (
     <>
-      <BackBar href="/admin/users" label="Back to team" crumbs={[{ label: "Team", href: "/admin/users" }, { label: "Add team member" }]} />
+      <BackBar href="/admin/users" label="Back to team" />
       <PageHeader title="Add team member" description="Create an Admin or Staff account for the admin panel." />
       <AddTeamMemberForm />
     </>

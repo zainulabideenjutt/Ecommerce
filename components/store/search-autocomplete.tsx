@@ -28,6 +28,8 @@ export interface SearchAutocompleteProps {
   placeholder: string;
   action?: string;
   className?: string;
+  /** Size and shape of the field itself. */
+  groupClassName?: string;
 }
 
 // Header search with debounced live suggestions (FR-3.2).
@@ -38,6 +40,7 @@ export function SearchAutocomplete({
   placeholder,
   action = "/search",
   className,
+  groupClassName,
 }: SearchAutocompleteProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -248,7 +251,7 @@ export function SearchAutocomplete({
   return (
     <div ref={containerRef} className={cn("relative w-full", className)}>
       <form action={action} method="get" role="search" onSubmit={handleSubmit} className="w-full">
-        <InputGroup className="h-11 lg:h-11">
+        <InputGroup className={cn("h-11 bg-surface lg:h-11", groupClassName)}>
           <InputGroupAddon>
             {isPending && hasMinChars ? (
               <LoaderCircle aria-hidden className="animate-spin text-muted-foreground" />
@@ -403,7 +406,7 @@ export function SearchAutocomplete({
                     cancelPendingRequest();
                     closeDropdown();
                   }}
-                  className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-3 text-sm font-medium text-primary transition-colors hover:bg-brand-soft hover:text-brand-soft-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-3 text-sm font-medium text-brand transition-colors hover:bg-brand-soft hover:text-brand-soft-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span className="truncate">{t("search.suggest.viewAll", { query: trimmed })}</span>
                   <ArrowRight aria-hidden className="size-4 shrink-0" />
@@ -424,7 +427,7 @@ export function SearchAutocomplete({
                     cancelPendingRequest();
                     closeDropdown();
                   }}
-                  className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-3 text-sm font-medium text-primary transition-colors hover:bg-brand-soft hover:text-brand-soft-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-3 text-sm font-medium text-brand transition-colors hover:bg-brand-soft hover:text-brand-soft-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span className="truncate">{t("search.suggest.viewAll", { query: trimmed })}</span>
                   <ArrowRight aria-hidden className="size-4 shrink-0" />

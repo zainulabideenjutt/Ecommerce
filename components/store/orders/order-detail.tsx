@@ -2,14 +2,16 @@
 
 import * as React from "react";
 import Link from "next/link";
+import Check from "lucide-react/icons/check";
+import Copy from "lucide-react/icons/copy";
 import Download from "lucide-react/icons/download";
 import MessageCircle from "lucide-react/icons/message-circle";
 import PackageCheck from "lucide-react/icons/package-check";
 import PackageX from "lucide-react/icons/package-x";
 import { toast } from "sonner";
-import { ConfirmDialog } from "@/components/admin/confirm-dialog";
-import { ordersApi, StoreApiError } from "@/client/orders-api";
+import { StoreApiError } from "@/client/orders-api";
 import { getOrderToken } from "@/client/orders-storage";
+import { ConfirmDialog } from "@/components/admin/confirm-dialog";
 import { routes } from "@/components/store/links";
 import {
   ItemThumb,
@@ -19,6 +21,7 @@ import {
   StorePageShell,
   SummaryRow,
 } from "@/components/store/orders/order-parts";
+import { cancelOrder, fetchOrderDetail } from "@/components/store/orders/orders-client";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -29,7 +32,7 @@ import type { OrderDetail } from "@/shared/orders";
 import { formatPkMobile } from "@/shared/phone";
 
 // FR-8.2 (status, no tracking yet), FR-8.3 (cancel before shipping), FR-T.2 (invoice),
-// FR-6.3 (guest access with the token saved on this device).
+// FR-6.3 (guest token on this device OR signed-in customer session across devices).
 
 type State =
   | { status: "loading" }
@@ -41,18 +44,14 @@ export function OrderDetailView({ orderNumber }: { orderNumber: string }) {
   const [state, setState] = React.useState<State>({ status: "loading" });
   const [token, setToken] = React.useState<string | null>(null);
   const [retry, setRetry] = React.useState(0);
+  const [copied, setCopied] = React.useState(false);
 
   React.useEffect(() => {
     const saved = getOrderToken(orderNumber);
     setToken(saved);
-    if (!saved) {
-      setState({ status: "notFound" });
-      return;
-    }
     const controller = new AbortController();
     setState({ status: "loading" });
-    ordersApi
-      .detail(orderNumber, saved, controller.signal)
+    fetchOrderDetail(orderNumber, saved, controller.signal)
       .then((order) => setState({ status: "ready", order }))
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
@@ -81,13 +80,13 @@ export function OrderDetailView({ orderNumber }: { orderNumber: string }) {
   if (state.status === "notFound") {
     return (
       <StorePageShell crumbs={crumbs}>
-        <div className="mx-auto flex max-w-lg flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-12 text-center">
+        <div className="mx-auto flex max-w-lg flex-col items-center gap-3 rounded-xl bg-surface px-6 py-12 text-center">
           <span className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
             <PackageX aria-hidden className="size-6" />
           </span>
           <h1 className="font-heading text-xl font-semibold">{t("orders.ui.detail.notFoundTitle")}</h1>
           <p className="text-sm text-muted-foreground">{t("orders.ui.detail.notFoundBody")}</p>
-          <Button asChild className="mt-2">
+          <Button asChild className="mt-2 min-h-11">
             <Link href={`${routes.trackOrder}?number=${encodeURIComponent(orderNumber)}`}>
               {t("orders.ui.recent.trackCta")}
             </Link>
@@ -103,10 +102,10 @@ export function OrderDetailView({ orderNumber }: { orderNumber: string }) {
         <h1 className="font-heading text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/40 bg-destructive-soft p-5 text-destructive-soft-foreground"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-destructive-soft p-5 text-destructive-soft-foreground"
         >
           <p className="text-sm font-medium">{state.message}</p>
-          <Button type="button" variant="outline" onClick={() => setRetry((n) => n + 1)}>
+          <Button type="button" variant="outline" className="min-h-11 lg:h-9 lg:min-h-0" onClick={() => setRetry((n) => n + 1)}>
             {t("cart.error.retry")}
           </Button>
         </div>
@@ -117,9 +116,8 @@ export function OrderDetailView({ orderNumber }: { orderNumber: string }) {
   const { order } = state;
 
   async function cancel() {
-    if (!token) throw new Error(t("orders.ui.error.generic"));
     try {
-      const res = await ordersApi.cancel(order.orderNumber, token, null);
+      const res = await cancelOrder(order.orderNumber, token, null);
       setState({ status: "ready", order: res.order });
       toast.success(t("orders.ui.cancel.done"));
     } catch (error) {
@@ -128,14 +126,34 @@ export function OrderDetailView({ orderNumber }: { orderNumber: string }) {
     }
   }
 
+  const handleCopy = () => {
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(order.orderNumber).catch(() => {});
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2000);
+  };
+
   const itemCount = order.items.reduce((n, i) => n + i.quantity, 0);
 
   return (
     <StorePageShell crumbs={crumbs}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col gap-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-heading text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="font-heading text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">{title}</h1>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={handleCopy}
+              aria-label={`Copy order number ${order.orderNumber}`}
+              data-testid="copy-order-number"
+              className="min-h-11 gap-1.5 px-2.5 text-xs lg:h-7 lg:min-h-0"
+            >
+              {copied ? <Check aria-hidden className="size-3.5 text-success" /> : <Copy aria-hidden className="size-3.5" />}
+              <span>{copied ? "Copied" : "Copy"}</span>
+            </Button>
             <OrderStatusBadge status={order.status} label={order.statusLabel} testId="order-status" />
           </div>
           <p className="text-sm text-muted-foreground">
@@ -143,17 +161,21 @@ export function OrderDetailView({ orderNumber }: { orderNumber: string }) {
           </p>
         </div>
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-          <Button asChild variant="outline">
+          <Button asChild variant="outline" className="min-h-11 lg:h-10 lg:min-h-0">
             <a href={order.invoiceUrl} download>
-              <Download aria-hidden />
+              <Download aria-hidden className="size-4" />
               {t("orders.ui.detail.invoice")}
             </a>
           </Button>
           {order.canCancel ? (
             <ConfirmDialog
               trigger={
-                <Button type="button" variant="outline" className="text-destructive hover:text-destructive">
-                  <PackageX aria-hidden />
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11 text-destructive hover:text-destructive lg:h-10 lg:min-h-0"
+                >
+                  <PackageX aria-hidden className="size-4" />
                   {t("orders.ui.cancel.button")}
                 </Button>
               }
@@ -170,15 +192,15 @@ export function OrderDetailView({ orderNumber }: { orderNumber: string }) {
       </div>
 
       {order.status === "pending_confirmation" ? (
-        <p className="flex items-start gap-2 rounded-xl bg-info-soft px-4 py-3 text-sm text-info-soft-foreground">
-          <MessageCircle aria-hidden className="mt-0.5 size-4 shrink-0" />
+        <p className="flex items-start gap-2.5 rounded-xl bg-brand-soft px-4 py-3 text-sm text-brand-soft-foreground">
+          <MessageCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-brand" />
           <span>{t("orders.ui.detail.pendingNotice", { phone: formatPkMobile(order.phone) })}</span>
         </p>
       ) : null}
       {order.status === "cancelled" ? (
         <p
           role="status"
-          className="rounded-xl border border-destructive/40 bg-destructive-soft px-4 py-3 text-sm text-destructive-soft-foreground"
+          className="rounded-xl bg-destructive-soft px-4 py-3 text-sm text-destructive-soft-foreground"
         >
           {order.cancelledAt
             ? t("orders.ui.detail.cancelledOn", { date: formatDateTime(order.cancelledAt) })
@@ -187,19 +209,19 @@ export function OrderDetailView({ orderNumber }: { orderNumber: string }) {
         </p>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-8">
-        <div className="flex min-w-0 flex-col gap-6">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8">
+        <div className="flex min-w-0 flex-col gap-6 lg:col-span-8">
           <SectionCard
             title={t("orders.ui.detail.itemsHeading", { count: itemCount })}
             titleId="order-items-heading"
           >
             <ul className="flex flex-col divide-y">
               {order.items.map((item) => (
-                <li key={item.id} className="flex gap-3 py-3 first:pt-0 last:pb-0" data-testid="order-item">
+                <li key={item.id} className="flex gap-4 py-4 first:pt-0 last:pb-0" data-testid="order-item">
                   <ItemThumb image={item.image} />
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm">
                     {item.productUrl ? (
-                      <Link href={item.productUrl} className="line-clamp-2 font-medium hover:text-primary">
+                      <Link href={item.productUrl} className="line-clamp-2 font-medium hover:text-brand">
                         {item.productName}
                       </Link>
                     ) : (
@@ -210,7 +232,7 @@ export function OrderDetailView({ orderNumber }: { orderNumber: string }) {
                       {t("checkout.summary.qtyTimesPrice", { qty: item.quantity, price: formatPKR(item.unitPrice) })}
                     </span>
                   </div>
-                  <span className="text-sm font-medium tabular-nums">{formatPKR(item.lineTotal)}</span>
+                  <span className="text-sm font-semibold tabular-nums">{formatPKR(item.lineTotal)}</span>
                 </li>
               ))}
             </ul>
@@ -225,7 +247,7 @@ export function OrderDetailView({ orderNumber }: { orderNumber: string }) {
                     {!last ? <span aria-hidden className="absolute top-4 left-[0.4375rem] h-full w-px bg-border" /> : null}
                     <span
                       aria-hidden
-                      className={`relative mt-1 size-3.5 shrink-0 rounded-full border-2 ${last ? "border-primary bg-primary" : "border-border bg-background"}`}
+                      className={`relative mt-1 size-3.5 shrink-0 rounded-full border-2 ${last ? "border-brand bg-brand" : "border-border bg-background"}`}
                     />
                     <div className="flex min-w-0 flex-col gap-0.5 text-sm">
                       <span className="font-medium">{entry.toStatusLabel}</span>
@@ -239,12 +261,20 @@ export function OrderDetailView({ orderNumber }: { orderNumber: string }) {
           </SectionCard>
         </div>
 
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-6 lg:col-span-4">
           <SectionCard title={t("checkout.summary.heading")} titleId="order-summary-heading">
             <dl className="flex flex-col gap-2.5">
               <SummaryRow label={t("cart.summary.subtotal")}>{formatPKR(order.subtotal)}</SummaryRow>
               {order.discountTotal > 0 ? (
-                <SummaryRow label={t("cart.summary.discount")}>-{formatPKR(order.discountTotal)}</SummaryRow>
+                <SummaryRow
+                  label={
+                    order.couponCode
+                      ? `${t("cart.summary.discount")} (${order.couponCode})`
+                      : t("cart.summary.discount")
+                  }
+                >
+                  <span className="text-brand">-{formatPKR(order.discountTotal)}</span>
+                </SummaryRow>
               ) : null}
               <SummaryRow label={t("cart.summary.delivery")}>
                 {order.deliveryFee === 0 ? (
@@ -260,7 +290,7 @@ export function OrderDetailView({ orderNumber }: { orderNumber: string }) {
             <Separator />
             <div className="flex items-baseline justify-between gap-3">
               <span className="font-semibold">{t("cart.summary.total")}</span>
-              <span className="text-lg font-semibold tabular-nums" data-testid="order-total">
+              <span className="font-heading text-lg font-bold tabular-nums" data-testid="order-total">
                 {formatPKR(order.grandTotal)}
               </span>
             </div>
@@ -278,8 +308,8 @@ export function OrderDetailView({ orderNumber }: { orderNumber: string }) {
 
           <SectionCard title={t("orders.ui.detail.deliveryHeading")} titleId="order-delivery-heading">
             <address className="flex flex-col gap-0.5 text-sm not-italic">
-              <span className="font-medium">{order.customerName}</span>
-              <span className="text-muted-foreground">{formatPkMobile(order.phone)}</span>
+              <span className="font-semibold">{order.customerName}</span>
+              <span className="text-muted-foreground tabular-nums">{formatPkMobile(order.phone)}</span>
               {order.email ? <span className="break-all text-muted-foreground">{order.email}</span> : null}
               <span className="mt-2 whitespace-pre-line">{order.addressLine}</span>
               <span>
@@ -291,9 +321,9 @@ export function OrderDetailView({ orderNumber }: { orderNumber: string }) {
                 <span className="font-medium text-foreground">{t("orders.ui.detail.notes")}</span> {order.notes}
               </p>
             ) : null}
-            <p className="flex items-start gap-2 border-t pt-3 text-sm text-muted-foreground">
-              <PackageCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
-              <span>{order.openParcelText}</span>
+            <p className="flex items-start gap-2 rounded-lg bg-brand-soft p-3 text-xs text-brand-soft-foreground">
+              <PackageCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-brand" />
+              <span className="leading-relaxed">{order.openParcelText}</span>
             </p>
           </SectionCard>
         </div>
@@ -304,9 +334,9 @@ export function OrderDetailView({ orderNumber }: { orderNumber: string }) {
 
 export function OrderDetailSkeleton() {
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-8" aria-hidden>
-      <div className="flex flex-col gap-6">
-        <div className="flex flex-col gap-3 rounded-xl border bg-card p-5">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8" aria-hidden>
+      <div className="flex flex-col gap-6 lg:col-span-8">
+        <div className="flex flex-col gap-3 rounded-xl bg-card shadow-card p-5">
           <Skeleton className="h-5 w-32" />
           {[0, 1].map((i) => (
             <div key={i} className="flex gap-3">
@@ -318,20 +348,20 @@ export function OrderDetailSkeleton() {
             </div>
           ))}
         </div>
-        <div className="flex flex-col gap-3 rounded-xl border bg-card p-5">
+        <div className="flex flex-col gap-3 rounded-xl bg-card shadow-card p-5">
           <Skeleton className="h-5 w-32" />
           <Skeleton className="h-4 w-48" />
           <Skeleton className="h-4 w-40" />
         </div>
       </div>
-      <div className="flex flex-col gap-6">
-        <div className="flex flex-col gap-3 rounded-xl border bg-card p-5">
+      <div className="flex flex-col gap-6 lg:col-span-4">
+        <div className="flex flex-col gap-3 rounded-xl bg-card shadow-card p-5">
           <Skeleton className="h-5 w-32" />
           <Skeleton className="h-4 w-full" />
           <Skeleton className="h-4 w-full" />
           <Skeleton className="h-6 w-full" />
         </div>
-        <div className="flex flex-col gap-3 rounded-xl border bg-card p-5">
+        <div className="flex flex-col gap-3 rounded-xl bg-card shadow-card p-5">
           <Skeleton className="h-5 w-32" />
           <Skeleton className="h-4 w-2/3" />
           <Skeleton className="h-4 w-full" />

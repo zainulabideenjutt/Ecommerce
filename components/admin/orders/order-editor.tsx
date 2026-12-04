@@ -250,7 +250,7 @@ export function OrderEditor({ order, cities }: { order: AdminOrderDetail; cities
             </InputGroup>
             {term.length >= 2 && !searching && results.length === 0 ? <p className="text-sm text-muted-foreground">{t("adminOrders.ui.edit.noResults")}</p> : null}
             {results.length ? (
-              <ul className="flex max-h-72 flex-col divide-y overflow-y-auto rounded-lg border" aria-label={t("adminOrders.ui.edit.results")}>
+              <ul className="flex max-h-72 flex-col divide-y overflow-y-auto rounded-lg bg-surface px-3" aria-label={t("adminOrders.ui.edit.results")}>
                 {results.map((v) => (
                   <li key={v.variantId}>
                     <button

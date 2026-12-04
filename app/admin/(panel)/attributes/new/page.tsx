@@ -14,7 +14,6 @@ export default async function NewAttributePage() {
       <BackBar
         href="/admin/attributes"
         label="Back to sizes & colours"
-        crumbs={[{ label: "Sizes & colours", href: "/admin/attributes" }, { label: "Add option type" }]}
       />
       <PageHeader title="Add option type" description="Create a new product option type such as Size, Colour, Fit or Material." />
       <AttributeForm />

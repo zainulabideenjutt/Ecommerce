@@ -2,9 +2,11 @@
 
 import Ban from "lucide-react/icons/ban";
 import Check from "lucide-react/icons/check";
+import ChevronRight from "lucide-react/icons/chevron-right";
 import ShieldX from "lucide-react/icons/shield-x";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { adminOrdersApi, errorText } from "@/client/admin-orders";
 import { ConfirmDialog } from "@/components/admin/confirm-dialog";
@@ -18,11 +20,21 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { t, type MessageKey } from "@/i18n";
 import type { AdminStatusTarget } from "@/shared/admin-orders";
 
-// Order actions shared by the pending queue and the detail page (FR-A3.2, FR-C.1).
+// Order actions shared by the orders list, pending queue and detail page (FR-A3.2, FR-C.1).
 // Each one calls the API, shows a toast and refreshes the server-rendered page.
 
 /** FR-C.1: record how the customer was reached, then confirm. Popover, not a modal. */
-export function ConfirmOrderButton({ orderId, orderNumber, size }: { orderId: number; orderNumber: string; size?: "sm" }) {
+export function ConfirmOrderButton({
+  orderId,
+  orderNumber,
+  size,
+  className,
+}: {
+  orderId: number;
+  orderNumber: string;
+  size?: "sm";
+  className?: string;
+}) {
   const router = useRouter();
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -52,7 +64,7 @@ export function ConfirmOrderButton({ orderId, orderNumber, size }: { orderId: nu
   return (
     <Popover open={open} onOpenChange={(o) => (busy ? null : (setOpen(o), setError(null)))}>
       <PopoverTrigger asChild>
-        <Button size={size}>
+        <Button size={size} className={className}>
           <Check aria-hidden />
           {t("adminOrders.ui.confirm.button")}
         </Button>
@@ -81,16 +93,29 @@ export function ConfirmOrderButton({ orderId, orderNumber, size }: { orderId: nu
                 onValueChange={(v) => setVia(v as typeof via)}
                 className="w-full"
               >
-                <ToggleGroupItem value="call" className="flex-1 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
+                <ToggleGroupItem
+                  value="call"
+                  className="flex-1 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+                >
                   {t("adminOrders.ui.via.call")}
                 </ToggleGroupItem>
-                <ToggleGroupItem value="whatsapp" className="flex-1 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
+                <ToggleGroupItem
+                  value="whatsapp"
+                  className="flex-1 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+                >
                   {t("adminOrders.ui.via.whatsapp")}
                 </ToggleGroupItem>
               </ToggleGroup>
             </Field>
             <FormField id={`${id}-note`} label={t("adminOrders.ui.note")}>
-              <Textarea id={`${id}-note`} rows={2} maxLength={500} placeholder={t("adminOrders.ui.confirm.notePlaceholder")} value={note} onChange={(e) => setNote(e.target.value)} />
+              <Textarea
+                id={`${id}-note`}
+                rows={2}
+                maxLength={500}
+                placeholder={t("adminOrders.ui.confirm.notePlaceholder")}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
             </FormField>
             {error ? (
               <p role="alert" className="text-sm text-destructive">
@@ -115,7 +140,17 @@ const statusActionKeys: Record<AdminStatusTarget, MessageKey> = {
 };
 
 /** Manual Stage 1 moves: packed → shipped → delivered (only the ones the server allows now). */
-export function StatusButtons({ orderId, targets }: { orderId: number; targets: AdminStatusTarget[] }) {
+export function StatusButtons({
+  orderId,
+  targets,
+  className,
+  chevron = true,
+}: {
+  orderId: number;
+  targets: AdminStatusTarget[];
+  className?: string;
+  chevron?: boolean;
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState<AdminStatusTarget | null>(null);
   if (!targets.length) return null;
@@ -133,10 +168,19 @@ export function StatusButtons({ orderId, targets }: { orderId: number; targets: 
   }
   return (
     <>
-      {targets.map((to, i) => (
-        <Button key={to} variant={i === 0 ? "default" : "outline"} disabled={busy !== null} onClick={() => void move(to)}>
-          {busy === to ? <Spinner /> : null}
-          {t(statusActionKeys[to])}
+      {targets.map((to) => (
+        <Button
+          key={to}
+          variant="ghost"
+          disabled={busy !== null}
+          onClick={() => void move(to)}
+          className={cn("h-11 w-full justify-between rounded-lg bg-surface px-4 lg:h-10", className)}
+        >
+          <span className="inline-flex items-center gap-2">
+            {busy === to ? <Spinner /> : null}
+            {t(statusActionKeys[to])}
+          </span>
+          {chevron ? <ChevronRight aria-hidden className="size-4 text-muted-foreground" /> : null}
         </Button>
       ))}
     </>
@@ -144,14 +188,24 @@ export function StatusButtons({ orderId, targets }: { orderId: number; targets: 
 }
 
 /** Cancel before shipping, with a reason (restores stock on the server). */
-export function CancelOrderButton({ orderId, orderNumber, size }: { orderId: number; orderNumber: string; size?: "sm" }) {
+export function CancelOrderButton({
+  orderId,
+  orderNumber,
+  size,
+  className,
+}: {
+  orderId: number;
+  orderNumber: string;
+  size?: "sm";
+  className?: string;
+}) {
   const router = useRouter();
   const id = useId();
   const [reason, setReason] = useState("");
   return (
     <ConfirmDialog
       trigger={
-        <Button variant="outline" size={size} className="text-destructive hover:text-destructive">
+        <Button variant="ghost" size={size} className={className ?? "bg-destructive-soft text-destructive-soft-foreground hover:bg-destructive-soft/80"}>
           <Ban aria-hidden />
           {t("adminOrders.ui.cancel.button")}
         </Button>
@@ -175,7 +229,14 @@ export function CancelOrderButton({ orderId, orderNumber, size }: { orderId: num
       }}
     >
       <FormField id={`${id}-reason`} label={t("adminOrders.ui.reason")}>
-        <Textarea id={`${id}-reason`} rows={2} maxLength={300} placeholder={t("adminOrders.ui.cancel.reasonPlaceholder")} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <Textarea
+          id={`${id}-reason`}
+          rows={2}
+          maxLength={300}
+          placeholder={t("adminOrders.ui.cancel.reasonPlaceholder")}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
       </FormField>
     </ConfirmDialog>
   );
@@ -210,7 +271,7 @@ export function BlacklistNumberButton({ phone }: { phone: string }) {
   return (
     <Popover open={open} onOpenChange={(o) => (busy ? null : (setOpen(o), setError(null)))}>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" className="text-destructive hover:text-destructive">
+        <Button variant="ghost" className="h-11 w-full bg-destructive-soft/70 text-destructive-soft-foreground hover:bg-destructive-soft lg:h-10">
           <ShieldX aria-hidden />
           {t("adminOrders.ui.blacklist.button")}
         </Button>
@@ -229,9 +290,21 @@ export function BlacklistNumberButton({ phone }: { phone: string }) {
               <PopoverDescription>{t("adminOrders.ui.blacklist.description")}</PopoverDescription>
             </PopoverHeader>
             <FormField id={`${id}-reason`} label={t("adminOrders.ui.reason")} errors={error ? [error] : []}>
-              <Textarea id={`${id}-reason`} rows={2} maxLength={300} placeholder={t("adminOrders.ui.blacklist.reasonPlaceholder")} value={reason} onChange={(e) => setReason(e.target.value)} />
+              <Textarea
+                id={`${id}-reason`}
+                rows={2}
+                maxLength={300}
+                placeholder={t("adminOrders.ui.blacklist.reasonPlaceholder")}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
             </FormField>
-            <Button type="submit" variant="destructive" disabled={busy} className="w-full bg-destructive text-destructive-foreground hover:bg-destructive/90">
+            <Button
+              type="submit"
+              variant="destructive"
+              disabled={busy}
+              className="w-full bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
               {busy ? <Spinner /> : null}
               {t("adminOrders.ui.blacklist.submit")}
             </Button>

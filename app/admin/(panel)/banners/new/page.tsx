@@ -16,7 +16,6 @@ export default async function NewBannerPage() {
       <BackBar
         href="/admin/banners"
         label={t("admin.banners.back")}
-        crumbs={[{ label: t("admin.banners.title"), href: "/admin/banners" }, { label: t("admin.banners.newTitle") }]}
       />
       <PageHeader
         title={t("admin.banners.newTitle")}

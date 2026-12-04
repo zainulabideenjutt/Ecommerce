@@ -64,6 +64,7 @@ export const checkoutQuoteRequestSchema = z.object({
   items: itemsSchema,
   cityId: z.number().int().positive().nullable().optional(),
   phone: z.string().trim().max(20).nullable().optional(),
+  couponCode: z.string().trim().max(64).nullable().optional(),
 });
 export type CheckoutQuoteRequestInput = z.input<typeof checkoutQuoteRequestSchema>;
 
@@ -96,17 +97,44 @@ export interface CheckoutQuoteResult {
  * `idempotencyKey` is a client UUID kept for one checkout attempt: a retry with the same key
  * returns the same order (and the same token) instead of creating a second one.
  */
-export const placeOrderRequestSchema = z.object({
-  idempotencyKey: z.string().trim().min(16).max(64),
-  items: itemsSchema,
-  customerName: z.string().trim().min(2, "Enter your full name.").max(80),
-  phone: pkMobileSchema,
-  email: z.union([z.email("Enter a valid email address.").max(120), z.literal("")]).optional().nullable(),
-  cityId: z.number().int().positive({ message: "Choose your city." }),
-  addressLine: z.string().trim().min(10, "Enter your full address (house, street, area).").max(300),
-  notes: z.string().trim().max(500).optional().nullable(),
-  paymentMethod: z.enum(["cod", "jazzcash", "easypaisa"]),
-});
+export const placeOrderRequestSchema = z
+  .object({
+    idempotencyKey: z.string().trim().min(16).max(64),
+    items: itemsSchema,
+    addressId: z.number().int().positive().optional().nullable(),
+    customerName: z.string().trim().min(2, "Enter your full name.").max(80).optional(),
+    phone: pkMobileSchema.optional(),
+    email: z.union([z.email("Enter a valid email address.").max(120), z.literal("")]).optional().nullable(),
+    cityId: z.number().int().positive({ message: "Choose your city." }).optional(),
+    addressLine: z.string().trim().min(10, "Enter your full address (house, street, area).").max(300).optional(),
+    notes: z.string().trim().max(500).optional().nullable(),
+    couponCode: z.string().trim().max(64).optional().nullable(),
+    paymentMethod: z.enum(["cod", "jazzcash", "easypaisa"]),
+  })
+  .superRefine((data, ctx) => {
+    if (!data.addressId) {
+      if (!data.customerName) {
+        ctx.addIssue({ code: "custom", path: ["customerName"], message: "Enter your full name." });
+      }
+      if (!data.phone) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["phone"],
+          message: "Enter a valid Pakistani mobile number, e.g. +92 300 1234567",
+        });
+      }
+      if (!data.cityId) {
+        ctx.addIssue({ code: "custom", path: ["cityId"], message: "Choose your city." });
+      }
+      if (!data.addressLine) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["addressLine"],
+          message: "Enter your full address (house, street, area).",
+        });
+      }
+    }
+  });
 export type PlaceOrderRequestInput = z.input<typeof placeOrderRequestSchema>;
 export type PlaceOrderRequest = z.output<typeof placeOrderRequestSchema>;
 
@@ -132,6 +160,8 @@ export const CHECKOUT_ERROR_CODES = [
   "ITEM_UNAVAILABLE",
   "PAYMENT_METHOD_UNAVAILABLE",
   "CITY_INVALID",
+  "INVALID_COUPON",
+  "COUPON_EXHAUSTED",
   "RATE_LIMITED",
 ] as const;
 
@@ -234,6 +264,7 @@ export interface OrderDetail {
   items: OrderDetailItem[];
   subtotal: number;
   discountTotal: number;
+  couponCode: string | null;
   deliveryFee: number;
   taxTotal: number;
   grandTotal: number;

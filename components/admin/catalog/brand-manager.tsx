@@ -21,7 +21,7 @@ export function BrandManager({ brands: list }: { brands: Brand[] }) {
 
   if (list.length === 0) {
     return (
-      <Empty className="border">
+      <Empty className="bg-surface">
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <Tag />
@@ -42,11 +42,11 @@ export function BrandManager({ brands: list }: { brands: Brand[] }) {
   }
 
   return (
-    <ul className="divide-y rounded-xl border bg-card px-4" aria-label="Brands">
+    <ul className="divide-y rounded-xl bg-card shadow-card px-4" aria-label="Brands">
       {list.map((b) => (
         <li key={b.id} className="flex items-center gap-3 py-3">
           <Link href={`/admin/brands/${b.id}`} className="group flex min-w-0 flex-1 items-center gap-3">
-            <div className="flex h-12 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-card">
+            <div className="flex h-12 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-card shadow-card">
               {b.logoPath ? (
                 <img src={imageUrl(b.logoPath, 320)} alt="" width={80} height={48} loading="lazy" className="max-h-full max-w-full object-contain" />
               ) : (

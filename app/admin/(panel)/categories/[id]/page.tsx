@@ -23,7 +23,6 @@ export default async function EditCategoryPage({ params }: { params: Promise<{ i
       <BackBar
         href="/admin/categories"
         label="Back to categories"
-        crumbs={[{ label: "Categories", href: "/admin/categories" }, { label: category.name }]}
       />
       <PageHeader
         title={category.name}

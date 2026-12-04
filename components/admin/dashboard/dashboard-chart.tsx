@@ -1,6 +1,6 @@
 "use client";
 
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from "recharts";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { t } from "@/i18n";
 import type { DashboardResult } from "@/shared/content";
@@ -29,7 +29,7 @@ export function DashboardChart({ chart, metric }: { chart: DashboardResult["char
 
   return (
     <figure className="flex flex-col gap-3">
-      <figcaption className="text-sm text-muted-foreground">
+      <figcaption className="inline-flex w-fit items-center rounded-md bg-surface px-3 py-1.5 text-xs font-medium text-muted-foreground tabular-nums sm:self-end">
         {t(metric === "sales" ? "dashboard.chart.salesTotal" : "dashboard.chart.ordersTotal", { total: totalText })}
       </figcaption>
       <ChartContainer config={config} className="aspect-auto h-56 w-full sm:h-64" aria-hidden>
@@ -39,14 +39,24 @@ export function DashboardChart({ chart, metric }: { chart: DashboardResult["char
           <YAxis tickLine={false} axisLine={false} width={40} allowDecimals={false} tickFormatter={compact} />
           <ChartTooltip
             cursor={false}
-            content={<ChartTooltipContent labelFormatter={(_, payload) => shortDay(String(payload?.[0]?.payload?.day ?? ""))} formatter={(v) => (
-              <span className="flex w-full justify-between gap-3">
-                <span className="text-muted-foreground">{config.value.label}</span>
-                <span className="font-mono font-medium tabular-nums">{money(Number(v))}</span>
-              </span>
-            )} />}
+            content={
+              <ChartTooltipContent
+                labelFormatter={(_, payload) => shortDay(String(payload?.[0]?.payload?.day ?? ""))}
+                formatter={(v) => (
+                  <span className="flex w-full justify-between gap-3">
+                    <span className="text-muted-foreground">{config.value.label}</span>
+                    <span className="font-mono font-medium tabular-nums">{money(Number(v))}</span>
+                  </span>
+                )}
+              />
+            }
           />
-          <Bar dataKey="value" fill="var(--color-value)" radius={[3, 3, 0, 0]} />
+          <Bar dataKey="value" fill="var(--color-value)" radius={[4, 4, 0, 0]}>
+            {/* Today, the last bar, is the solid one. */}
+            {data.map((d, i) => (
+              <Cell key={d.day} fillOpacity={i === data.length - 1 ? 1 : 0.45} />
+            ))}
+          </Bar>
         </BarChart>
       </ChartContainer>
       {/* Screen readers get the numbers as a table instead of the drawing. */}

@@ -3,21 +3,34 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import Banknote from "lucide-react/icons/banknote";
+import ArrowRight from "lucide-react/icons/arrow-right";
 import Check from "lucide-react/icons/check";
+import CheckCircle2 from "lucide-react/icons/check-circle-2";
+import ChevronDown from "lucide-react/icons/chevron-down";
 import ChevronsUpDown from "lucide-react/icons/chevrons-up-down";
+import Info from "lucide-react/icons/info";
+import MapPin from "lucide-react/icons/map-pin";
 import PackageCheck from "lucide-react/icons/package-check";
-import ShieldCheck from "lucide-react/icons/shield-check";
+import Plus from "lucide-react/icons/plus";
 import ShoppingBag from "lucide-react/icons/shopping-bag";
+import Tag from "lucide-react/icons/tag";
 import TriangleAlert from "lucide-react/icons/triangle-alert";
+import X from "lucide-react/icons/x";
+import { authClient } from "@/client/auth-client";
 import { clearCart, reconcileCartWithQuote, useCartItems } from "@/client/cart-store";
 import { ordersApi, StoreApiError } from "@/client/orders-api";
 import { clearCheckoutAttemptKey, getCheckoutAttemptKey, saveRecentOrder } from "@/client/orders-storage";
+import {
+  clearStoredCouponCode,
+  getStoredCouponCode,
+  setStoredCouponCode,
+} from "@/components/store/cart/coupon-storage";
 import { routes } from "@/components/store/links";
-import { ItemThumb, StorePageShell, SummaryRow } from "@/components/store/orders/order-parts";
+import { ItemThumb, SummaryRow } from "@/components/store/orders/order-parts";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldSet, FieldLegend } from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -26,14 +39,17 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { t, type MessageKey } from "@/i18n";
+import { cn } from "@/lib/utils";
+import type { AddressDTO } from "@/shared/account";
 import { formatPKR } from "@/shared/money";
 import { placeOrderRequestSchema, type CheckoutQuoteResult, type StoreCity } from "@/shared/orders";
 import { normalizePkMobile } from "@/shared/phone";
+import { visibleEmail } from "@/shared/placeholder-email";
 import type { PaymentMethod } from "@/shared/settings";
 
 // FR-6 steps 1–5, FR-6.1, FR-6.2, FR-5.5, NFR-15: the form collects who and where; every price,
-// total and COD rule comes from POST /api/checkout/quote and is re-checked by the server on
-// POST /api/checkout/orders. The client never submits prices.
+// coupon discount, delivery fee, GST breakdown and COD rule comes from POST /api/checkout/quote and is
+// re-checked by the server on POST /api/checkout/orders. The client never submits prices.
 
 type FieldName = "customerName" | "phone" | "email" | "cityId" | "addressLine" | "notes";
 
@@ -74,6 +90,12 @@ const paymentLabelKeys: Record<PaymentMethod, MessageKey> = {
   easypaisa: "checkout.payment.easypaisa",
 };
 
+const paymentHintKeys: Record<PaymentMethod, MessageKey> = {
+  cod: "checkout.payment.codHint",
+  jazzcash: "checkout.payment.jazzcashHint",
+  easypaisa: "checkout.payment.easypaisaHint",
+};
+
 type QuoteState =
   | { status: "loading"; data: CheckoutQuoteResult | null }
   | { status: "ready"; data: CheckoutQuoteResult }
@@ -92,18 +114,29 @@ function useDebounced<T>(value: T, ms: number): T {
 
 export function CheckoutPage() {
   const router = useRouter();
+  const { data: session, isPending: sessionPending } = authClient.useSession();
   const { items, isReady } = useCartItems();
   const [values, setValues] = React.useState<FormValues>(EMPTY_VALUES);
   const [errors, setErrors] = React.useState<Partial<Record<FieldName, string>>>({});
   const [paymentMethod, setPaymentMethod] = React.useState<PaymentMethod>("cod");
   const [cities, setCities] = React.useState<StoreCity[] | null>(null);
   const [citiesError, setCitiesError] = React.useState(false);
+  const [savedAddresses, setSavedAddresses] = React.useState<AddressDTO[] | null>(null);
+  const [selectedAddressId, setSelectedAddressId] = React.useState<number | null>(null);
+  const [activeCoupon, setActiveCoupon] = React.useState<string | null>(null);
+  const [couponInitialized, setCouponInitialized] = React.useState(false);
   const [quote, setQuote] = React.useState<QuoteState>({ status: "loading", data: null });
   const [quoteRetry, setQuoteRetry] = React.useState(0);
   const [submitting, setSubmitting] = React.useState(false);
   const [submitError, setSubmitError] = React.useState<SubmitError>(null);
   const [placed, setPlaced] = React.useState(false);
   const errorRef = React.useRef<HTMLDivElement>(null);
+  const userEditedRef = React.useRef(false);
+
+  React.useEffect(() => {
+    setActiveCoupon(getStoredCouponCode());
+    setCouponInitialized(true);
+  }, []);
 
   // Cities (active, sorted) for the delivery city picker.
   React.useEffect(() => {
@@ -117,13 +150,66 @@ export function CheckoutPage() {
     return () => controller.abort();
   }, []);
 
+  // Saved addresses for signed-in users (GET /api/me/addresses).
+  const userId = session?.user?.id ?? null;
+  React.useEffect(() => {
+    if (!userId) {
+      setSavedAddresses(null);
+      setSelectedAddressId(null);
+      return;
+    }
+    const controller = new AbortController();
+    fetch("/api/me/addresses", {
+      headers: { Accept: "application/json" },
+      credentials: "same-origin",
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return (await res.json()) as { addresses: AddressDTO[] };
+      })
+      .then((body) => {
+        if (controller.signal.aborted || !body) return;
+        setSavedAddresses(body.addresses);
+        if (!userEditedRef.current) {
+          const preferred = body.addresses.find((a) => a.isDefault) ?? body.addresses[0] ?? null;
+          if (preferred) {
+            setSelectedAddressId(preferred.id);
+            setValues((v) => ({
+              ...v,
+              customerName: preferred.fullName,
+              phone: preferred.phone,
+              cityId: preferred.cityId,
+              addressLine: preferred.addressLine,
+              email: v.email || visibleEmail(session?.user?.email),
+            }));
+          } else if (session?.user) {
+            const sessionPhone =
+              "phoneNumber" in session.user && typeof session.user.phoneNumber === "string"
+                ? session.user.phoneNumber
+                : "";
+            setValues((v) => ({
+              ...v,
+              customerName: v.customerName || session.user.name || "",
+              email: v.email || visibleEmail(session.user.email),
+              phone: v.phone || sessionPhone,
+            }));
+          }
+        }
+      })
+      .catch(() => {
+        // Non-blocking: signed-in users can still type a new address manually.
+      });
+    return () => controller.abort();
+  }, [userId, session?.user]);
+
   const itemsKey = items.map((i) => `${i.variantId}:${i.quantity}`).join(",");
   const normalizedPhone = normalizePkMobile(values.phone);
   const debouncedPhone = useDebounced(normalizedPhone, 400);
 
-  // Server quote: totals, delivery fee for the chosen city and whether COD is allowed (D2).
+  // Server quote: totals, coupon discount, delivery fee for the chosen city and COD eligibility (D2).
   React.useEffect(() => {
-    if (!isReady || items.length === 0 || placed) return;
+    if (!isReady || !couponInitialized || items.length === 0 || placed) return;
     const controller = new AbortController();
     setQuote((prev) => ({ status: "loading", data: prev.data }));
     ordersApi
@@ -132,11 +218,17 @@ export function CheckoutPage() {
           items: items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })),
           cityId: values.cityId,
           phone: debouncedPhone,
+          couponCode: activeCoupon,
         },
         controller.signal,
       )
       .then((data) => {
         if (controller.signal.aborted) return;
+        if (data.quote.appliedCoupon) {
+          setStoredCouponCode(data.quote.appliedCoupon.code);
+        } else if (activeCoupon && data.quote.couponError) {
+          clearStoredCouponCode();
+        }
         setQuote({ status: "ready", data });
         reconcileCartWithQuote(data.quote);
       })
@@ -147,21 +239,62 @@ export function CheckoutPage() {
     return () => controller.abort();
     // itemsKey captures every change to the items that matters for the quote.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isReady, itemsKey, values.cityId, debouncedPhone, quoteRetry, placed]);
+  }, [isReady, couponInitialized, itemsKey, values.cityId, debouncedPhone, activeCoupon, quoteRetry, placed]);
 
   const data = quote.data;
   const options = data?.paymentOptions ?? [];
   const selectedOption = options.find((o) => o.method === paymentMethod) ?? null;
 
-  // Keep the selection on an available method when the options change.
+  // Keep the selection on an available method when options change.
   React.useEffect(() => {
     if (options.length === 0) return;
-    if (!options.some((o) => o.method === paymentMethod)) setPaymentMethod(options[0]!.method);
+    const current = options.find((o) => o.method === paymentMethod);
+    if (!current || !current.available) {
+      const firstAvailable = options.find((o) => o.available) ?? options[0]!;
+      if (firstAvailable.method !== paymentMethod) {
+        setPaymentMethod(firstAvailable.method);
+      }
+    }
   }, [options, paymentMethod]);
 
   const set = <K extends keyof FormValues>(key: K, value: FormValues[K]) => {
+    userEditedRef.current = true;
+    if (key === "customerName" || key === "phone" || key === "cityId" || key === "addressLine") {
+      setSelectedAddressId(null);
+    }
     setValues((v) => ({ ...v, [key]: value }));
     if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }));
+  };
+
+  const selectSavedAddress = (addr: AddressDTO) => {
+    userEditedRef.current = true;
+    setSelectedAddressId(addr.id);
+    setValues((v) => ({
+      ...v,
+      customerName: addr.fullName,
+      phone: addr.phone,
+      cityId: addr.cityId,
+      addressLine: addr.addressLine,
+      email: v.email || visibleEmail(session?.user?.email),
+    }));
+    setErrors((e) => ({
+      ...e,
+      customerName: undefined,
+      phone: undefined,
+      cityId: undefined,
+      addressLine: undefined,
+    }));
+  };
+
+  const selectNewAddress = () => {
+    userEditedRef.current = true;
+    setSelectedAddressId(null);
+    setValues((v) => ({
+      ...v,
+      cityId: null,
+      addressLine: "",
+    }));
+    window.requestAnimationFrame(() => document.getElementById(fieldIds.addressLine)?.focus());
   };
 
   const focusField = (name: FieldName) => {
@@ -173,24 +306,41 @@ export function CheckoutPage() {
     if (err) window.requestAnimationFrame(() => errorRef.current?.scrollIntoView({ block: "center", behavior: "smooth" }));
   };
 
+  const handleApplyCoupon = (code: string) => {
+    const trimmed = code.trim().toUpperCase();
+    if (!trimmed) return;
+    if (trimmed === activeCoupon) {
+      setQuoteRetry((n) => n + 1);
+      return;
+    }
+    setActiveCoupon(trimmed);
+  };
+
+  const handleRemoveCoupon = () => {
+    clearStoredCouponCode();
+    setActiveCoupon(null);
+  };
+
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting || !data) return;
     setSubmitError(null);
 
+    const appliedCouponCode = data.quote.appliedCoupon?.code ?? null;
     const payload = {
       idempotencyKey: getCheckoutAttemptKey(),
       items: items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })),
+      addressId: selectedAddressId,
       customerName: values.customerName,
       phone: values.phone,
       email: values.email.trim() === "" ? null : values.email.trim(),
       cityId: values.cityId ?? 0,
       addressLine: values.addressLine,
       notes: values.notes.trim() === "" ? null : values.notes,
+      couponCode: appliedCouponCode,
       paymentMethod,
     };
 
-    // Friendly field checks before the round trip; the server validates again.
     const parsed = placeOrderRequestSchema.safeParse(payload);
     if (!parsed.success) {
       const next: Partial<Record<FieldName, string>> = {};
@@ -206,6 +356,11 @@ export function CheckoutPage() {
         focusField(first);
         return;
       }
+      showSubmitError({
+        code: "VALIDATION_ERROR",
+        message: parsed.error.issues[0]?.message ?? t("errors.validation"),
+      });
+      return;
     }
     if (!selectedOption?.available) {
       showSubmitError({
@@ -220,12 +375,13 @@ export function CheckoutPage() {
       const result = await ordersApi.place(payload);
       saveRecentOrder({ number: result.orderNumber, token: result.token, placedAt: Date.now() });
       clearCheckoutAttemptKey();
+      clearStoredCouponCode();
+      clearCart();
       setPlaced(true);
       if (result.redirectUrl) {
-        window.location.assign(result.redirectUrl);
+        router.replace(result.redirectUrl);
         return;
       }
-      clearCart();
       router.replace(`/order-received/${encodeURIComponent(result.orderNumber)}`);
     } catch (error) {
       const err =
@@ -244,8 +400,15 @@ export function CheckoutPage() {
         focusField("cityId");
       } else {
         showSubmitError({ code: err.code, message: err.message });
-        // Stock or COD rules changed under us: refresh the server quote so the summary is current.
-        if (["STOCK_CHANGED", "ITEM_UNAVAILABLE", "PAYMENT_METHOD_UNAVAILABLE"].includes(err.code)) {
+        if (
+          ["STOCK_CHANGED", "ITEM_UNAVAILABLE", "PAYMENT_METHOD_UNAVAILABLE", "INVALID_COUPON", "COUPON_EXHAUSTED"].includes(
+            err.code,
+          )
+        ) {
+          if (err.code === "INVALID_COUPON" || err.code === "COUPON_EXHAUSTED") {
+            clearStoredCouponCode();
+            setActiveCoupon(null);
+          }
           setQuoteRetry((n) => n + 1);
         }
       }
@@ -254,17 +417,20 @@ export function CheckoutPage() {
     }
   }
 
-  const crumbs = [{ label: t("cart.title"), href: routes.cart }, { label: t("checkout.title") }];
   const isEmpty = isReady && items.length === 0 && !placed;
 
-  return (
-    <StorePageShell crumbs={crumbs}>
-      <h1 className="font-heading text-2xl font-semibold tracking-tight sm:text-3xl">{t("checkout.heading")}</h1>
+  const heading = (
+    <h1 className="text-xs font-semibold tracking-widest text-foreground uppercase">{t("checkout.heading")}</h1>
+  );
 
-      {!isReady || (!data && quote.status === "loading" && !isEmpty) ? (
+  return (
+    <CheckoutShell>
+      {data && isReady && couponInitialized && !placed && !isEmpty ? null : heading}
+
+      {!isReady || !couponInitialized || (!data && quote.status === "loading" && !isEmpty) ? (
         <CheckoutSkeleton />
       ) : placed ? (
-        <div role="status" className="flex items-center gap-3 rounded-xl border bg-card p-5 text-sm">
+        <div role="status" className="flex items-center gap-3 rounded-xl bg-card p-5 text-sm shadow-card">
           <Spinner />
           {t("checkout.redirecting")}
         </div>
@@ -278,16 +444,27 @@ export function CheckoutPage() {
           noValidate
           onSubmit={onSubmit}
           data-testid="checkout-form"
-          className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-8"
+          className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-10"
         >
-          <div className="flex min-w-0 flex-col gap-6">
+          <CheckoutSummary
+            data={data}
+            refreshing={quote.status === "loading"}
+            quoteFailed={quote.status === "error"}
+            activeCoupon={activeCoupon}
+            onApplyCoupon={handleApplyCoupon}
+            onRemoveCoupon={handleRemoveCoupon}
+            onRetry={() => setQuoteRetry((n) => n + 1)}
+          />
+
+          <div className="flex min-w-0 flex-col gap-5 lg:col-span-8 lg:col-start-1 lg:row-start-1">
+            {heading}
             {submitError ? (
               <div
                 ref={errorRef}
                 role="alert"
                 data-testid="checkout-error"
                 data-code={submitError.code}
-                className="flex items-start gap-3 rounded-xl border border-destructive/40 bg-destructive-soft p-4 text-destructive-soft-foreground"
+                className="flex items-start gap-3 rounded-xl bg-destructive-soft p-4 text-destructive-soft-foreground"
               >
                 <TriangleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
                 <div className="flex min-w-0 flex-col gap-1 text-sm">
@@ -304,7 +481,7 @@ export function CheckoutPage() {
             {data.quote.warnings.length > 0 ? (
               <div
                 role="status"
-                className="flex items-start gap-3 rounded-xl border border-warning/40 bg-warning-soft p-4 text-warning-soft-foreground"
+                className="flex items-start gap-3 rounded-xl bg-warning-soft p-4 text-warning-soft-foreground"
               >
                 <TriangleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
                 <ul className="flex flex-col gap-0.5 text-sm">
@@ -315,9 +492,97 @@ export function CheckoutPage() {
               </div>
             ) : null}
 
-            <section className="flex flex-col gap-4 rounded-xl border bg-card p-4 sm:p-5">
+            {/* Saved-address quick picker for signed-in users; guest sign-in hint otherwise */}
+            {!sessionPending ? (
+              session?.user && savedAddresses && savedAddresses.length > 0 ? (
+                <section
+                  aria-label={t("checkout.address.savedHeading")}
+                  data-testid="saved-addresses-picker"
+                  className="flex flex-col gap-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <MapPin aria-hidden className="size-4 text-brand" />
+                      <h2 className="text-sm font-semibold tracking-tight">{t("checkout.address.savedHeading")}</h2>
+                    </div>
+                    {selectedAddressId ? (
+                      <span className="text-xs text-brand">{t("checkout.address.selectedHint")}</span>
+                    ) : null}
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    {savedAddresses.map((addr) => {
+                      const active = selectedAddressId === addr.id;
+                      return (
+                        <button
+                          key={addr.id}
+                          type="button"
+                          onClick={() => selectSavedAddress(addr)}
+                          data-testid={`saved-address-${addr.id}`}
+                          aria-pressed={active}
+                          className={cn(
+                            "flex min-h-11 flex-col justify-between gap-2 rounded-xl p-3.5 text-left transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                            active
+                              ? "bg-card shadow-card"
+                              : "bg-surface-mid hover:bg-surface-high",
+                          )}
+                        >
+                          <div className="flex w-full items-center justify-between gap-2">
+                            <span className="truncate text-xs font-semibold tracking-wider text-brand uppercase">
+                              {addr.label || addr.cityName}
+                              {addr.isDefault ? ` · ${t("account.addresses.defaultBadge")}` : ""}
+                            </span>
+                            <CheckCircle2
+                              aria-hidden
+                              className={cn("size-4 shrink-0", active ? "text-brand" : "text-muted-foreground/30")}
+                            />
+                          </div>
+                          <div className="flex flex-col gap-0.5">
+                            <p className="truncate text-xs font-medium text-foreground">{addr.fullName}</p>
+                            <p className="line-clamp-2 text-xs text-muted-foreground">
+                              {addr.addressLine}, {addr.cityName}
+                            </p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      onClick={selectNewAddress}
+                      data-testid="use-new-address"
+                      aria-pressed={selectedAddressId === null}
+                      className={cn(
+                        "flex min-h-11 flex-col items-center justify-center gap-1.5 rounded-xl p-3.5 text-center transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                        selectedAddressId === null
+                          ? "bg-card text-foreground shadow-card"
+                          : "bg-surface-mid text-muted-foreground hover:bg-surface-high hover:text-foreground",
+                      )}
+                    >
+                      <Plus aria-hidden className="size-4" />
+                      <span className="text-xs font-medium">{t("checkout.address.useNew")}</span>
+                    </button>
+                  </div>
+                </section>
+              ) : !session?.user ? (
+                <div data-testid="checkout-guest-banner" className="-mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span className="text-muted-foreground">{t("checkout.guest.mode")}</span>
+                  <span className="flex items-center gap-1.5 text-muted-foreground">
+                    {t("checkout.guest.haveAccount")}
+                    <Link
+                      href="/account/login?next=/checkout"
+                      className="inline-flex min-h-11 items-center font-semibold text-brand underline-offset-4 hover:underline lg:min-h-0"
+                    >
+                      {t("auth.tab.signIn")}
+                    </Link>
+                  </span>
+                </div>
+              ) : null
+            ) : null}
+
+            <section className="flex flex-col gap-4 rounded-xl bg-card p-5 shadow-card sm:p-6">
               <FieldSet>
-                <FieldLegend className="font-heading text-lg font-semibold">{t("checkout.contact.heading")}</FieldLegend>
+                <FieldLegend className="mb-5">
+                  <StepHeading step={1} title={t("checkout.contact.heading")} />
+                </FieldLegend>
                 <FieldGroup>
                   <Field data-invalid={Boolean(errors.customerName)}>
                     <FieldLabel htmlFor={fieldIds.customerName}>{t("checkout.field.name")}</FieldLabel>
@@ -332,47 +597,53 @@ export function CheckoutPage() {
                     />
                     {errors.customerName ? <FieldError>{errors.customerName}</FieldError> : null}
                   </Field>
-                  <Field data-invalid={Boolean(errors.phone)}>
-                    <FieldLabel htmlFor={fieldIds.phone}>{t("checkout.field.phone")}</FieldLabel>
-                    <Input
-                      id={fieldIds.phone}
-                      name="phone"
-                      type="tel"
-                      inputMode="tel"
-                      autoComplete="tel"
-                      placeholder={t("checkout.field.phonePlaceholder")}
-                      value={values.phone}
-                      maxLength={20}
-                      aria-invalid={Boolean(errors.phone)}
-                      aria-describedby="checkout-phone-hint"
-                      onChange={(e) => set("phone", e.target.value)}
-                    />
-                    <FieldDescription id="checkout-phone-hint">{t("checkout.field.phoneHint")}</FieldDescription>
-                    {errors.phone ? <FieldError>{errors.phone}</FieldError> : null}
-                  </Field>
-                  <Field data-invalid={Boolean(errors.email)}>
-                    <FieldLabel htmlFor={fieldIds.email}>{t("checkout.field.email")}</FieldLabel>
-                    <Input
-                      id={fieldIds.email}
-                      name="email"
-                      type="email"
-                      inputMode="email"
-                      autoComplete="email"
-                      value={values.email}
-                      maxLength={120}
-                      aria-invalid={Boolean(errors.email)}
-                      onChange={(e) => set("email", e.target.value)}
-                    />
-                    <FieldDescription>{t("checkout.field.emailHint")}</FieldDescription>
-                    {errors.email ? <FieldError>{errors.email}</FieldError> : null}
-                  </Field>
+
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <Field data-invalid={Boolean(errors.phone)}>
+                      <FieldLabel htmlFor={fieldIds.phone}>{t("checkout.field.phone")}</FieldLabel>
+                      <Input
+                        id={fieldIds.phone}
+                        name="phone"
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="tel"
+                        placeholder={t("checkout.field.phonePlaceholder")}
+                        value={values.phone}
+                        maxLength={20}
+                        aria-invalid={Boolean(errors.phone)}
+                        aria-describedby="checkout-phone-hint"
+                        onChange={(e) => set("phone", e.target.value)}
+                      />
+                      <FieldDescription id="checkout-phone-hint">{t("checkout.field.phoneHint")}</FieldDescription>
+                      {errors.phone ? <FieldError>{errors.phone}</FieldError> : null}
+                    </Field>
+
+                    <Field data-invalid={Boolean(errors.email)}>
+                      <FieldLabel htmlFor={fieldIds.email}>{t("checkout.field.email")}</FieldLabel>
+                      <Input
+                        id={fieldIds.email}
+                        name="email"
+                        type="email"
+                        inputMode="email"
+                        autoComplete="email"
+                        value={values.email}
+                        maxLength={120}
+                        aria-invalid={Boolean(errors.email)}
+                        onChange={(e) => set("email", e.target.value)}
+                      />
+                      <FieldDescription>{t("checkout.field.emailHint")}</FieldDescription>
+                      {errors.email ? <FieldError>{errors.email}</FieldError> : null}
+                    </Field>
+                  </div>
                 </FieldGroup>
               </FieldSet>
             </section>
 
-            <section className="flex flex-col gap-4 rounded-xl border bg-card p-4 sm:p-5">
+            <section className="flex flex-col gap-4 rounded-xl bg-card p-5 shadow-card sm:p-6">
               <FieldSet>
-                <FieldLegend className="font-heading text-lg font-semibold">{t("checkout.delivery.heading")}</FieldLegend>
+                <FieldLegend className="mb-5">
+                  <StepHeading step={2} title={t("checkout.delivery.heading")} />
+                </FieldLegend>
                 <FieldGroup>
                   <Field data-invalid={Boolean(errors.cityId)}>
                     <FieldLabel htmlFor={fieldIds.cityId}>{t("checkout.field.city")}</FieldLabel>
@@ -418,9 +689,11 @@ export function CheckoutPage() {
               </FieldSet>
             </section>
 
-            <section className="flex flex-col gap-4 rounded-xl border bg-card p-4 sm:p-5">
+            <section className="flex flex-col gap-4 rounded-xl bg-card p-5 shadow-card sm:p-6">
               <FieldSet>
-                <FieldLegend className="font-heading text-lg font-semibold">{t("checkout.payment.heading")}</FieldLegend>
+                <FieldLegend className="mb-5">
+                  <StepHeading step={3} title={t("checkout.payment.heading")} />
+                </FieldLegend>
                 <RadioGroup
                   value={paymentMethod}
                   onValueChange={(v) => setPaymentMethod(v as PaymentMethod)}
@@ -434,18 +707,29 @@ export function CheckoutPage() {
                         key={option.method}
                         htmlFor={id}
                         data-disabled={!option.available || undefined}
-                        className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border p-4 has-data-checked:border-primary has-data-checked:bg-primary/5 data-disabled:cursor-not-allowed"
+                        className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg bg-surface p-4 transition-colors has-data-checked:bg-surface-mid data-disabled:cursor-not-allowed data-disabled:opacity-75"
                       >
-                        <RadioGroupItem id={id} value={option.method} disabled={!option.available} className="mt-0.5" />
+                        <RadioGroupItem
+                          id={id}
+                          value={option.method}
+                          disabled={!option.available}
+                          className="mt-0.5 bg-surface-lowest data-checked:border-brand data-checked:bg-brand"
+                        />
                         <span className="flex min-w-0 flex-1 flex-col gap-1">
-                          <span className="flex items-center gap-2 font-medium">
-                            <Banknote aria-hidden className="size-4 text-primary" />
-                            {t(paymentLabelKeys[option.method])}
+                          <span className="flex flex-wrap items-center justify-between gap-2 font-medium">
+                            <span className="text-sm">{t(paymentLabelKeys[option.method])}</span>
+                            {option.method === "cod" && option.available ? (
+                              <Badge className="bg-brand-container text-brand-container-foreground">{t("checkout.payment.recommended")}</Badge>
+                            ) : null}
                           </span>
                           {option.available ? (
-                            <span className="text-sm text-muted-foreground">{t("checkout.payment.codHint")}</span>
+                            <span className="text-xs text-muted-foreground">{t(paymentHintKeys[option.method])}</span>
                           ) : (
-                            <span className="text-sm text-destructive" data-testid="cod-reason" data-reason={option.reasonCode ?? undefined}>
+                            <span
+                              className="text-xs text-muted-foreground"
+                              data-testid={option.method === "cod" ? "cod-reason" : `payment-reason-${option.method}`}
+                              data-reason={option.reasonCode ?? undefined}
+                            >
                               {option.reason ?? t("checkout.error.paymentUnavailable")}
                             </span>
                           )}
@@ -455,24 +739,33 @@ export function CheckoutPage() {
                   })}
                 </RadioGroup>
               </FieldSet>
-              <p className="flex items-start gap-2 rounded-lg bg-info-soft px-3 py-2 text-sm text-info-soft-foreground">
-                <PackageCheck aria-hidden className="mt-0.5 size-4 shrink-0" />
+
+              {selectedOption?.available && selectedOption.method !== "cod" ? (
+                <p
+                  data-testid="online-payment-note"
+                  className="flex items-start gap-2 rounded-lg bg-info-soft px-3.5 py-2.5 text-sm text-info-soft-foreground"
+                >
+                  <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-info" />
+                  <span>{t("checkout.payment.pendingOnlineNote")}</span>
+                </p>
+              ) : null}
+
+              <p className="flex items-start gap-2 rounded-lg bg-brand-soft px-3.5 py-2.5 text-sm text-brand-soft-foreground lg:hidden">
+                <PackageCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-brand" />
                 <span>{data.quote.openParcelText}</span>
               </p>
             </section>
-          </div>
 
-          <CheckoutSummary
-            data={data}
-            refreshing={quote.status === "loading"}
-            quoteFailed={quote.status === "error"}
-            onRetry={() => setQuoteRetry((n) => n + 1)}
-            submitting={submitting}
-            canPlace={data.quote.canCheckout && Boolean(selectedOption?.available)}
-          />
+            <PlaceOrder
+              data={data}
+              refreshing={quote.status === "loading"}
+              submitting={submitting}
+              canPlace={data.quote.canCheckout && Boolean(selectedOption?.available)}
+            />
+          </div>
         </form>
       )}
-    </StorePageShell>
+    </CheckoutShell>
   );
 }
 
@@ -502,7 +795,7 @@ function CityPicker({
           aria-expanded={open}
           aria-invalid={invalid}
           disabled={!cities}
-          className="w-full justify-between font-normal aria-invalid:border-destructive"
+          className="h-11 w-full justify-between font-normal aria-invalid:border-destructive lg:h-9"
         >
           <span className={selected ? "truncate" : "truncate text-muted-foreground"}>
             {selected
@@ -533,8 +826,10 @@ function CityPicker({
                 >
                   <Check aria-hidden className={city.id === value ? "size-4" : "size-4 opacity-0"} />
                   <span className="flex-1">{city.name}</span>
+                  {/* Keep province and COD indicator aria-hidden so option accessible name stays strictly city.name */}
                   <span aria-hidden className="text-xs text-muted-foreground">
                     {city.province}
+                    {city.codEnabled ? " · COD" : ""}
                   </span>
                 </CommandItem>
               ))}
@@ -546,134 +841,330 @@ function CityPicker({
   );
 }
 
+/** Checkout page container: no breadcrumb, the checkout layout already shows "Back to bag". */
+export function CheckoutShell({ children }: { children: React.ReactNode }) {
+  return <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 sm:px-6 lg:py-10">{children}</div>;
+}
+
+function StepHeading({ step, title }: { step: number; title: string }) {
+  return (
+    <span className="flex items-center gap-3 font-heading text-lg font-semibold">
+      <span
+        aria-hidden
+        className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground tabular-nums"
+      >
+        {String(step).padStart(2, "0")}
+      </span>
+      <span>
+        <span className="sr-only">{t("checkout.step", { step })} </span>
+        {title}
+      </span>
+    </span>
+  );
+}
+
+// Order summary: sticky on the right from lg; below lg it sits above the form as a collapsible
+// "Show order summary · Rs. X" bar. One copy in the DOM, so test ids and totals exist once.
 function CheckoutSummary({
   data,
   refreshing,
   quoteFailed,
+  activeCoupon,
+  onApplyCoupon,
+  onRemoveCoupon,
   onRetry,
+}: {
+  data: CheckoutQuoteResult;
+  refreshing: boolean;
+  quoteFailed: boolean;
+  activeCoupon: string | null;
+  onApplyCoupon: (code: string) => void;
+  onRemoveCoupon: () => void;
+  onRetry: () => void;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const [couponInput, setCouponInput] = React.useState("");
+  const { quote } = data;
+  const { delivery } = quote;
+  const itemCount = quote.lines.reduce((n, l) => n + l.quantity, 0);
+
+  React.useEffect(() => {
+    if (quote.appliedCoupon) {
+      setCouponInput("");
+    }
+  }, [quote.appliedCoupon]);
+
+  const applyCoupon = () => {
+    if (refreshing || !couponInput.trim()) return;
+    onApplyCoupon(couponInput);
+  };
+
+  return (
+    <aside
+      aria-label={t("checkout.summary.heading")}
+      aria-busy={refreshing}
+      className="flex h-fit flex-col rounded-xl bg-card shadow-card lg:sticky lg:top-24 lg:col-span-4 lg:col-start-9 lg:row-start-1"
+    >
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls="checkout-summary-body"
+        onClick={() => setOpen((v) => !v)}
+        className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none lg:hidden"
+      >
+        <span className="flex items-center gap-2 text-brand">
+          <ShoppingBag aria-hidden className="size-4" />
+          {open ? t("checkout.summary.hide") : t("checkout.summary.show")}
+          <ChevronDown
+            aria-hidden
+            className={`size-4 transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
+          />
+        </span>
+        <span className="font-semibold tabular-nums">{formatPKR(quote.grandTotal)}</span>
+      </button>
+
+      <div
+        id="checkout-summary-body"
+        className={`${open ? "flex border-t" : "hidden"} flex-col gap-4 p-5 sm:p-6 lg:flex lg:border-t-0`}
+      >
+        <h2 className="flex items-baseline justify-between gap-2 font-heading text-lg font-semibold">
+          {t("checkout.summary.heading")}
+          <span className="text-sm font-normal text-muted-foreground tabular-nums">
+            {itemCount === 1 ? t("cart.itemCountOne") : t("cart.itemCountMany", { count: itemCount })}
+          </span>
+        </h2>
+
+        <ul className="flex flex-col gap-3" aria-label={t("checkout.summary.items")}>
+          {quote.lines.map((line) => (
+            <li key={line.variantId} className="flex items-start gap-3" data-testid="checkout-line">
+              <span className="relative shrink-0">
+                <ItemThumb image={line.image} className="w-16" sizes="64px" />
+                <span
+                  aria-hidden
+                  className="absolute -top-2 -right-2 flex size-5 items-center justify-center rounded-full bg-primary text-[0.6875rem] font-semibold text-primary-foreground tabular-nums"
+                >
+                  {line.quantity}
+                </span>
+              </span>
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm">
+                <span className="line-clamp-2 font-medium">{line.productName}</span>
+                {line.variantLabel ? <span className="text-xs text-muted-foreground">{line.variantLabel}</span> : null}
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {t("checkout.summary.qtyTimesPrice", { qty: line.quantity, price: formatPKR(line.unitPrice) })}
+                </span>
+                {line.outOfStock ? <span className="text-xs text-destructive">{t("cart.stock.outOfStock")}</span> : null}
+              </div>
+              <span className="text-sm font-medium tabular-nums">{formatPKR(line.lineTotal)}</span>
+            </li>
+          ))}
+        </ul>
+
+        <Separator />
+
+        {/* Coupon code input (div instead of nested form because CheckoutSummary lives inside #checkout-form) */}
+        <div className="flex flex-col gap-2">
+          <label
+            htmlFor="checkout-coupon-input"
+            className="text-xs font-medium tracking-wider text-muted-foreground uppercase"
+          >
+            {t("cart.coupon.label")}
+          </label>
+          <div className="flex gap-2">
+            <Input
+              id="checkout-coupon-input"
+              data-testid="checkout-coupon-input"
+              value={couponInput}
+              onChange={(e) => setCouponInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  applyCoupon();
+                }
+              }}
+              placeholder={t("cart.coupon.placeholder")}
+              maxLength={64}
+              className="min-h-11 flex-1 uppercase placeholder:normal-case lg:h-9 lg:min-h-0"
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              data-testid="checkout-coupon-apply"
+              disabled={refreshing || couponInput.trim().length === 0}
+              onClick={applyCoupon}
+              className="min-h-11 shrink-0 px-4 lg:h-9 lg:min-h-0"
+            >
+              {refreshing && activeCoupon ? t("cart.coupon.applying") : t("cart.coupon.apply")}
+            </Button>
+          </div>
+
+          {quote.appliedCoupon ? (
+            <div
+              data-testid="checkout-coupon-pill"
+              className="inline-flex w-fit items-center gap-1.5 rounded-full bg-brand-soft py-1 ps-3 pe-1.5 text-xs font-medium text-brand-soft-foreground"
+            >
+              <Tag aria-hidden className="size-3.5 shrink-0 text-brand" />
+              <span className="tabular-nums">
+                {quote.appliedCoupon.code} · -{formatPKR(quote.appliedCoupon.discountPaisa)}
+              </span>
+              <button
+                type="button"
+                onClick={onRemoveCoupon}
+                aria-label={t("cart.coupon.remove")}
+                data-testid="checkout-coupon-remove"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-brand-soft-foreground transition-colors hover:bg-brand/15 hover:text-foreground lg:size-6 lg:min-h-0 lg:min-w-0"
+              >
+                <X aria-hidden className="size-3.5" />
+              </button>
+            </div>
+          ) : null}
+
+          {quote.couponError ? (
+            <p role="alert" data-testid="checkout-coupon-error" className="text-xs font-medium text-destructive">
+              {quote.couponError}
+            </p>
+          ) : null}
+        </div>
+
+        <Separator />
+
+        <dl className="flex flex-col gap-2.5">
+          <SummaryRow label={t("cart.summary.subtotal")} testId="checkout-subtotal">
+            {formatPKR(quote.subtotal)}
+          </SummaryRow>
+          {quote.discountTotal > 0 ? (
+            <SummaryRow
+              label={
+                quote.appliedCoupon
+                  ? `${t("cart.summary.discount")} (${quote.appliedCoupon.code})`
+                  : t("cart.summary.discount")
+              }
+              testId="checkout-discount"
+            >
+              <span className="text-brand">-{formatPKR(quote.discountTotal)}</span>
+            </SummaryRow>
+          ) : null}
+          <SummaryRow label={t("cart.summary.delivery")} testId="checkout-delivery">
+            {delivery.isFree ? (
+              <span className="text-success">{t("cart.summary.deliveryFree")}</span>
+            ) : delivery.pendingCity ? (
+              <span className="font-normal text-muted-foreground">{t("checkout.summary.chooseCity")}</span>
+            ) : (
+              formatPKR(delivery.fee)
+            )}
+          </SummaryRow>
+          {!quote.pricesIncludeTax && quote.taxTotal > 0 ? (
+            <SummaryRow label={t("cart.summary.gst")}>{formatPKR(quote.taxTotal)}</SummaryRow>
+          ) : null}
+        </dl>
+
+        <Separator />
+
+        <div className="flex items-baseline justify-between gap-3">
+          <div>
+            <span className="font-semibold">{t("cart.summary.total")}</span>
+            {quote.pricesIncludeTax ? (
+              <p className="text-[11px] text-muted-foreground">
+                {quote.taxTotal > 0
+                  ? t("cart.summary.includesGst", { amount: formatPKR(quote.taxTotal) })
+                  : t("cart.summary.pricesIncludeGst")}
+              </p>
+            ) : null}
+          </div>
+          <span id="checkout-total" className="font-heading text-xl font-bold tabular-nums" data-testid="checkout-total">
+            {formatPKR(quote.grandTotal)}
+          </span>
+        </div>
+
+        <div className="flex items-start gap-2.5 rounded-xl bg-brand-soft p-3.5 text-xs text-brand-soft-foreground">
+          <PackageCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-brand" />
+          <span className="leading-relaxed font-medium">{quote.openParcelText}</span>
+        </div>
+      </div>
+
+      {quoteFailed ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3 text-sm text-destructive sm:px-5"
+        >
+          <span>{t("checkout.error.quote")}</span>
+          <Button type="button" variant="outline" size="sm" className="min-h-11 lg:h-8 lg:min-h-0" onClick={onRetry}>
+            {t("cart.error.retry")}
+          </Button>
+        </div>
+      ) : null}
+    </aside>
+  );
+}
+
+function PlaceOrder({
+  data,
+  refreshing,
   submitting,
   canPlace,
 }: {
   data: CheckoutQuoteResult;
   refreshing: boolean;
-  quoteFailed: boolean;
-  onRetry: () => void;
   submitting: boolean;
   canPlace: boolean;
 }) {
   const { quote } = data;
-  const { delivery } = quote;
   return (
-    <aside
-      aria-label={t("checkout.summary.heading")}
-      aria-busy={refreshing}
-      className="flex h-fit flex-col gap-4 rounded-xl border bg-card p-4 sm:p-5 lg:sticky lg:top-28"
-    >
-      <h2 className="font-heading text-lg font-semibold">{t("checkout.summary.heading")}</h2>
-      <ul className="flex flex-col gap-3" aria-label={t("checkout.summary.items")}>
-        {quote.lines.map((line) => (
-          <li key={line.variantId} className="flex gap-3" data-testid="checkout-line">
-            <ItemThumb image={line.image} className="w-12" sizes="48px" />
-            <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm">
-              <span className="line-clamp-2 font-medium">{line.productName}</span>
-              {line.variantLabel ? <span className="text-muted-foreground">{line.variantLabel}</span> : null}
-              <span className="text-muted-foreground tabular-nums">
-                {t("checkout.summary.qtyTimesPrice", { qty: line.quantity, price: formatPKR(line.unitPrice) })}
-              </span>
-              {line.outOfStock ? <span className="text-destructive">{t("cart.stock.outOfStock")}</span> : null}
-            </div>
-            <span className="text-sm font-medium tabular-nums">{formatPKR(line.lineTotal)}</span>
-          </li>
-        ))}
-      </ul>
-      <Separator />
-      <dl className="flex flex-col gap-2.5">
-        <SummaryRow label={t("cart.summary.subtotal")} testId="checkout-subtotal">
-          {formatPKR(quote.subtotal)}
-        </SummaryRow>
-        {quote.discountTotal > 0 ? (
-          <SummaryRow label={t("cart.summary.discount")}>-{formatPKR(quote.discountTotal)}</SummaryRow>
-        ) : null}
-        <SummaryRow label={t("cart.summary.delivery")} testId="checkout-delivery">
-          {delivery.isFree ? (
-            <span className="text-success">{t("cart.summary.deliveryFree")}</span>
-          ) : delivery.pendingCity ? (
-            <span className="font-normal text-muted-foreground">{t("checkout.summary.chooseCity")}</span>
-          ) : (
-            formatPKR(delivery.fee)
-          )}
-        </SummaryRow>
-        {!quote.pricesIncludeTax && quote.taxTotal > 0 ? (
-          <SummaryRow label={t("cart.summary.gst")}>{formatPKR(quote.taxTotal)}</SummaryRow>
-        ) : null}
-      </dl>
-      <Separator />
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="font-semibold">{t("cart.summary.total")}</span>
-        <span className="text-lg font-semibold tabular-nums" data-testid="checkout-total">
-          {formatPKR(quote.grandTotal)}
-        </span>
-      </div>
-      {quote.pricesIncludeTax ? (
-        <p className="-mt-2 text-xs text-muted-foreground">
-          {quote.taxTotal > 0
-            ? t("cart.summary.includesGst", { amount: formatPKR(quote.taxTotal) })
-            : t("cart.summary.pricesIncludeGst")}
-        </p>
-      ) : null}
-
-      {quoteFailed ? (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-sm text-destructive">
-          <span>{t("checkout.error.quote")}</span>
-          <Button type="button" variant="outline" size="sm" onClick={onRetry}>
-            {t("cart.error.retry")}
-          </Button>
-        </div>
-      ) : null}
-
-      <Button type="submit" size="lg" className="w-full" disabled={!canPlace || submitting || refreshing}>
-        {submitting ? <Spinner /> : null}
-        {submitting ? t("checkout.placing") : t("checkout.placeOrder")}
-      </Button>
-      {!quote.canCheckout ? (
-        <p className="text-xs text-destructive">{t("checkout.error.cantCheckout")}</p>
-      ) : null}
-
-      <p className="flex items-start gap-2 text-xs text-muted-foreground">
-        <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
+    <div className="flex flex-col gap-3">
+      <p className="text-xs text-muted-foreground">
         <span>
           {t("checkout.legal.prefix")}{" "}
-          <Link href={routes.page("terms-and-conditions")} className="underline underline-offset-2 hover:text-foreground">
+          <Link href={routes.page("terms-and-conditions")} className="text-foreground underline underline-offset-2 hover:text-brand">
             {t("nav.termsConditions")}
           </Link>
           {", "}
-          <Link href={routes.page("privacy-policy")} className="underline underline-offset-2 hover:text-foreground">
+          <Link href={routes.page("privacy-policy")} className="text-foreground underline underline-offset-2 hover:text-brand">
             {t("nav.privacyPolicy")}
           </Link>
           {` ${t("checkout.legal.and")} `}
-          <Link href={routes.page("return-exchange-policy")} className="underline underline-offset-2 hover:text-foreground">
+          <Link
+            href={routes.page("return-exchange-policy")}
+            className="text-foreground underline underline-offset-2 hover:text-brand"
+          >
             {t("checkout.legal.returns")}
           </Link>
           .
         </span>
       </p>
-    </aside>
+      {/* Accessible name stays "Place order"; total is announced via aria-describedby. */}
+      <Button
+        type="submit"
+        size="lg"
+        className="h-12 w-full rounded-xl text-base lg:h-12"
+        disabled={!canPlace || submitting || refreshing}
+        aria-describedby="checkout-total"
+      >
+        {submitting ? <Spinner /> : null}
+        {submitting ? t("checkout.placing") : t("checkout.placeOrder")}
+        {submitting ? null : (
+          <span aria-hidden className="flex items-center gap-1.5 tabular-nums">
+            {` — ${formatPKR(quote.grandTotal)}`}
+            <ArrowRight className="size-4" />
+          </span>
+        )}
+      </Button>
+      {!quote.canCheckout ? <p className="text-xs text-destructive">{t("checkout.error.cantCheckout")}</p> : null}
+    </div>
   );
 }
 
 function EmptyCheckout() {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-12 text-center">
+    <div className="flex flex-col items-center gap-3 rounded-xl bg-surface px-6 py-12 text-center">
       <span className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
         <ShoppingBag aria-hidden className="size-6" />
       </span>
       <h2 className="font-heading text-lg font-semibold">{t("checkout.empty.title")}</h2>
       <p className="max-w-sm text-sm text-muted-foreground">{t("checkout.empty.body")}</p>
       <div className="mt-2 flex flex-wrap justify-center gap-2">
-        <Button asChild>
+        <Button asChild className="min-h-11">
           <Link href="/">{t("cart.empty.cta")}</Link>
         </Button>
-        <Button asChild variant="outline">
+        <Button asChild variant="outline" className="min-h-11">
           <Link href={routes.recentOrders}>{t("orders.ui.navMyOrders")}</Link>
         </Button>
       </div>
@@ -685,10 +1176,10 @@ function QuoteFailed({ onRetry }: { onRetry: () => void }) {
   return (
     <div
       role="alert"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/40 bg-destructive-soft p-5 text-destructive-soft-foreground"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-destructive-soft p-5 text-destructive-soft-foreground"
     >
       <p className="text-sm font-medium">{t("checkout.error.quote")}</p>
-      <Button type="button" variant="outline" onClick={onRetry}>
+      <Button type="button" variant="outline" className="min-h-11 lg:h-9 lg:min-h-0" onClick={onRetry}>
         {t("cart.error.retry")}
       </Button>
     </div>
@@ -697,10 +1188,10 @@ function QuoteFailed({ onRetry }: { onRetry: () => void }) {
 
 export function CheckoutSkeleton() {
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-8" aria-hidden>
-      <div className="flex flex-col gap-6">
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-10" aria-hidden>
+      <div className="flex flex-col gap-6 lg:col-span-8">
         {[3, 3, 1].map((rows, i) => (
-          <div key={i} className="flex flex-col gap-4 rounded-xl border bg-card p-4 sm:p-5">
+          <div key={i} className="flex flex-col gap-4 rounded-xl bg-card p-5 shadow-card sm:p-6">
             <Skeleton className="h-5 w-40" />
             {Array.from({ length: rows }, (_, j) => (
               <div key={j} className="flex flex-col gap-2">
@@ -711,11 +1202,11 @@ export function CheckoutSkeleton() {
           </div>
         ))}
       </div>
-      <div className="flex h-fit flex-col gap-3 rounded-xl border bg-card p-5">
+      <div className="flex h-fit flex-col gap-3 rounded-xl bg-card p-5 shadow-card sm:p-6 lg:col-span-4">
         <Skeleton className="h-5 w-32" />
         {[0, 1].map((i) => (
           <div key={i} className="flex gap-3">
-            <Skeleton className="aspect-[4/5] w-12 rounded-lg" />
+            <Skeleton className="aspect-[4/5] w-14 rounded-lg" />
             <div className="flex flex-1 flex-col gap-2">
               <Skeleton className="h-4 w-3/4" />
               <Skeleton className="h-3 w-1/3" />
@@ -725,7 +1216,7 @@ export function CheckoutSkeleton() {
         <Skeleton className="h-4 w-full" />
         <Skeleton className="h-4 w-full" />
         <Skeleton className="h-6 w-full" />
-        <Skeleton className="h-12 w-full lg:h-10" />
+        <Skeleton className="h-12 w-full" />
       </div>
     </div>
   );

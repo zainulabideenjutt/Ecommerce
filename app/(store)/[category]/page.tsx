@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CategoryListing } from "@/components/store/catalog/category-listing";
+import { parseStorefrontProductQuery } from "@/components/store/catalog/catalog-url";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -15,9 +16,9 @@ import { getDb } from "@/server/db/client";
 import {
   getPublicCategoryBySlug,
   getStorefrontFacets,
+  listPublicCategories,
   listStorefrontProducts,
 } from "@/server/services/storefront-catalog";
-import { storefrontProductQuerySchema, type StorefrontProductQuery } from "@/shared/storefront";
 
 export const dynamic = "force-dynamic";
 
@@ -47,37 +48,26 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
   const category = getPublicCategoryBySlug(db, categorySlug);
   if (!category) notFound();
 
-  const parsed = storefrontProductQuerySchema.safeParse({
-    ...rawSearchParams,
-    category: category.slug,
-  });
+  const query = parseStorefrontProductQuery(rawSearchParams, category.slug);
 
-  const query: StorefrontProductQuery = parsed.success
-    ? parsed.data
-    : {
-        category: category.slug,
-        sort: "newest",
-        page: 1,
-        limit: 12,
-      };
-
+  const categories = listPublicCategories(db);
   const initialList = listStorefrontProducts(db, query);
   const initialFacets = getStorefrontFacets(db, {
     category: category.slug,
     brand: query.brand,
     size: query.size,
     color: query.color,
-    min: query.min,
-    max: query.max,
+    min: query.min ?? query.minPrice,
+    max: query.max ?? query.maxPrice,
     inStock: query.inStock,
     onSale: query.onSale,
     featured: query.featured,
   });
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:py-8">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-4 sm:px-6 lg:px-12 lg:py-6">
       <Breadcrumb aria-label={t("catalog.breadcrumbLabel")}>
-        <BreadcrumbList>
+        <BreadcrumbList className="text-xs">
           <BreadcrumbItem>
             <BreadcrumbLink asChild>
               <Link href="/">{t("nav.home")}</Link>
@@ -85,7 +75,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
           </BreadcrumbItem>
           {category.parent ? (
             <>
-              <BreadcrumbSeparator />
+              <BreadcrumbSeparator>/</BreadcrumbSeparator>
               <BreadcrumbItem>
                 <BreadcrumbLink asChild>
                   <Link href={`/${category.parent.slug}`}>{category.parent.name}</Link>
@@ -93,33 +83,29 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
               </BreadcrumbItem>
             </>
           ) : null}
-          <BreadcrumbSeparator />
+          <BreadcrumbSeparator>/</BreadcrumbSeparator>
           <BreadcrumbItem>
             <BreadcrumbPage>{category.name}</BreadcrumbPage>
           </BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>
 
-      <header className="flex flex-col gap-1.5">
-        <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-          {category.name}
-        </h1>
-        {category.metaDescription ? (
-          <p className="max-w-2xl text-sm text-muted-foreground">{category.metaDescription}</p>
-        ) : null}
-      </header>
-
       <CategoryListing
+        title={category.name}
+        description={category.metaDescription}
         category={category}
+        categoryTree={categories}
         initialList={initialList}
         initialFacets={initialFacets}
         initialParams={{
           brand: query.brand ?? [],
           size: query.size ?? [],
           color: query.color ?? [],
-          min: query.min,
-          max: query.max,
+          min: query.min ?? query.minPrice,
+          max: query.max ?? query.maxPrice,
           inStock: Boolean(query.inStock),
+          onSale: Boolean(query.onSale),
+          featured: Boolean(query.featured),
           sort: query.sort,
         }}
       />

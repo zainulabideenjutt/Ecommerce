@@ -30,7 +30,7 @@ export default function ContactPage() {
       </div>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <ContactForm />
-        <aside aria-labelledby="contact-other" className="flex flex-col gap-4 rounded-xl border bg-muted/40 p-4 sm:p-5">
+        <aside aria-labelledby="contact-other" className="flex flex-col gap-4 rounded-xl bg-surface p-4 sm:p-5">
           <h2 id="contact-other" className="font-semibold">{t("content.ui.store.otherWays")}</h2>
           {store.whatsappUrl ? (
             <div className="flex flex-col gap-2">

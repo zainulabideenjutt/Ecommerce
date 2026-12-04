@@ -20,7 +20,7 @@ export default async function EditTeamMemberPage({ params }: { params: Promise<{
 
   return (
     <>
-      <BackBar href="/admin/users" label="Back to team" crumbs={[{ label: "Team", href: "/admin/users" }, { label: member.name }]} />
+      <BackBar href="/admin/users" label="Back to team" />
       <PageHeader
         title={member.name}
         description={

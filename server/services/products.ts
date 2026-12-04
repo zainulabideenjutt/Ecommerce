@@ -165,6 +165,9 @@ export function listProducts(conn: Conn, query: z.output<typeof productListQuery
       totalStock: products.totalStock,
       categoryId: products.categoryId,
       categoryName: categories.name,
+      parentCategoryName: sql<string | null>`(select parent.name from ${categories} as parent where parent.id = ${categories}.parent_id)`,
+      // The first active variant's SKU stands for the product in the admin list.
+      sku: sql<string | null>`(select ${productVariants.sku} from ${productVariants} where ${productVariants.productId} = ${products.id} and ${productVariants.isActive} = 1 order by ${productVariants.id} limit 1)`,
       variantCount: sql<number>`(select count(*) from ${productVariants} where ${productVariants.productId} = ${products.id} and ${productVariants.isActive} = 1)`.mapWith(Number),
       updatedAt: products.updatedAt,
       thumbKey: sql<string | null>`(select ${productImages.storageKey} from ${productImages} where ${productImages.productId} = ${products.id} and ${productImages.status} = 'ready' order by ${productImages.sortOrder}, ${productImages.id} limit 1)`,
