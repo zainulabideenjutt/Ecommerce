@@ -34,6 +34,14 @@ type Values = {
 };
 
 const blank = (v: string) => (v.trim() === "" ? null : v.trim());
+
+const CURRENCY_HINTS = {
+  "Rs.": "settings.ui.store.currency.dot",
+  Rs: "settings.ui.store.currency.noDot",
+  PKR: "settings.ui.store.currency.code",
+  "₨": "settings.ui.store.currency.sign",
+} as const satisfies Record<CurrencyFormat, string>;
+
 function toPatch(v: Values) {
   return {
     name: v.name,
@@ -234,8 +242,14 @@ export function StoreSettingsForm({ settings }: { settings: StoreSettings }) {
                         htmlFor={id}
                         className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border p-3 has-data-checked:border-primary has-data-checked:bg-primary/5"
                       >
-                        <RadioGroupItem id={id} value={f} aria-label={`${f} 1,499`} />
-                        <span className="font-medium tabular-nums">{f} 1,499</span>
+                        <RadioGroupItem id={id} value={f} aria-label={`${f} 1,499`} aria-describedby={`${id}-hint`} />
+                        <span className="flex flex-col">
+                          <span className="font-medium tabular-nums">{f} 1,499</span>
+                          {/* "Rs.", "Rs" and "₨" look almost alike, so each one says what it is. */}
+                          <span id={`${id}-hint`} className="text-xs text-muted-foreground">
+                            {t(CURRENCY_HINTS[f])}
+                          </span>
+                        </span>
                       </label>
                     );
                   })}
