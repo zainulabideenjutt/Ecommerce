@@ -15,18 +15,23 @@ import { FieldGroup } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import type { AttributeWithValues } from "@/server/services/taxonomy";
-import { attributeFormSchema, attributeValueInputSchema, type AttributeKind } from "@/shared/catalog";
+import { attributeFormSchema, type AttributeKind } from "@/shared/catalog";
+import { AttributeUsageCard, AttributeValuesCard } from "./attribute-values-editor";
 import { schemaValidator, useFormErrors } from "./use-form-errors";
 
-type Value = AttributeWithValues["values"][number];
+// FR-A2.6: add / edit an option type. Edit shows Details, the Values list and
+// "Where it's used" (Stitch "Admin Edit Colour (Dark)"). Details save with the
+// bottom bar; value changes save straight away.
 
 const kindOptions = [
   { value: "size", label: "Size" },
-  { value: "color", label: "Colour (with a swatch)" },
+  { value: "color", label: "Colour with a swatch" },
   { value: "other", label: "Other (e.g. Fit, Material)" },
 ];
 
-export function DeleteAttributeButton({ id, name }: { id: number; name: string }) {
+const FORM_ID = "attribute-details-form";
+
+export function DeleteAttributeButton({ id, name, inUse }: { id: number; name: string; inUse: boolean }) {
   const router = useRouter();
   return (
     <ConfirmDialog
@@ -37,7 +42,11 @@ export function DeleteAttributeButton({ id, name }: { id: number; name: string }
         </Button>
       }
       title={`Delete ${name}?`}
-      description="This removes the option type and all its values. It can't be deleted while products use it."
+      description={
+        inUse
+          ? `Products use ${name}, so it can't be deleted. Remove it from those products first.`
+          : "This removes the option type and all its values."
+      }
       confirmLabel={`Delete ${name}`}
       pendingLabel="Deleting…"
       danger
@@ -69,60 +78,89 @@ export function AttributeForm({ attribute }: { attribute?: AttributeWithValues }
         if (attribute) {
           await adminFetch(`/attributes/${attribute.id}`, { method: "PATCH", json: body });
           toast.success("Option type saved");
+          router.refresh();
         } else {
-          await adminFetch("/attributes", { json: body });
-          toast.success(`${value.name} added`);
+          // Straight on to its page, where its values are added.
+          const created = await adminFetch<{ id: number }>("/attributes", { json: body });
+          toast.success(`${value.name} added. Now add its values.`);
+          router.push(`/admin/attributes/${created.id}`);
         }
-        router.push("/admin/attributes");
-        router.refresh();
       } catch (e) {
         errors.fromError(e);
       }
     },
   });
 
-  return (
-    <form
-      noValidate
-      onSubmit={(e) => {
-        e.preventDefault();
-        void form.handleSubmit();
-      }}
-      className="flex flex-col gap-6"
-    >
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Details</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
+  const details = (
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          <h2>Details</h2>
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <form
+          id={FORM_ID}
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            void form.handleSubmit();
+          }}
+        >
           <FieldGroup>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <form.Field name="name">
-                {(field) => (
-                  <FormField id="attr-name" label="Name" hint="Shoppers see this, e.g. Size or Colour." errors={errors.errorsFor("name", field.state.meta.errors)}>
-                    <Input id="attr-name" autoComplete="off" value={field.state.value} onChange={(e) => field.handleChange(e.target.value)} />
-                  </FormField>
-                )}
-              </form.Field>
-              <form.Field name="kind">
-                {(field) => (
-                  <OptionSelect
-                    id="sel-type"
-                    label="Type"
-                    options={kindOptions}
-                    value={field.state.value}
-                    onValueChange={(v) => v && field.handleChange(v as AttributeKind)}
-                  />
-                )}
-              </form.Field>
-            </div>
+            <form.Field name="name">
+              {(field) => (
+                <FormField id="attr-name" label="Name" hint="Shoppers see this on the product page, e.g. Size or Colour." errors={errors.errorsFor("name", field.state.meta.errors)}>
+                  <Input id="attr-name" autoComplete="off" value={field.state.value} onChange={(e) => field.handleChange(e.target.value)} />
+                </FormField>
+              )}
+            </form.Field>
+            <form.Field name="kind">
+              {(field) => (
+                <OptionSelect
+                  id="sel-type"
+                  label="Type"
+                  options={kindOptions}
+                  value={field.state.value}
+                  onValueChange={(v) => v && field.handleChange(v as AttributeKind)}
+                />
+              )}
+            </form.Field>
+            <form.Field name="slug">
+              {(field) => (
+                <FormField
+                  id="attr-slug"
+                  label="URL name"
+                  hint={`Used in shop filters, e.g. ?${field.state.value || "color"}=${attribute?.values[0]?.slug ?? "navy"}. Leave empty to make one from the name.`}
+                  errors={errors.errorsFor("slug", field.state.meta.errors)}
+                >
+                  <Input id="attr-slug" autoComplete="off" value={field.state.value} onChange={(e) => field.handleChange(e.target.value)} />
+                </FormField>
+              )}
+            </form.Field>
           </FieldGroup>
-        </CardContent>
-      </Card>
+        </form>
+      </CardContent>
+    </Card>
+  );
 
-      <div className="sticky bottom-0 z-20 -mx-4 bg-card shadow-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:bottom-4 md:mx-0 md:rounded-xl">
+  return (
+    <div className="flex flex-col gap-6">
+      {attribute ? (
+        <div className="grid gap-6 lg:grid-cols-12">
+          <div className="flex min-w-0 flex-col gap-6 lg:col-span-8">
+            {details}
+            <AttributeValuesCard attribute={attribute} />
+          </div>
+          <aside className="min-w-0 lg:col-span-4">
+            <AttributeUsageCard attribute={attribute} />
+          </aside>
+        </div>
+      ) : (
+        details
+      )}
+
+      <div className="sticky bottom-0 z-20 -mx-4 border-t bg-background/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur md:bottom-4 md:mx-0 md:rounded-xl md:border">
         <div className="flex items-center justify-between gap-3">
           <p role={errors.formError ? "alert" : undefined} className={errors.formError ? "text-sm text-destructive" : "hidden text-sm text-muted-foreground sm:block"}>
             {errors.formError ?? (attribute ? "Changes are kept only after you save." : "Add the option type, then add its values.")}
@@ -133,7 +171,7 @@ export function AttributeForm({ attribute }: { attribute?: AttributeWithValues }
             </Button>
             <form.Subscribe selector={(s) => s.isSubmitting}>
               {(isSubmitting) => (
-                <Button type="submit" disabled={isSubmitting}>
+                <Button type="submit" form={FORM_ID} disabled={isSubmitting}>
                   {isSubmitting ? <Spinner /> : null}
                   {isSubmitting ? "Saving…" : attribute ? "Save changes" : "Add option type"}
                 </Button>
@@ -142,133 +180,6 @@ export function AttributeForm({ attribute }: { attribute?: AttributeWithValues }
           </div>
         </div>
       </div>
-    </form>
-  );
-}
-
-export function DeleteAttributeValueButton({ attributeId, valueId, label }: { attributeId: number; valueId: number; label: string }) {
-  const router = useRouter();
-  return (
-    <ConfirmDialog
-      trigger={
-        <Button type="button" variant="outline" className="text-destructive hover:text-destructive">
-          <Trash2 aria-hidden />
-          Delete
-        </Button>
-      }
-      title={`Delete ${label}?`}
-      description="It can't be deleted while product variants use it."
-      confirmLabel="Delete"
-      pendingLabel="Deleting…"
-      danger
-      onConfirm={async () => {
-        await adminFetch(`/attributes/${attributeId}/values/${valueId}`, { method: "DELETE" });
-        toast.success(`${label} deleted`);
-        router.push("/admin/attributes");
-        router.refresh();
-      }}
-    />
-  );
-}
-
-export function AttributeValueForm({ attribute, value }: { attribute: AttributeWithValues; value: Value }) {
-  const router = useRouter();
-  const errors = useFormErrors();
-  const isColour = attribute.kind === "color";
-
-  const form = useForm({
-    defaultValues: {
-      value: value.value,
-      colorHex: value.colorHex ?? (isColour ? "#000000" : null),
-      sortOrder: value.sortOrder,
-    },
-    validators: { onSubmit: schemaValidator(attributeValueInputSchema) },
-    onSubmit: async ({ value: v }) => {
-      errors.reset();
-      try {
-        await adminFetch(`/attributes/${attribute.id}/values/${value.id}`, { method: "PATCH", json: v });
-        toast.success("Option saved");
-        router.push("/admin/attributes");
-        router.refresh();
-      } catch (e) {
-        errors.fromError(e);
-      }
-    },
-  });
-
-  return (
-    <form
-      noValidate
-      onSubmit={(e) => {
-        e.preventDefault();
-        void form.handleSubmit();
-      }}
-      className="flex flex-col gap-6"
-    >
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Details</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <FieldGroup>
-            <div className={isColour ? "grid gap-4 sm:grid-cols-2" : "flex flex-col gap-4"}>
-              <form.Field name="value">
-                {(field) => (
-                  <FormField
-                    id="val-name"
-                    label="Name"
-                    hint={attribute.kind === "size" ? "e.g. M, L, 32" : isColour ? "e.g. Black, Navy" : undefined}
-                    errors={errors.errorsFor("value", field.state.meta.errors)}
-                  >
-                    <Input id="val-name" autoComplete="off" value={field.state.value} onChange={(e) => field.handleChange(e.target.value)} />
-                  </FormField>
-                )}
-              </form.Field>
-              {isColour ? (
-                <form.Field name="colorHex">
-                  {(field) => (
-                    <FormField id="val-hex" label="Swatch colour" hint="A hex code like #1F2A44." errors={errors.errorsFor("colorHex", field.state.meta.errors)}>
-                      <div className="flex items-center gap-3">
-                        <input
-                          type="color"
-                          aria-label="Pick a swatch colour"
-                          value={/^#[0-9a-f]{6}$/i.test(field.state.value ?? "") ? field.state.value! : "#000000"}
-                          onChange={(e) => field.handleChange(e.target.value.toUpperCase())}
-                          className="size-11 shrink-0 cursor-pointer rounded-lg border bg-background p-1 lg:size-9"
-                        />
-                        <Input id="val-hex" autoComplete="off" autoCapitalize="none" value={field.state.value ?? ""} onChange={(e) => field.handleChange(e.target.value)} />
-                      </div>
-                    </FormField>
-                  )}
-                </form.Field>
-              ) : null}
-            </div>
-          </FieldGroup>
-        </CardContent>
-      </Card>
-
-      <div className="sticky bottom-0 z-20 -mx-4 bg-card shadow-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:bottom-4 md:mx-0 md:rounded-xl">
-        <div className="flex items-center justify-between gap-3">
-          <p role={errors.formError ? "alert" : undefined} className={errors.formError ? "text-sm text-destructive" : "hidden text-sm text-muted-foreground sm:block"}>
-            {errors.formError ?? "Changes are kept only after you save."}
-          </p>
-          <div className="ms-auto flex items-center gap-2">
-            <Button type="button" variant="outline" asChild>
-              <Link href="/admin/attributes">Cancel</Link>
-            </Button>
-            <form.Subscribe selector={(s) => s.isSubmitting}>
-              {(isSubmitting) => (
-                <Button type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? <Spinner /> : null}
-                  {isSubmitting ? "Saving…" : "Save changes"}
-                </Button>
-              )}
-            </form.Subscribe>
-          </div>
-        </div>
-      </div>
-    </form>
+    </div>
   );
 }

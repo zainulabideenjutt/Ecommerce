@@ -1,3 +1,4 @@
+import { can } from "@/shared/permissions";
 import type { Metadata } from "next";
 import { NoAccess, PageHeader } from "@/components/admin/admin-shell";
 import { MessageInbox, MessageTabs } from "@/components/admin/content/message-inbox";
@@ -14,7 +15,7 @@ type Props = { searchParams: Promise<Record<string, string | string[] | undefine
 // FR-11.1: messages sent from the /contact form.
 export default async function MessagesPage({ searchParams }: Props) {
   const staff = await requireStaffPage();
-  if (staff.role !== "admin") return <NoAccess />;
+  if (!can(staff, "content.messages")) return <NoAccess />;
   const sp = await searchParams;
   const unreadOnly = sp.unread === "1";
   const pageNum = Math.max(1, Number.parseInt(typeof sp.page === "string" ? sp.page : "1", 10) || 1);

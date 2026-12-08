@@ -1,3 +1,4 @@
+import { can } from "@/shared/permissions";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { NoAccess, PageHeader } from "@/components/admin/admin-shell";
@@ -13,7 +14,7 @@ export const metadata: Metadata = { title: "Edit banner" };
 
 export default async function EditBannerPage({ params }: { params: Promise<{ id: string }> }) {
   const staff = await requireStaffPage();
-  if (staff.role !== "admin") return <NoAccess />;
+  if (!can(staff, "marketing.storefront")) return <NoAccess />;
 
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
@@ -29,7 +30,7 @@ export default async function EditBannerPage({ params }: { params: Promise<{ id:
   return (
     <>
       <BackBar
-        href="/admin/banners"
+        href="/admin/home-sections"
         label={t("admin.banners.back")}
       />
       <PageHeader

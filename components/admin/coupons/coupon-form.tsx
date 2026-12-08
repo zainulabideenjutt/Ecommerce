@@ -33,10 +33,12 @@ export function DeleteCouponButton({
   id,
   code,
   usedCount,
+  listHref = "/admin/coupons",
 }: {
   id: number;
   code: string;
   usedCount: number;
+  listHref?: string;
 }) {
   const router = useRouter();
   return (
@@ -64,7 +66,7 @@ export function DeleteCouponButton({
       onConfirm={async () => {
         await adminFetch(`/coupons/${id}`, { method: "DELETE" });
         toast.success(t("admin.coupons.deleted"));
-        router.push("/admin/coupons");
+        router.push(listHref);
         router.refresh();
       }}
     />
@@ -75,10 +77,13 @@ export function CouponForm({
   coupon,
   categories,
   products,
+  listHref = "/admin/coupons",
 }: {
   coupon?: AdminCouponDetail;
   categories: TargetOption[];
   products: TargetOption[];
+  /** Where Save, Cancel and Delete return to. */
+  listHref?: string;
 }) {
   const router = useRouter();
   const errors = useFormErrors();
@@ -104,7 +109,7 @@ export function CouponForm({
             json: payload,
           });
           toast.success(t("admin.coupons.created"));
-          router.push("/admin/coupons");
+          router.push(listHref);
           router.refresh();
         }
       } catch (err) {
@@ -493,7 +498,7 @@ export function CouponForm({
               formError={errors.formError ?? clientFormError}
               dirty={dirty}
               idleText={t("content.ui.unsavedHint")}
-              cancelHref="/admin/coupons"
+              cancelHref={listHref}
               submit={
                 <Button type="submit" disabled={submitting}>
                   {submitting ? <Spinner /> : null}

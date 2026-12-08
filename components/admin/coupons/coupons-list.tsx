@@ -37,7 +37,8 @@ function CouponStatusBadge({ status }: { status: CouponStatus }) {
   );
 }
 
-export function CouponsList({ coupons }: { coupons: AdminCouponRow[] }) {
+export function CouponsList({ coupons, fromSettings = false }: { coupons: AdminCouponRow[]; fromSettings?: boolean }) {
+  const from = fromSettings ? "?from=settings" : "";
   const columns = helper.columns([
     helper.accessor("code", {
       header: t("admin.coupons.col.code"),
@@ -45,7 +46,7 @@ export function CouponsList({ coupons }: { coupons: AdminCouponRow[] }) {
         const c = info.row.original;
         return (
           <Link
-            href={`/admin/coupons/${c.id}`}
+            href={`/admin/coupons/${c.id}${from}`}
             className="font-mono font-semibold text-foreground underline-offset-4 hover:underline"
           >
             {c.code}
@@ -138,7 +139,7 @@ export function CouponsList({ coupons }: { coupons: AdminCouponRow[] }) {
         </EmptyHeader>
         <EmptyContent>
           <Button asChild>
-            <Link href="/admin/coupons/new">
+            <Link href={`/admin/coupons/new${from}`}>
               <Plus aria-hidden />
               {t("admin.coupons.new")}
             </Link>
@@ -160,7 +161,7 @@ export function CouponsList({ coupons }: { coupons: AdminCouponRow[] }) {
         {coupons.map((c) => (
           <li key={c.id} data-testid={`coupon-card-${c.id}`}>
             <Link
-              href={`/admin/coupons/${c.id}`}
+              href={`/admin/coupons/${c.id}${from}`}
               className="flex min-h-11 flex-col gap-2 rounded-xl bg-card shadow-card p-3.5 transition-colors hover:bg-surface"
             >
               <div className="flex items-center justify-between gap-2">

@@ -33,6 +33,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { t, type MessageKey } from "@/i18n";
+import { useCloseOnBack } from "@/client/use-close-on-back";
 import { cn } from "@/lib/utils";
 import { formatPKR } from "@/shared/money";
 import {
@@ -47,14 +48,15 @@ import {
   buildCatalogApiParams,
   buildCatalogBrowserUrl,
   countActiveCatalogFilters,
+  parseStorefrontProductQuery,
+  toCatalogListingParams,
   toggleSlug,
+  toRawSearchParams,
+  type CatalogListingParams,
 } from "./catalog-url";
 import { FilterPanel, type ActiveCatalogFilters } from "./filter-panel";
 
-export interface CategoryListingInitialParams extends ActiveCatalogFilters {
-  category?: string;
-  sort: ProductSortOption;
-}
+export type CategoryListingInitialParams = CatalogListingParams;
 
 export interface CategoryListingProps {
   title: string;
@@ -122,34 +124,14 @@ export function CategoryListing({
   const [isUpdating, setIsUpdating] = React.useState(false);
   const [isLoadingMore, setIsLoadingMore] = React.useState(false);
   const [mobileSheetOpen, setMobileSheetOpen] = React.useState(false);
+  useCloseOnBack(mobileSheetOpen, () => setMobileSheetOpen(false));
   const [tabletSidebarOpen, setTabletSidebarOpen] = React.useState(false);
 
   const abortRef = React.useRef<AbortController | null>(null);
-  const currentKey = serializeListingKey(fixedCategorySlug, initialParams);
-  const prevKeyRef = React.useRef(currentKey);
-
-  // Sync state when navigating between categories or `/shop?...` query links.
-  React.useEffect(() => {
-    if (prevKeyRef.current === currentKey) return;
-    prevKeyRef.current = currentKey;
-    abortRef.current?.abort();
-    setList(initialList);
-    setFacets(initialFacets);
-    setSelectedCategory(fixedCategorySlug ? undefined : initialParams.category);
-    setFilters({
-      brand: initialParams.brand,
-      size: initialParams.size,
-      color: initialParams.color,
-      min: initialParams.min,
-      max: initialParams.max,
-      inStock: initialParams.inStock,
-      onSale: initialParams.onSale,
-      featured: initialParams.featured,
-    });
-    setSort(initialParams.sort);
-    setIsUpdating(false);
-    setIsLoadingMore(false);
-  }, [currentKey, fixedCategorySlug, initialList, initialFacets, initialParams]);
+  const serverKey = serializeListingKey(fixedCategorySlug, initialParams);
+  const prevServerKeyRef = React.useRef(serverKey);
+  // Which params the list on screen belongs to.
+  const shownKeyRef = React.useRef(serverKey);
 
   React.useEffect(() => {
     return () => {
@@ -181,6 +163,11 @@ export function CategoryListing({
       setFilters(nextFilters);
       setSort(nextSort);
       setIsUpdating(true);
+      shownKeyRef.current = serializeListingKey(fixedCategorySlug, {
+        ...nextFilters,
+        category: fixedCategorySlug ? undefined : nextSelectedCategory,
+        sort: nextSort,
+      });
 
       if (typeof window !== "undefined") {
         window.history.replaceState(
@@ -234,6 +221,45 @@ export function CategoryListing({
     },
     [fixedCategorySlug, list.limit],
   );
+
+  // A link to another category or `/shop?…` brings new server props: show them.
+  React.useEffect(() => {
+    if (prevServerKeyRef.current === serverKey) return;
+    prevServerKeyRef.current = serverKey;
+    shownKeyRef.current = serverKey;
+    abortRef.current?.abort();
+    setList(initialList);
+    setFacets(initialFacets);
+    setSelectedCategory(fixedCategorySlug ? undefined : initialParams.category);
+    setFilters({
+      brand: initialParams.brand,
+      size: initialParams.size,
+      color: initialParams.color,
+      min: initialParams.min,
+      max: initialParams.max,
+      inStock: initialParams.inStock,
+      onSale: initialParams.onSale,
+      featured: initialParams.featured,
+    });
+    setSort(initialParams.sort);
+    setIsUpdating(false);
+    setIsLoadingMore(false);
+  }, [serverKey, fixedCategorySlug, initialList, initialFacets, initialParams]);
+
+  // The URL is the source of truth: filters picked here are written to it (replaceState), and
+  // Back/Forward can restore this page as the server first rendered it, before those filters.
+  // So on mount, if the address bar asks for something else, load that.
+  React.useEffect(() => {
+    const urlParams = toCatalogListingParams(
+      parseStorefrontProductQuery(toRawSearchParams(new URLSearchParams(window.location.search)), fixedCategorySlug),
+      fixedCategorySlug,
+    );
+    if (serializeListingKey(fixedCategorySlug, urlParams) === shownKeyRef.current) return;
+    const { category: urlCategory, sort: urlSort, ...urlFilters } = urlParams;
+    void fetchUpdatedListing(urlCategory, urlFilters, urlSort);
+    // Mount only: later URL changes come from this component or bring new server props.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleLoadMore = async () => {
     if (isLoadingMore || !list.hasMore) return;

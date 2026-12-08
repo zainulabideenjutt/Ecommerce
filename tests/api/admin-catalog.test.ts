@@ -164,6 +164,40 @@ describe("admin catalog API — taxonomy and products", () => {
     expect((await call(admin, "DELETE", `/attributes/${size.id}`)).status).toBe(204);
   });
 
+  it("counts products using each value and reorders values (FR-A2.2)", async () => {
+    const cat = await json(await call(admin, "POST", "/categories", { name: "Men" }), 201);
+    const opt = await options();
+    await json(
+      await call(admin, "POST", "/products", {
+        name: "Counted Tracksuit",
+        categoryId: cat.id,
+        price: 100000,
+        variants: [
+          { sku: "CT-M-BLK", optionValueIds: [opt.size.M, opt.colour.Black], stock: 1 },
+          { sku: "CT-L-BLK", optionValueIds: [opt.size.L, opt.colour.Black], stock: 1 },
+        ],
+      }),
+      201,
+    );
+    const { attributes } = await json(await call(admin, "GET", "/attributes"), 200);
+    const size = attributes.find((a: any) => a.slug === "size");
+    const colour = attributes.find((a: any) => a.slug === "colour");
+    expect([size.productCount, size.variantCount]).toEqual([1, 2]);
+    expect(colour.values.find((v: any) => v.value === "Black")).toMatchObject({ productCount: 1, variantCount: 2 });
+    expect(size.values.find((v: any) => v.value === "M")).toMatchObject({ productCount: 1, variantCount: 1 });
+    expect(size.values.find((v: any) => v.value === "S")).toMatchObject({ productCount: 0, variantCount: 0 });
+
+    const reversed = size.values.map((v: any) => v.id).reverse();
+    const saved = await json(await call(admin, "PATCH", `/attributes/${size.id}/values-order`, { ids: reversed }), 200);
+    expect(saved.values.map((v: any) => v.id)).toEqual(reversed);
+    // A list that doesn't match the option type's values is refused.
+    const partial = await json(await call(admin, "PATCH", `/attributes/${size.id}/values-order`, { ids: reversed.slice(1) }), 422);
+    expect(partial.error.code).toBe("VALIDATION_ERROR");
+    await createUser("staff");
+    const staffCookie = await signIn("staff@zainwear.test");
+    expect((await call(staffCookie, "PATCH", `/attributes/${size.id}/values-order`, { ids: reversed })).status).toBe(403);
+  });
+
   it("404 with the standard error shape for a missing product", async () => {
     const body = await json(await call(admin, "GET", "/products/9999"), 404);
     expect(body).toEqual({ error: { code: "NOT_FOUND", message: "That product doesn't exist." } });

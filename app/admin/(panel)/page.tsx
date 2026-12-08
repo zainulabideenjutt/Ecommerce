@@ -1,3 +1,7 @@
+import { redirect } from "next/navigation";
+import { NoAccess } from "@/components/admin/admin-shell";
+import { firstAllowedHref } from "@/components/admin/admin-nav";
+import { can, type Permission } from "@/shared/permissions";
 import type { Metadata } from "next";
 import Link from "next/link";
 import ArrowRight from "lucide-react/icons/arrow-right";
@@ -32,24 +36,31 @@ const quickLinks: Array<{
   href: string;
   labelKey: MessageKey;
   icon: ComponentType<{ className?: string }>;
-  adminOnly?: boolean;
+  /** Shown when the member holds any of these; admins see every link. */
+  anyOf: Permission[] | "admin";
 }> = [
-  { href: "/admin/orders", labelKey: "dashboard.quick.orders", icon: ShoppingBag },
-  { href: "/admin/products/new", labelKey: "dashboard.quick.addProduct", icon: PackagePlus, adminOnly: true },
-  { href: "/admin/products", labelKey: "dashboard.quick.products", icon: Package, adminOnly: true },
-  { href: "/admin/inventory", labelKey: "dashboard.quick.inventory", icon: PackageMinus },
-  { href: "/admin/banners", labelKey: "dashboard.quick.banners", icon: Image, adminOnly: true },
-  { href: "/admin/users", labelKey: "dashboard.quick.team", icon: Users, adminOnly: true },
+  { href: "/admin/orders", labelKey: "dashboard.quick.orders", icon: ShoppingBag, anyOf: ["orders.view"] },
+  { href: "/admin/products/new", labelKey: "dashboard.quick.addProduct", icon: PackagePlus, anyOf: ["catalog.products"] },
+  { href: "/admin/products", labelKey: "dashboard.quick.products", icon: Package, anyOf: ["catalog.products"] },
+  { href: "/admin/inventory", labelKey: "dashboard.quick.inventory", icon: PackageMinus, anyOf: ["inventory.view", "inventory.adjust"] },
+  { href: "/admin/home-sections", labelKey: "dashboard.quick.banners", icon: Image, anyOf: ["marketing.storefront"] },
+  { href: "/admin/users", labelKey: "dashboard.quick.team", icon: Users, anyOf: "admin" },
 ];
 
 // FR-A1.1, FR-A1.2: today's and this month's figures, a 30-day chart and the latest orders.
-// Staff get order counts only; the server sends them no sales figures (FR-A8.1).
+// Staff get order counts only unless they may see sales figures (FR-A8.1, FR-A8.3).
 export default async function AdminDashboardPage() {
   const staff = await requireStaffPage();
+  if (!can(staff, "dashboard.view")) {
+    // Sign-in lands here: send staff without the dashboard to their first allowed section.
+    const first = firstAllowedHref(staff);
+    if (first) redirect(first);
+    return <NoAccess />;
+  }
   const data = getDashboard(getDb(), staff);
-  const isAdmin = staff.role === "admin" && data.sales !== null;
+  const isAdmin = data.sales !== null;
   const firstName = staff.name.split(" ")[0];
-  const links = quickLinks.filter((l) => staff.role === "admin" || !l.adminOnly);
+  const links = quickLinks.filter((l) => staff.role === "admin" || (l.anyOf !== "admin" && can(staff, ...l.anyOf)));
 
   return (
     <>

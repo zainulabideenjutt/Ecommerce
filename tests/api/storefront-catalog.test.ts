@@ -324,7 +324,7 @@ describe("public storefront API (FR-1.1, FR-1.2, FR-2.1–2.5, FR-4.1–4.7)", (
 });
 
 describe("admin marketing API — role guards (FR-A8.1, FR-A5.2)", () => {
-  it("returns 401 unauthenticated, 403 for customers, and lets staff read but not mutate", async () => {
+  it("returns 401 unauthenticated, 403 for customers and for staff without the Banners permission", async () => {
     expect((await app.request("/api/admin/banners")).status).toBe(401);
     expect((await app.request("/api/admin/home-sections")).status).toBe(401);
 
@@ -342,10 +342,14 @@ describe("admin marketing API — role guards (FR-A8.1, FR-A5.2)", () => {
     expect((await adminCall(customer, "GET", "/banners")).status).toBe(403);
     expect((await adminCall(customer, "GET", "/home-sections")).status).toBe(403);
 
-    // Staff can GET banners & home sections
-    expect((await adminCall(staff, "GET", "/banners")).status).toBe(200);
-    expect((await adminCall(staff, "GET", `/banners/${created.id}`)).status).toBe(200);
-    expect((await adminCall(staff, "GET", "/home-sections")).status).toBe(200);
+    // FR-A8.3: default staff don't have "Banners & home sections"; granted staff do.
+    expect((await adminCall(staff, "GET", "/banners")).status).toBe(403);
+    expect((await adminCall(staff, "GET", "/home-sections")).status).toBe(403);
+    await createUser("staff", "marketer@zainwear.test", ["marketing.storefront"]);
+    const marketer = await signIn("marketer@zainwear.test");
+    expect((await adminCall(marketer, "GET", "/banners")).status).toBe(200);
+    expect((await adminCall(marketer, "GET", `/banners/${created.id}`)).status).toBe(200);
+    expect((await adminCall(marketer, "GET", "/home-sections")).status).toBe(200);
 
     // Staff gets 403 on all mutations
     expect((await adminCall(staff, "POST", "/banners", { title: "Nope" })).status).toBe(403);
@@ -549,5 +553,79 @@ describe("admin home sections API (FR-1.2, FR-A5.2)", () => {
 
     const actions = getDb().select().from(activityLog).all().map((l) => l.action);
     expect(actions).toContain("home_sections.update");
+  });
+});
+
+describe("admin home sections hand-picked products (FR-A5.2)", () => {
+  type Row = {
+    key: string;
+    mode: string;
+    productIds: number[];
+    picks: Array<{ id: number; visible: boolean }>;
+    preview: Array<{ id: number }>;
+  };
+  const base = [
+    { key: "category_tiles", title: "Shop by category", isActive: true, sortOrder: 0, itemLimit: 8 },
+    { key: "featured", title: "Featured", isActive: true, sortOrder: 1, itemLimit: 8 },
+    { key: "new_arrivals", title: "New arrivals", isActive: true, sortOrder: 2, itemLimit: 8 },
+    { key: "on_sale", title: "On sale", isActive: true, sortOrder: 3, itemLimit: 8 },
+  ];
+
+  it("shows picked products in order, hides drafts on the store, keeps picks when switched back to automatic", async () => {
+    const { p1, p2, p3, draft } = await seedCatalogFixture();
+
+    // Manual needs at least one product; category tiles can't be hand-picked.
+    const empty = await expectJson<{ error: { code: string } }>(
+      await adminCall(admin, "PATCH", "/home-sections", {
+        sections: base.map((s) => (s.key === "new_arrivals" ? { ...s, mode: "manual", productIds: [] } : s)),
+      }),
+      422,
+    );
+    expect(empty.error.code).toBe("VALIDATION_ERROR");
+    expect(
+      (await adminCall(admin, "PATCH", "/home-sections", {
+        sections: base.map((s) => (s.key === "category_tiles" ? { ...s, mode: "manual", productIds: [p1.id] } : s)),
+      })).status,
+    ).toBe(422);
+    // Unknown product id is refused.
+    expect(
+      (await adminCall(admin, "PATCH", "/home-sections", {
+        sections: base.map((s) => (s.key === "featured" ? { ...s, mode: "manual", productIds: [999999] } : s)),
+      })).status,
+    ).toBe(422);
+
+    const picked = [p3.id, draft.id, p1.id];
+    const saved = await expectJson<{ sections: Row[] }>(
+      await adminCall(admin, "PATCH", "/home-sections", {
+        sections: base.map((s) => (s.key === "new_arrivals" ? { ...s, mode: "manual", productIds: picked } : s)),
+      }),
+      200,
+    );
+    const na = saved.sections.find((s) => s.key === "new_arrivals")!;
+    expect(na.mode).toBe("manual");
+    expect(na.productIds).toEqual(picked);
+    expect(na.picks.map((p) => [p.id, p.visible])).toEqual([
+      [p3.id, true],
+      [draft.id, false],
+      [p1.id, true],
+    ]);
+    // Admin preview = what the store shows: draft skipped, order kept.
+    expect(na.preview.map((p) => p.id)).toEqual([p3.id, p1.id]);
+
+    const home = await expectJson<StorefrontHomeData>(await app.request("/api/home"), 200);
+    const homeNa = home.sections.find((s) => s.key === "new_arrivals");
+    expect(homeNa && "products" in homeNa ? homeNa.products.map((p) => p.id) : null).toEqual([p3.id, p1.id]);
+
+    // Back to automatic: store shows newest again, picks are remembered.
+    const auto = await expectJson<{ sections: Row[] }>(
+      await adminCall(admin, "PATCH", "/home-sections", {
+        sections: base.map((s) => (s.key === "new_arrivals" ? { ...s, mode: "auto", productIds: picked } : s)),
+      }),
+      200,
+    );
+    const naAuto = auto.sections.find((s) => s.key === "new_arrivals")!;
+    expect(naAuto.mode).toBe("auto");
+    expect(naAuto.productIds).toEqual(picked);
+    expect(naAuto.preview.map((p) => p.id)).toContain(p2.id);
   });
 });

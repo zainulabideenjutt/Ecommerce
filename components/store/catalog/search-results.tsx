@@ -44,6 +44,7 @@ import {
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { t, type MessageKey } from "@/i18n";
+import { useCloseOnBack } from "@/client/use-close-on-back";
 import { cn } from "@/lib/utils";
 import { formatPKR } from "@/shared/money";
 import {
@@ -56,15 +57,15 @@ import {
 import {
   buildBrowserSearchUrl,
   buildSearchApiParams,
+  parseStorefrontSearchQuery,
   toggleSlug,
+  toRawSearchParams,
+  toSearchListingParams,
+  type SearchListingParams,
 } from "./catalog-url";
 import { FilterPanel, type ActiveCatalogFilters } from "./filter-panel";
 
-export interface SearchResultsInitialParams extends ActiveCatalogFilters {
-  q: string;
-  category?: string;
-  sort: SearchSortOption;
-}
+export type SearchResultsInitialParams = SearchListingParams;
 
 export interface SearchResultsProps {
   initialResult: StorefrontSearchResult;
@@ -180,36 +181,15 @@ export function SearchResults({
   const [isUpdating, setIsUpdating] = React.useState(false);
   const [isLoadingMore, setIsLoadingMore] = React.useState(false);
   const [mobileSheetOpen, setMobileSheetOpen] = React.useState(false);
+  useCloseOnBack(mobileSheetOpen, () => setMobileSheetOpen(false));
   const [tabletSidebarOpen, setTabletSidebarOpen] = React.useState(false);
 
   const searchInputRef = React.useRef<HTMLInputElement>(null);
   const abortRef = React.useRef<AbortController | null>(null);
-  const initialKey = serializeInitialParams(initialParams);
-  const prevInitialKeyRef = React.useRef(initialKey);
-
-  // Sync local state when navigating to a new /search URL (e.g. from header autocomplete or search submit).
-  React.useEffect(() => {
-    if (prevInitialKeyRef.current === initialKey) return;
-    prevInitialKeyRef.current = initialKey;
-    abortRef.current?.abort();
-    setQuery(initialParams.q);
-    setSearchInput(initialParams.q);
-    setResult(initialResult);
-    setFacets(initialFacets);
-    setCategory(initialParams.category);
-    setFilters({
-      brand: initialParams.brand,
-      size: initialParams.size,
-      color: initialParams.color,
-      min: initialParams.min,
-      max: initialParams.max,
-      inStock: initialParams.inStock,
-      onSale: initialParams.onSale,
-    });
-    setSort(initialParams.sort);
-    setIsUpdating(false);
-    setIsLoadingMore(false);
-  }, [initialKey, initialResult, initialFacets, initialParams]);
+  const serverKey = serializeInitialParams(initialParams);
+  const prevServerKeyRef = React.useRef(serverKey);
+  // Which params the results on screen belong to.
+  const shownKeyRef = React.useRef(serverKey);
 
   React.useEffect(() => {
     return () => {
@@ -226,27 +206,30 @@ export function SearchResults({
       nextCategory: string | undefined,
       nextFilters: ActiveCatalogFilters,
       nextSort: SearchSortOption,
+      nextQuery: string = trimmedQuery,
     ) => {
       abortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
 
+      setQuery(nextQuery);
       setCategory(nextCategory);
       setFilters(nextFilters);
       setSort(nextSort);
       setIsUpdating(true);
+      shownKeyRef.current = serializeInitialParams({ ...nextFilters, q: nextQuery, category: nextCategory, sort: nextSort });
 
       if (typeof window !== "undefined") {
         window.history.replaceState(
           null,
           "",
-          buildBrowserSearchUrl(trimmedQuery, nextCategory, nextFilters, nextSort),
+          buildBrowserSearchUrl(nextQuery, nextCategory, nextFilters, nextSort),
         );
       }
 
       try {
         const searchQs = buildSearchApiParams(
-          trimmedQuery,
+          nextQuery,
           nextCategory,
           nextFilters,
           nextSort,
@@ -254,7 +237,7 @@ export function SearchResults({
           result.limit,
         ).toString();
         const facetsQs = buildSearchApiParams(
-          trimmedQuery,
+          nextQuery,
           nextCategory,
           nextFilters,
           nextSort,
@@ -290,6 +273,45 @@ export function SearchResults({
     },
     [trimmedQuery, result.limit],
   );
+
+  // A new search (header autocomplete, search submit) brings new server props: show them.
+  React.useEffect(() => {
+    if (prevServerKeyRef.current === serverKey) return;
+    prevServerKeyRef.current = serverKey;
+    shownKeyRef.current = serverKey;
+    abortRef.current?.abort();
+    setQuery(initialParams.q);
+    setSearchInput(initialParams.q);
+    setResult(initialResult);
+    setFacets(initialFacets);
+    setCategory(initialParams.category);
+    setFilters({
+      brand: initialParams.brand,
+      size: initialParams.size,
+      color: initialParams.color,
+      min: initialParams.min,
+      max: initialParams.max,
+      inStock: initialParams.inStock,
+      onSale: initialParams.onSale,
+    });
+    setSort(initialParams.sort);
+    setIsUpdating(false);
+    setIsLoadingMore(false);
+  }, [serverKey, initialResult, initialFacets, initialParams]);
+
+  // The URL is the source of truth (see CategoryListing): on mount, if the address bar holds
+  // filters or a sort picked here before Back/Forward restored the first render, load them.
+  React.useEffect(() => {
+    const urlParams = toSearchListingParams(
+      parseStorefrontSearchQuery(toRawSearchParams(new URLSearchParams(window.location.search))),
+    );
+    if (serializeInitialParams(urlParams) === shownKeyRef.current) return;
+    const { q: urlQuery, category: urlCategory, sort: urlSort, ...urlFilters } = urlParams;
+    setSearchInput(urlQuery);
+    void fetchUpdatedSearch(urlCategory, urlFilters, urlSort, urlQuery.trim());
+    // Mount only: later URL changes come from this component or bring new server props.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleSearchSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();

@@ -262,6 +262,58 @@ describe("/api/me customer account, addresses, orders & wishlist", () => {
     expect(((await cancelRes.json()) as { order: OrderDetail }).order.status).toBe("cancelled");
   });
 
+  it("searches, filters, sorts and counts a customer's own orders (FR-8.1)", async () => {
+    const { pub, lahoreId } = seedCatalog();
+    const { cookie } = await registerCustomer("filters@zainwear.test", "03007778899");
+    const place = async (key: string) => {
+      const res = await app.request(
+        "/api/checkout/orders",
+        authed(cookie, {
+          method: "POST",
+          body: JSON.stringify({
+            idempotencyKey: key,
+            items: [{ variantId: pub.variants[0]!.id, quantity: 1 }],
+            customerName: "Filter Customer",
+            phone: "03007778899",
+            cityId: lahoreId,
+            addressLine: "House 1, Model Town Lahore",
+            paymentMethod: "cod",
+          }),
+        }),
+      );
+      expect(res.status).toBe(201);
+      return ((await res.json()) as PlaceOrderResult).orderNumber;
+    };
+    const first = await place("filter-order-key-0001");
+    const second = await place("filter-order-key-0002");
+    getDb().update(orders).set({ createdAt: Date.now() - 400 * 24 * 60 * 60 * 1000 }).where(eq(orders.orderNumber, first)).run();
+    getDb().update(orders).set({ status: "delivered" }).where(eq(orders.orderNumber, first)).run();
+
+    const list = async (query: string) =>
+      (await (await app.request(`/api/me/orders${query}`, authed(cookie))).json()) as CustomerOrdersResult;
+    const numbers = async (query: string) => (await list(query)).orders.map((o) => o.orderNumber);
+
+    expect(await numbers("")).toEqual([second, first]);
+    expect(await numbers("?sort=oldest")).toEqual([first, second]);
+    expect(await numbers(`?q=%23${second}`)).toEqual([second]);
+    expect(await numbers("?q=pro%20track")).toEqual([second, first]);
+    expect(await numbers("?status=delivered")).toEqual([first]);
+    expect(await numbers("?period=30d")).toEqual([second]);
+    expect(await numbers("?payment=jazzcash")).toEqual([]);
+    // "%" is searched for literally, not as a wildcard.
+    expect(await numbers("?q=%25")).toEqual([]);
+
+    const delivered = await list("?status=delivered");
+    expect(delivered).toMatchObject({ total: 1, allCount: 2, counts: { all: 2, delivered: 1, pending: 1, shipped: 0 } });
+    expect((await list("?period=30d")).counts).toMatchObject({ all: 1, delivered: 0, pending: 1 });
+    expect((await app.request("/api/me/orders?status=nonsense", authed(cookie))).status).toBe(422);
+
+    // Another customer's search never reaches these orders.
+    const other = await registerCustomer("filters-other@zainwear.test", "03001112233");
+    const theirs = (await (await app.request(`/api/me/orders?q=${second}`, authed(other.cookie))).json()) as CustomerOrdersResult;
+    expect(theirs).toMatchObject({ total: 0, allCount: 0 });
+  });
+
   it("manages wishlist CRUD and merges guest items (ignoring draft/unpublished products)", async () => {
     const { pub, draft } = seedCatalog();
     await createUser("customer", "wl@zainwear.test");

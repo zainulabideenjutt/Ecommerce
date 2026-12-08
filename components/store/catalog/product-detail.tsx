@@ -12,7 +12,6 @@ import Minus from "lucide-react/icons/minus";
 import PackageOpen from "lucide-react/icons/package-open";
 import Plus from "lucide-react/icons/plus";
 import RefreshCw from "lucide-react/icons/refresh-cw";
-import Ruler from "lucide-react/icons/ruler";
 import ShoppingBag from "lucide-react/icons/shopping-bag";
 import Star from "lucide-react/icons/star";
 import Truck from "lucide-react/icons/truck";
@@ -38,6 +37,7 @@ import type {
   StorefrontProductDetail,
 } from "@/shared/storefront";
 import { ProductGallery } from "./product-gallery";
+import { SizeGuideSheet } from "./size-guide-sheet";
 import {
   findVariantForSelection,
   formatVariantLabel,
@@ -50,7 +50,6 @@ export interface ProductDetailProps {
   product: StorefrontProductDetail;
   related: StorefrontProductCard[];
   /** Link to a published size page, or null when the store has none (then the link is omitted). */
-  sizeGuideHref?: string | null;
 }
 
 function FacebookIcon({ className }: { className?: string }) {
@@ -61,7 +60,7 @@ function FacebookIcon({ className }: { className?: string }) {
   );
 }
 
-export function ProductDetail({ product, related, sizeGuideHref = null }: ProductDetailProps) {
+export function ProductDetail({ product, related }: ProductDetailProps) {
   const router = useRouter();
   const wishlist = useWishlist();
   const initialVariant = React.useMemo(
@@ -249,15 +248,10 @@ export function ProductDetail({ product, related, sizeGuideHref = null }: Produc
   const isOptionInStock = (attributeId: number, valueId: number): boolean =>
     checkOptionInStock(product.variants, selectedOptions, attributeId, valueId);
 
-  const sizeGuideLink = sizeGuideHref ? (
-    <Link
-      href={sizeGuideHref}
-      className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-brand underline-offset-4 hover:underline lg:min-h-8"
-    >
-      <Ruler aria-hidden className="size-4" />
-      {t("product.sizeChart")}
-    </Link>
-  ) : null;
+  // FR-4.3: the guide opens in a panel on this page, with the picked size highlighted.
+  const sizeGroup = product.attributes.find((g) => g.kind === "size");
+  const pickedSize = sizeGroup ? (sizeGroup.values.find((v) => v.id === selectedOptions[sizeGroup.id])?.value ?? null) : null;
+  const sizeGuideLink = product.sizeGuide ? <SizeGuideSheet guide={product.sizeGuide} selectedSize={pickedSize} /> : null;
 
   // Colour first, then the other pickers, as on the product screen.
   const optionGroups = [...product.attributes].sort((a, b) => Number(b.kind === "color") - Number(a.kind === "color"));

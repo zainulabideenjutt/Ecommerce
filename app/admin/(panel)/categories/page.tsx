@@ -1,3 +1,4 @@
+import { can } from "@/shared/permissions";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Plus from "lucide-react/icons/plus";
@@ -13,7 +14,7 @@ export const metadata: Metadata = { title: "Categories" };
 // FR-A2.6, FR-2.1: categories with one level of sub-categories and a photo.
 export default async function CategoriesPage() {
   const staff = await requireStaffPage();
-  if (staff.role !== "admin") return <NoAccess />;
+  if (!can(staff, "catalog.taxonomy")) return <NoAccess />;
   return (
     <>
       <PageHeader

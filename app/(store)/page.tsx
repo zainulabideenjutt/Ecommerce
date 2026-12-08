@@ -55,7 +55,7 @@ export default function Home() {
       {home.banners.length > 0 ? (
         <>
           <h1 className="sr-only">
-            {config.store.name} — {t("store.tagline")}
+            {config.store.name} — {config.store.tagline}
           </h1>
           <BannerSlider banners={home.banners} kicker={t("home.hero.kicker")} tagline={config.store.tagline} />
         </>

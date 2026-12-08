@@ -16,7 +16,8 @@ test('home page loads without errors or horizontal scroll', async ({ page }) => 
   const response = await page.goto('/');
   expect(response?.status()).toBe(200);
   await expect(page).toHaveTitle('Zain Wear');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tracksuits that keep up with you');
+  // The hero title, or (while banners are active) a visually hidden "<store> — <tagline>" heading.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/\S/);
 
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

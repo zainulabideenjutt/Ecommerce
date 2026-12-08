@@ -1,3 +1,4 @@
+import { can } from "@/shared/permissions";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { NoAccess, PageHeader } from "@/components/admin/admin-shell";
@@ -12,7 +13,7 @@ export const metadata: Metadata = { title: t("content.ui.faqs.edit") };
 
 export default async function EditFaqPage({ params }: { params: Promise<{ id: string }> }) {
   const staff = await requireStaffPage();
-  if (staff.role !== "admin") return <NoAccess />;
+  if (!can(staff, "content.pages")) return <NoAccess />;
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
   const faq = findFaq(getDb(), id);

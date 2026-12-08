@@ -14,6 +14,7 @@ import { StoreApiError } from "@/client/orders-api";
 import { getOrderToken } from "@/client/orders-storage";
 import { ConfirmDialog } from "@/components/admin/confirm-dialog";
 import { routes } from "@/components/store/links";
+import { useMyOrdersHref } from "@/components/store/my-orders-link";
 import {
   ItemThumb,
   OrderStatusBadge,
@@ -67,7 +68,8 @@ export function OrderDetailView({ orderNumber }: { orderNumber: string }) {
   }, [orderNumber, retry]);
 
   const title = t("orders.ui.orderNumber", { number: orderNumber });
-  const crumbs = [{ label: t("orders.ui.navMyOrders"), href: routes.recentOrders }, { label: title }];
+  const myOrdersHref = useMyOrdersHref();
+  const crumbs = [{ label: t("orders.ui.navMyOrders"), href: myOrdersHref }, { label: title }];
 
   if (state.status === "loading") {
     return (

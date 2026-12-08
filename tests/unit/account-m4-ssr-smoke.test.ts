@@ -76,8 +76,8 @@ describe("M4 Auth Guard (`requireCustomerPage`)", () => {
 describe("M4 Routes, Hygiene & Contract Compliance", () => {
   it("provides every required route page and loading.tsx skeleton without account/layout.tsx", () => {
     const expectedRoutes = [
-      "app/(store)/account/page.tsx",
-      "app/(store)/account/loading.tsx",
+      "app/(store)/account/(portal)/page.tsx",
+      "app/(store)/account/(portal)/loading.tsx",
       "app/(store)/account/login/page.tsx",
       "app/(store)/account/login/loading.tsx",
       "app/(store)/account/register/page.tsx",
@@ -86,12 +86,15 @@ describe("M4 Routes, Hygiene & Contract Compliance", () => {
       "app/(store)/account/forgot-password/loading.tsx",
       "app/(store)/account/verify-phone/page.tsx",
       "app/(store)/account/verify-phone/loading.tsx",
-      "app/(store)/account/orders/page.tsx",
-      "app/(store)/account/orders/loading.tsx",
-      "app/(store)/account/addresses/page.tsx",
-      "app/(store)/account/addresses/loading.tsx",
-      "app/(store)/account/wishlist/page.tsx",
-      "app/(store)/account/wishlist/loading.tsx",
+      "app/(store)/account/(portal)/orders/page.tsx",
+      "app/(store)/account/(portal)/orders/loading.tsx",
+      "app/(store)/account/(portal)/addresses/page.tsx",
+      "app/(store)/account/(portal)/addresses/loading.tsx",
+      "app/(store)/account/(portal)/wishlist/page.tsx",
+      "app/(store)/account/(portal)/wishlist/loading.tsx",
+      "app/(store)/account/(portal)/layout.tsx",
+      "app/(store)/account/(portal)/profile/page.tsx",
+      "app/(store)/account/(portal)/profile/loading.tsx",
     ];
 
     for (const rel of expectedRoutes) {
@@ -99,6 +102,7 @@ describe("M4 Routes, Hygiene & Contract Compliance", () => {
     }
 
     // Never create app/(store)/account/layout.tsx (would wrap auth pages and collide with per-page auth).
+    // The sidebar layout lives in the (portal) group, which holds only the signed-in sections.
     expect(existsSync(path.join(ROOT, "app/(store)/account/layout.tsx"))).toBe(false);
   });
 
@@ -133,14 +137,15 @@ describe("M4 Routes, Hygiene & Contract Compliance", () => {
     }
 
     // Wishlist page must remain guest-accessible (no requireCustomerPage).
-    const wishlistPage = readFileSync(path.join(ROOT, "app/(store)/account/wishlist/page.tsx"), "utf8");
+    const wishlistPage = readFileSync(path.join(ROOT, "app/(store)/account/(portal)/wishlist/page.tsx"), "utf8");
     expect(wishlistPage).not.toContain("requireCustomerPage");
 
     // Protected account pages must invoke requireCustomerPage.
     for (const protectedRel of [
-      "app/(store)/account/page.tsx",
-      "app/(store)/account/orders/page.tsx",
-      "app/(store)/account/addresses/page.tsx",
+      "app/(store)/account/(portal)/page.tsx",
+      "app/(store)/account/(portal)/orders/page.tsx",
+      "app/(store)/account/(portal)/addresses/page.tsx",
+      "app/(store)/account/(portal)/profile/page.tsx",
     ]) {
       const src = readFileSync(path.join(ROOT, protectedRel), "utf8");
       expect(src, `${protectedRel} must enforce requireCustomerPage`).toContain("requireCustomerPage");
@@ -205,7 +210,12 @@ describe("M4 Routes, Hygiene & Contract Compliance", () => {
     );
     expect(authShellSrc).toContain("shadow-card");
 
-    // AccountAddressesView must pass ordersCount to AccountShell.
-    expect(addressesSrc).toContain("ordersCount={profileQuery.data?.stats.totalOrders}");
+    // The account sidebar is drawn once by the portal layout, not by each section view.
+    expect(addressesSrc).not.toContain("<AccountShell");
+    const portalLayoutSrc = readFileSync(
+      path.join(ROOT, "app/(store)/account/(portal)/layout.tsx"),
+      "utf8",
+    );
+    expect(portalLayoutSrc).toContain("<AccountShell");
   });
 });

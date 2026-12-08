@@ -18,21 +18,30 @@ test("admin adds, renames and deletes a tag", async ({ page }, testInfo) => {
   await page.waitForLoadState("networkidle");
   await expect(page.getByRole("heading", { level: 1, name: "Tags" })).toBeVisible();
 
+  // The list is paged, so narrow it to this run's tag first. Both names contain the code.
+  const rows = page.getByTestId(`tag-row-${name}`).filter({ visible: true });
+
   // Fill and press Add until the tag shows (the first click can land before hydration in dev).
   await expect(async () => {
     await page.getByLabel("New tag name").fill(name);
     await page.getByRole("button", { name: "Add tag" }).click();
-    await expect(page.getByTestId(`tag-row-${name}`)).toBeVisible({ timeout: 3000 });
+    await page.getByRole("searchbox", { name: "Search tags" }).fill(code, { timeout: 3000 });
+    await expect(rows).toBeVisible({ timeout: 3000 });
   }).toPass({ timeout: 20_000 });
-  await expect(page.getByTestId(`tag-row-${name}`)).toContainText("0 products");
+  await expect(rows).toContainText("0 products");
 
-  const row = page.getByTestId(`tag-row-${name}`);
-  await row.getByRole("button", { name: `Rename ${name}` }).click();
+  await rows.getByRole("button", { name: `Rename ${name}` }).click();
   await page.getByLabel("Name", { exact: true }).fill(renamed);
-  await page.getByRole("button", { name: "Save name" }).click();
-  await expect(row).toContainText(renamed);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(rows).toContainText(renamed);
 
-  await row.getByRole("button", { name: `Delete ${renamed}` }).click();
+  // Unused filter keeps it, In use hides it.
+  await page.getByRole("radio", { name: "In use" }).click();
+  await expect(page.getByText("No tags match")).toBeVisible();
+  await expect(page).toHaveURL(/show=used/);
+  await page.getByRole("radio", { name: "Unused" }).click();
+
+  await rows.getByRole("button", { name: `Delete ${renamed}` }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete tag" }).click();
   await expect(page.getByTestId(`tag-row-${name}`)).toHaveCount(0);
   expect(await page.evaluate(noOverflow)).toBe(0);

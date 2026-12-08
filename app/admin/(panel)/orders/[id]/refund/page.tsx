@@ -1,3 +1,5 @@
+import { can } from "@/shared/permissions";
+import { NoAccess } from "@/components/admin/admin-shell";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { BackBar } from "@/components/admin/crumbs";
@@ -16,7 +18,8 @@ export const metadata: Metadata = { title: "Refund order" };
 
 // FR-R.3, FR-A3.5: refund a returned, paid order (Stitch "Admin Refund Order (#10234)").
 export default async function RefundOrderPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireStaffPage();
+  const staff = await requireStaffPage();
+  if (!can(staff, "returns.refund")) return <NoAccess />;
   const order = loadAdminOrder((await params).id);
   if (!order.returns.canRefund) redirect(`/admin/orders/${order.id}`);
   const defaultMethod: RefundMethod = order.paymentMethod === "cod" ? "cash" : order.paymentMethod;

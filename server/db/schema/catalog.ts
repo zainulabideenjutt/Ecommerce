@@ -1,16 +1,28 @@
 import { sql } from "drizzle-orm";
 import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 import { ATTRIBUTE_KINDS, IMAGE_STATUSES, PRODUCT_STATUSES, STOCK_MOVEMENT_REASONS, type ProductSpec } from "@/shared/catalog";
+import type { SizeGuideRow } from "@/shared/size-guides";
 import { user } from "./auth";
 
 // Catalog (docs/PLAN.md §1.2). Money is integer paisa, time is unix ms.
 // Every product has at least one variant; stock and SKU always live on the variant.
-// Still to come: products_fts (Phase 5), size_chart_page_id (Phase 9, with the pages table).
 
 const timestamps = {
   createdAt: integer("created_at").notNull(),
   updatedAt: integer("updated_at").notNull(),
 };
+
+// FR-4.3, FR-A2.7: size tables in cm. Assigned to categories and (as an override) products.
+export const sizeGuides = sqliteTable("size_guides", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull(),
+  columns: text("columns", { mode: "json" }).$type<string[]>().notNull(),
+  rows: text("rows", { mode: "json" }).$type<SizeGuideRow[]>().notNull(),
+  fitNote: text("fit_note"),
+  howToMeasureHtml: text("how_to_measure_html").notNull().default(""),
+  imageKey: text("image_key"),
+  ...timestamps,
+});
 
 // FR-2.1, FR-A2.6: one level of sub-categories (enforced by the catalog service).
 export const categories = sqliteTable(
@@ -21,6 +33,7 @@ export const categories = sqliteTable(
     name: text("name").notNull(),
     slug: text("slug").notNull(),
     imagePath: text("image_path"),
+    sizeGuideId: integer("size_guide_id").references(() => sizeGuides.id, { onDelete: "set null" }),
     sortOrder: integer("sort_order").notNull().default(0),
     isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
     metaTitle: text("meta_title"),
@@ -96,6 +109,7 @@ export const products = sqliteTable(
       .notNull()
       .references(() => categories.id, { onDelete: "restrict" }),
     brandId: integer("brand_id").references(() => brands.id, { onDelete: "restrict" }),
+    sizeGuideId: integer("size_guide_id").references(() => sizeGuides.id, { onDelete: "set null" }),
     price: integer("price").notNull(),
     salePrice: integer("sale_price"),
     saleStartsAt: integer("sale_starts_at"),

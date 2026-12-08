@@ -1,3 +1,4 @@
+import { can } from "@/shared/permissions";
 import type { Metadata } from "next";
 import ArrowRight from "lucide-react/icons/arrow-right";
 import ShieldBan from "lucide-react/icons/shield-ban";
@@ -31,7 +32,7 @@ export default async function AdminCustomersPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const staff = await requireStaffPage();
-  if (staff.role !== "admin") return <NoAccess />;
+  if (!can(staff, "customers.view", "customers.edit")) return <NoAccess />;
 
   const raw = await searchParams;
   const parsed = adminCustomerListQuerySchema.safeParse({

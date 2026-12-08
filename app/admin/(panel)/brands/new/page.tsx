@@ -1,3 +1,4 @@
+import { can } from "@/shared/permissions";
 import type { Metadata } from "next";
 import { NoAccess, PageHeader } from "@/components/admin/admin-shell";
 import { BrandForm } from "@/components/admin/catalog/brand-form";
@@ -8,7 +9,7 @@ export const metadata: Metadata = { title: "Add brand" };
 
 export default async function NewBrandPage() {
   const staff = await requireStaffPage();
-  if (staff.role !== "admin") return <NoAccess />;
+  if (!can(staff, "catalog.taxonomy")) return <NoAccess />;
   return (
     <>
       <BackBar href="/admin/brands" label="Back to brands" />

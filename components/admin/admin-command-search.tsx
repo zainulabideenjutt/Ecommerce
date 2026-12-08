@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/command";
 import type { AdminOrderListResult, AdminOrderRow } from "@/shared/admin-orders";
 import { formatPKR } from "@/shared/money";
+import { can, type Permission } from "@/shared/permissions";
 import { getAdminCommandRoutes, type AdminRole } from "./admin-nav";
 
 export { getAdminCommandRoutes, type AdminCommandRoute } from "./admin-nav";
@@ -32,7 +33,7 @@ interface ProductHit {
   salePrice: number | null;
 }
 
-export function AdminCommandSearch({ role }: { role: AdminRole }) {
+export function AdminCommandSearch({ role, permissions }: { role: AdminRole; permissions: Permission[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -40,7 +41,9 @@ export function AdminCommandSearch({ role }: { role: AdminRole }) {
   const [productHits, setProductHits] = useState<ProductHit[]>([]);
   const [searching, setSearching] = useState(false);
 
-  const routes = useMemo(() => getAdminCommandRoutes(role), [role]);
+  const routes = useMemo(() => getAdminCommandRoutes({ role, permissions }), [role, permissions]);
+  const canOrders = can({ role, permissions }, "orders.view");
+  const canProducts = can({ role, permissions }, "catalog.products");
   const filteredRoutes = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return routes;
@@ -76,11 +79,13 @@ export function AdminCommandSearch({ role }: { role: AdminRole }) {
     setSearching(true);
     const timer = setTimeout(async () => {
       try {
-        const ordersReq = adminFetch<AdminOrderListResult>(`/orders?q=${encodeURIComponent(q)}&pageSize=5`)
+        const ordersReq = !canOrders
+          ? Promise.resolve([] as AdminOrderRow[])
+          : adminFetch<AdminOrderListResult>(`/orders?q=${encodeURIComponent(q)}&pageSize=5`)
           .then((res) => res.orders)
           .catch(() => [] as AdminOrderRow[]);
         const productsReq =
-          role === "admin"
+          canProducts
             ? adminFetch<{ items: ProductHit[] }>(`/products?q=${encodeURIComponent(q)}&pageSize=5`)
                 .then((res) => res.items)
                 .catch(() => [] as ProductHit[])
@@ -99,7 +104,7 @@ export function AdminCommandSearch({ role }: { role: AdminRole }) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [open, query, role]);
+  }, [open, query, canOrders, canProducts]);
 
   function navigate(href: string) {
     setOpen(false);
@@ -107,7 +112,7 @@ export function AdminCommandSearch({ role }: { role: AdminRole }) {
     router.push(href);
   }
 
-  const placeholder = role === "admin" ? "Search orders, products…" : "Search orders…";
+  const placeholder = canProducts ? "Search orders, products…" : "Search orders…";
 
   return (
     <>
@@ -167,7 +172,7 @@ export function AdminCommandSearch({ role }: { role: AdminRole }) {
               </CommandGroup>
             ) : null}
 
-            {role === "admin" && productHits.length > 0 ? (
+            {canProducts && productHits.length > 0 ? (
               <>
                 {orderHits.length > 0 ? <CommandSeparator /> : null}
                 <CommandGroup heading="Products">

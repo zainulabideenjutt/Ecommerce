@@ -52,11 +52,15 @@ export function ProductsCategoryFilter({
   activeCategoryId,
   q,
   status,
+  brandId,
+  tagId,
 }: {
   categories: CategoryTreeNode[];
   activeCategoryId?: number;
   q?: string;
   status?: string;
+  brandId?: number;
+  tagId?: number;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -73,6 +77,8 @@ export function ProductsCategoryFilter({
         const sp = new URLSearchParams();
         if (q) sp.set("q", q);
         if (status) sp.set("status", status);
+        if (brandId) sp.set("brandId", String(brandId));
+        if (tagId) sp.set("tagId", String(tagId));
         if (next !== "all") sp.set("categoryId", next);
         const s = sp.toString();
         startTransition(() => router.push(`/admin/products${s ? `?${s}` : ""}`));

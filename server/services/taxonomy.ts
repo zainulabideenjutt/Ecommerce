@@ -1,4 +1,4 @@
-import { and, asc, count, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, isNotNull, isNull, sql, getTableColumns } from "drizzle-orm";
 import type { z } from "zod";
 import {
   RESERVED_CATEGORY_SLUGS,
@@ -19,6 +19,7 @@ import { attributes, attributeValues, brands, categories, products, productTags,
 import { AppError, conflict, notFound } from "../lib/errors";
 import { logActivity, type Actor } from "./activity-log";
 import { syncBrandProductsFts, syncCategoryProductsFts, syncTagProductsFts } from "./search";
+import { checkSizeGuideId } from "./size-guides";
 import { resolveSlug } from "./slugs";
 
 // Taxonomy management (FR-A2.6): categories (one sub-level, FR-2.1), brands,
@@ -82,6 +83,7 @@ function checkParent(db: Conn, parentId: number, selfId?: number) {
 export function createCategory(db: DB, actor: Actor, input: In<typeof categoryInputSchema>, meta: Meta = {}) {
   return db.transaction((tx) => {
     if (input.parentId) checkParent(tx, input.parentId);
+    checkSizeGuideId(tx, input.sizeGuideId);
     const now = Date.now();
     const slug = resolveSlug(tx, categories, {
       explicit: input.slug,
@@ -95,6 +97,7 @@ export function createCategory(db: DB, actor: Actor, input: In<typeof categoryIn
         name: input.name,
         slug,
         parentId: input.parentId ?? null,
+        sizeGuideId: input.sizeGuideId ?? null,
         sortOrder: input.sortOrder ?? 0,
         isActive: input.isActive ?? true,
         metaTitle: input.metaTitle ?? null,
@@ -119,6 +122,7 @@ export function updateCategory(db: DB, actor: Actor, id: number, input: In<typeo
   return db.transaction((tx) => {
     const current = getCategory(tx, id);
     if (input.parentId) checkParent(tx, input.parentId, id);
+    checkSizeGuideId(tx, input.sizeGuideId);
     const slug =
       input.slug !== undefined && input.slug !== current.slug
         ? resolveSlug(tx, categories, { explicit: input.slug, name: current.name, excludeId: id, reserved: RESERVED_CATEGORY_SLUGS })
@@ -129,6 +133,7 @@ export function updateCategory(db: DB, actor: Actor, id: number, input: In<typeo
         name: input.name ?? current.name,
         slug,
         parentId: input.parentId === undefined ? current.parentId : input.parentId,
+        sizeGuideId: input.sizeGuideId === undefined ? current.sizeGuideId : input.sizeGuideId,
         sortOrder: input.sortOrder ?? current.sortOrder,
         isActive: input.isActive ?? current.isActive,
         metaTitle: input.metaTitle === undefined ? current.metaTitle : input.metaTitle,
@@ -236,6 +241,18 @@ export function listBrands(db: Conn) {
   return db.select().from(brands).orderBy(asc(brands.name)).all();
 }
 
+/** Brands with how many live products each has (admin Brands page). */
+export function listBrandsWithCounts(db: Conn) {
+  return db
+    .select({ ...getTableColumns(brands), productCount: sql<number>`count(${products.id})`.mapWith(Number) })
+    .from(brands)
+    .leftJoin(products, and(eq(products.brandId, brands.id), isNull(products.deletedAt)))
+    .groupBy(brands.id)
+    .orderBy(asc(brands.name))
+    .all();
+}
+export type BrandWithCount = ReturnType<typeof listBrandsWithCounts>[number];
+
 function getBrand(db: Conn, id: number) {
   const row = db.select().from(brands).where(eq(brands.id, id)).get();
   if (!row) throw notFound("That brand doesn't exist.");
@@ -298,7 +315,7 @@ export function listTags(db: Conn) {
 /** Tags with how many live products carry each (admin Tags page). */
 export function listTagsWithCounts(db: Conn) {
   return db
-    .select({ id: tags.id, name: tags.name, slug: tags.slug, productCount: sql<number>`count(${products.id})`.mapWith(Number) })
+    .select({ id: tags.id, name: tags.name, slug: tags.slug, createdAt: tags.createdAt, productCount: sql<number>`count(${products.id})`.mapWith(Number) })
     .from(tags)
     .leftJoin(productTags, eq(productTags.tagId, tags.id))
     .leftJoin(products, and(eq(products.id, productTags.productId), isNull(products.deletedAt)))
@@ -362,16 +379,85 @@ export function deleteTag(db: DB, actor: Actor, id: number, meta: Meta = {}) {
 
 // ── Attributes and values ───────────────────────────────────────────────────
 
-export type AttributeWithValues = typeof attributes.$inferSelect & { values: (typeof attributeValues.$inferSelect)[] };
+/** Usage counts skip deleted products (they only keep variants for order history). */
+export type AttributeValueWithUsage = typeof attributeValues.$inferSelect & { productCount: number; variantCount: number };
+export type AttributeWithValues = typeof attributes.$inferSelect & {
+  values: AttributeValueWithUsage[];
+  productCount: number;
+  variantCount: number;
+};
 
 export function listAttributes(db: Conn): AttributeWithValues[] {
-  const values = db.select().from(attributeValues).orderBy(asc(attributeValues.sortOrder), asc(attributeValues.id)).all();
+  const usage = new Map(
+    db
+      .select({
+        valueId: variantOptionValues.attributeValueId,
+        products: sql<number>`count(distinct ${productVariants.productId})`.mapWith(Number),
+        variants: count(),
+      })
+      .from(variantOptionValues)
+      .innerJoin(productVariants, eq(productVariants.id, variantOptionValues.variantId))
+      .innerJoin(products, eq(products.id, productVariants.productId))
+      .where(isNull(products.deletedAt))
+      .groupBy(variantOptionValues.attributeValueId)
+      .all()
+      .map((r) => [r.valueId, r]),
+  );
+  const perAttribute = new Map(
+    db
+      .select({
+        attributeId: attributeValues.attributeId,
+        products: sql<number>`count(distinct ${productVariants.productId})`.mapWith(Number),
+        variants: sql<number>`count(distinct ${productVariants.id})`.mapWith(Number),
+      })
+      .from(variantOptionValues)
+      .innerJoin(attributeValues, eq(attributeValues.id, variantOptionValues.attributeValueId))
+      .innerJoin(productVariants, eq(productVariants.id, variantOptionValues.variantId))
+      .innerJoin(products, eq(products.id, productVariants.productId))
+      .where(isNull(products.deletedAt))
+      .groupBy(attributeValues.attributeId)
+      .all()
+      .map((r) => [r.attributeId, r]),
+  );
+  const values = db
+    .select()
+    .from(attributeValues)
+    .orderBy(asc(attributeValues.sortOrder), asc(attributeValues.id))
+    .all()
+    .map((v) => ({ ...v, productCount: usage.get(v.id)?.products ?? 0, variantCount: usage.get(v.id)?.variants ?? 0 }));
   return db
     .select()
     .from(attributes)
     .orderBy(asc(attributes.sortOrder), asc(attributes.name))
     .all()
-    .map((a) => ({ ...a, values: values.filter((v) => v.attributeId === a.id) }));
+    .map((a) => ({
+      ...a,
+      values: values.filter((v) => v.attributeId === a.id),
+      productCount: perAttribute.get(a.id)?.products ?? 0,
+      variantCount: perAttribute.get(a.id)?.variants ?? 0,
+    }));
+}
+
+/** Saves a new order for an option type's values; the list must hold exactly its values. */
+export function reorderAttributeValues(db: DB, actor: Actor, attributeId: number, ids: number[], meta: Meta = {}) {
+  return db.transaction((tx) => {
+    getAttribute(tx, attributeId);
+    const existing = tx
+      .select({ id: attributeValues.id })
+      .from(attributeValues)
+      .where(eq(attributeValues.attributeId, attributeId))
+      .all()
+      .map((r) => r.id);
+    if (existing.length !== ids.length || ids.some((id) => !existing.includes(id))) {
+      throw new AppError(422, "VALIDATION_ERROR", "The values changed while you were sorting. Reload the page and try again.");
+    }
+    const now = Date.now();
+    ids.forEach((id, sortOrder) => {
+      tx.update(attributeValues).set({ sortOrder, updatedAt: now }).where(eq(attributeValues.id, id)).run();
+    });
+    logActivity(tx, actor, { action: "attribute_value.reorder", entityType: "attribute", entityId: String(attributeId), meta: { ids }, ipAddress: meta.ipAddress });
+    return listAttributes(tx).find((a) => a.id === attributeId)!;
+  });
 }
 
 function getAttribute(db: Conn, id: number) {

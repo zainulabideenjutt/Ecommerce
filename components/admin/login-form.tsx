@@ -30,6 +30,9 @@ export function LoginForm() {
   const hydrated = useHydrated();
   const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
+  // Stays true after a successful sign-in so the button keeps its spinner
+  // until the navigation to /admin finishes (the form unmounts then).
+  const [redirecting, setRedirecting] = useState(false);
 
   const form = useForm({
     defaultValues: { email: "", password: "" },
@@ -48,6 +51,7 @@ export function LoginForm() {
         setFormError("This account doesn't have access to the admin panel.");
         return;
       }
+      setRedirecting(true);
       router.replace("/admin");
       router.refresh();
     },
@@ -106,12 +110,15 @@ export function LoginForm() {
       ) : null}
 
       <form.Subscribe selector={(s) => s.isSubmitting}>
-        {(isSubmitting) => (
-          <Button type="submit" disabled={!hydrated || isSubmitting} className="w-full">
-            {isSubmitting ? <Spinner /> : null}
-            {isSubmitting ? "Signing in…" : "Sign in"}
-          </Button>
-        )}
+        {(isSubmitting) => {
+          const busy = isSubmitting || redirecting;
+          return (
+            <Button type="submit" disabled={!hydrated || busy} className="w-full">
+              {busy ? <Spinner /> : null}
+              {busy ? "Signing in…" : "Sign in"}
+            </Button>
+          );
+        }}
       </form.Subscribe>
       </FieldGroup>
     </form>

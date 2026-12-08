@@ -1,3 +1,4 @@
+import { can } from "@/shared/permissions";
 import type { Metadata } from "next";
 import Banknote from "lucide-react/icons/banknote";
 import Clock from "lucide-react/icons/clock";
@@ -10,7 +11,7 @@ import Printer from "lucide-react/icons/printer";
 import ShieldX from "lucide-react/icons/shield-x";
 import UserRound from "lucide-react/icons/user-round";
 import Link from "next/link";
-import { PageHeader } from "@/components/admin/admin-shell";
+import { PageHeader, NoAccess } from "@/components/admin/admin-shell";
 import { CrumbLabel } from "@/components/admin/admin-breadcrumbs";
 import { BackBar } from "@/components/admin/crumbs";
 import { loadAdminOrder } from "@/components/admin/orders/load-order";
@@ -39,9 +40,27 @@ export const metadata: Metadata = { title: "Order" };
 
 // FR-A3.1/A3.2/C.1–C.3: one order with its actions, history and what we know about the customer.
 export default async function AdminOrderPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireStaffPage();
-  const order = loadAdminOrder((await params).id);
-  const caps = getOrderDetailCapabilities({ status: order.status, paymentStatus: order.paymentStatus });
+  const staff = await requireStaffPage();
+  if (!can(staff, "orders.view")) return <NoAccess />;
+  const loaded = loadAdminOrder((await params).id);
+  // FR-A8.3: hide actions this member isn't allowed to take (the API checks again).
+  const order = {
+    ...loaded,
+    returns: {
+      ...loaded.returns,
+      canReceiveBack: loaded.returns.canReceiveBack && can(staff, "returns.manage"),
+      canRefund: loaded.returns.canRefund && can(staff, "returns.refund"),
+    },
+  };
+  const statusCaps = getOrderDetailCapabilities({ status: order.status, paymentStatus: order.paymentStatus });
+  const mayChangeStatus = can(staff, "orders.status");
+  const caps = {
+    ...statusCaps,
+    canConfirm: statusCaps.canConfirm && mayChangeStatus,
+    nextStatuses: mayChangeStatus ? statusCaps.nextStatuses : [],
+    canEdit: statusCaps.canEdit && can(staff, "orders.edit"),
+    canCancel: statusCaps.canCancel && can(staff, "orders.cancel"),
+  };
   const hasNextSteps = caps.canConfirm || caps.nextStatuses.length > 0;
   const riskLabel = order.blacklisted
     ? "Blacklisted"

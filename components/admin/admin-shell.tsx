@@ -16,17 +16,24 @@ import { AppSidebar } from "./app-sidebar";
 export function AdminShell({ staff, children }: { staff: StaffUser; children: ReactNode }) {
   return (
     <SidebarProvider className="admin-theme">
-      <AppSidebar name={staff.name} email={staff.email} role={staff.role} />
+      <AppSidebar name={staff.name} email={staff.email} role={staff.role} permissions={staff.permissions} />
       <SidebarInset className="min-w-0">
         <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 bg-background/95 px-3 shadow-header backdrop-blur supports-backdrop-filter:bg-background/80 sm:px-4 lg:h-16 lg:px-6">
           <SidebarTrigger aria-label={t("admin.toggleMenu")} className="-ml-1 size-11 md:size-8" />
           <AdminHeaderBreadcrumbs />
           <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <AdminCommandSearch role={staff.role} />
+            <AdminCommandSearch role={staff.role} permissions={staff.permissions} />
             <ThemeToggle />
-            <span className="flex size-8 items-center justify-center rounded-full bg-primary-soft text-primary-foreground" title={staff.name}>
-              <UserRound aria-hidden className="size-4.5" />
-            </span>
+            <Link
+              href="/admin/profile"
+              aria-label={t("admin.myProfile")}
+              title={staff.name}
+              className="flex size-11 items-center justify-center rounded-full md:size-9"
+            >
+              <span className="flex size-8 items-center justify-center rounded-full bg-primary-soft text-primary-foreground ring-brand/40 hover:ring-2">
+                <UserRound aria-hidden className="size-4.5" />
+              </span>
+            </Link>
           </div>
         </header>
         {/* SidebarInset is the page's <main>; this is its content area. */}

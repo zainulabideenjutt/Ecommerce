@@ -1,6 +1,7 @@
 import { z } from "zod";
-import type { OrderSummary, PaymentStatus } from "./orders";
+import type { OrderStatus, OrderSummary, PaymentStatus } from "./orders";
 import { pkMobileSchema } from "./phone";
+import { PAYMENT_METHODS } from "./settings";
 
 export const updateProfileSchema = z
   .object({
@@ -74,9 +75,31 @@ export interface CustomerProfileDTO {
   };
 }
 
+/** Status filters on My orders (FR-8.1): several order statuses read as one tab. */
+export const CUSTOMER_ORDER_GROUPS = ["pending", "in_progress", "shipped", "delivered", "cancelled", "returned"] as const;
+export type CustomerOrderGroup = (typeof CUSTOMER_ORDER_GROUPS)[number];
+export const CUSTOMER_ORDER_GROUP_STATUSES: Record<CustomerOrderGroup, readonly OrderStatus[]> = {
+  pending: ["pending_confirmation"],
+  in_progress: ["confirmed", "packed"],
+  shipped: ["shipped"],
+  delivered: ["delivered"],
+  cancelled: ["cancelled"],
+  returned: ["returned", "refunded"],
+};
+export const CUSTOMER_ORDER_PERIODS = ["30d", "6m", "year"] as const;
+export type CustomerOrderPeriod = (typeof CUSTOMER_ORDER_PERIODS)[number];
+export const CUSTOMER_ORDER_SORTS = ["newest", "oldest"] as const;
+export type CustomerOrderSort = (typeof CUSTOMER_ORDER_SORTS)[number];
+
 export const customerOrdersQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(50).default(10),
+  /** Order number or product name. */
+  q: z.string().trim().max(100).optional(),
+  status: z.enum(CUSTOMER_ORDER_GROUPS).optional(),
+  period: z.enum(CUSTOMER_ORDER_PERIODS).optional(),
+  payment: z.enum(PAYMENT_METHODS).optional(),
+  sort: z.enum(CUSTOMER_ORDER_SORTS).default("newest"),
 });
 export type CustomerOrdersQuery = z.output<typeof customerOrdersQuerySchema>;
 
@@ -87,7 +110,12 @@ export interface CustomerOrderSummary extends OrderSummary {
 
 export interface CustomerOrdersResult {
   orders: CustomerOrderSummary[];
+  /** Orders matching every filter. */
   total: number;
   page: number;
   pageSize: number;
+  /** All the customer's orders, ignoring filters. */
+  allCount: number;
+  /** Per status tab, with the search, period and payment filters applied. */
+  counts: Record<CustomerOrderGroup | "all", number>;
 }

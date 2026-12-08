@@ -33,6 +33,7 @@ import {
   variantOptionValues,
 } from "../db/schema";
 import { getPublicStoreConfig } from "./store-config";
+import { resolveProductSizeGuide } from "./size-guides";
 
 // Storefront read-only catalog queries (FR-2.1–2.5, FR-4.1–4.7, NFR-5).
 // All prices are integer paisa; time is unix ms UTC.
@@ -740,6 +741,39 @@ export function listStorefrontProducts(
   };
 }
 
+/**
+ * FR-A5.2: Hand-picked home section products, in the picked order. Only products
+ * a shopper can open (published, not deleted, in an active category) are shown.
+ */
+export function listStorefrontProductsByIds(
+  conn: Conn,
+  ids: number[],
+  limit: number,
+  now = Date.now(),
+): StorefrontProductCard[] {
+  if (ids.length === 0) return [];
+  const cats = loadActiveCategories(conn);
+  if (cats.activeIds.length === 0) return [];
+  const rows = conn
+    .select(cardColumns)
+    .from(products)
+    .where(
+      and(
+        inArray(products.id, ids),
+        eq(products.status, "published"),
+        isNull(products.deletedAt),
+        inArray(products.categoryId, cats.activeIds),
+      ),
+    )
+    .all();
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const ordered = ids.flatMap((id) => {
+    const row = byId.get(id);
+    return row ? [row] : [];
+  });
+  return hydrateProductCards(conn, ordered.slice(0, limit), cats, now);
+}
+
 // ── Facets (FR-2.3) ─────────────────────────────────────────────────────────
 
 /** FR-2.3: Available filter values and counts for the current listing scope. */
@@ -1134,7 +1168,7 @@ export function getStorefrontProductDetail(db: DB, productSlug: string, now = Da
     attributes: attributesList,
     delivery: storeConfig.delivery,
     openParcelText: storeConfig.openParcelText,
-    sizeChartHref: "/pages/size-chart",
+    sizeGuide: resolveProductSizeGuide(db, row.id),
     metaTitle: row.metaTitle,
     metaDescription: row.metaDescription,
   };

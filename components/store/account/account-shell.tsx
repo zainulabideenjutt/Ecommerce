@@ -1,8 +1,11 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
+import { usePathname } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import Heart from "lucide-react/icons/heart";
+import ShieldCheck from "lucide-react/icons/shield-check";
 import LayoutDashboard from "lucide-react/icons/layout-dashboard";
 import LogOut from "lucide-react/icons/log-out";
 import MapPin from "lucide-react/icons/map-pin";
@@ -12,18 +15,63 @@ import { authClient } from "@/client/auth-client";
 import { useWishlistCount } from "@/client/wishlist-store";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
+import type { StaffRole } from "@/server/auth/permissions";
+import { accountApi, accountKeys } from "./account-api";
+import { TeamAccountBanner } from "./team-account";
 
 export type AccountNavSection = "overview" | "orders" | "addresses" | "wishlist" | "profile";
 
-interface AccountShellProps {
-  active: AccountNavSection;
-  ordersCount?: number;
-  children: React.ReactNode;
+function sectionFromPath(pathname: string): AccountNavSection {
+  if (pathname.startsWith("/account/orders")) return "orders";
+  if (pathname.startsWith("/account/addresses")) return "addresses";
+  if (pathname.startsWith("/account/wishlist")) return "wishlist";
+  if (pathname.startsWith("/account/profile")) return "profile";
+  return "overview";
 }
 
-export function AccountShell({ active, ordersCount, children }: AccountShellProps) {
+// Lets a nav <Link> tell the shell that its navigation is in flight (vinext/Next useLinkStatus:
+// at most one link is pending; it clears when the new page has rendered, or when another
+// navigation, back/forward included, takes over).
+const PendingSectionContext = React.createContext<(section: AccountNavSection, pending: boolean) => void>(() => {});
+
+function ReportPendingSection({ section }: { section: AccountNavSection }) {
+  const { pending } = useLinkStatus();
+  const report = React.useContext(PendingSectionContext);
+  React.useLayoutEffect(() => {
+    report(section, pending);
+  }, [report, section, pending]);
+  return null;
+}
+
+// Rendered once by app/(store)/account/(portal)/layout.tsx, so it stays put between sections.
+export function AccountShell({ children, teamRole = null }: { children: React.ReactNode; teamRole?: StaffRole | null }) {
+  const pathname = usePathname();
+  const active = sectionFromPath(pathname);
+  // Shares the cache with the overview and addresses pages, which load the same profile.
+  const profileQuery = useQuery({
+    queryKey: accountKeys.profile,
+    queryFn: ({ signal }) => accountApi.getProfile(signal),
+  });
+  const ordersCount = profileQuery.data?.stats.totalOrders;
   const { count: wishlistCount, isReady: wishlistReady } = useWishlistCount();
   const [signingOut, setSigningOut] = React.useState(false);
+
+  // The highlighted item has one rule: the section whose link is loading right now (so a click
+  // shows at once, even when the page takes a moment), otherwise the section in the URL.
+  const [pendingSection, setPendingSection] = React.useState<AccountNavSection | null>(null);
+  const reportPending = React.useCallback((section: AccountNavSection, pending: boolean) => {
+    setPendingSection((prev) => (pending ? section : prev === section ? null : prev));
+  }, []);
+  const current: AccountNavSection = pendingSection ?? active;
+
+  // Phones: the pill row scrolls sideways, so bring the active pill into view.
+  const pillNavRef = React.useRef<HTMLElement>(null);
+  React.useEffect(() => {
+    const nav = pillNavRef.current;
+    const pill = nav?.querySelector<HTMLElement>("[data-highlighted]");
+    if (!nav || !pill) return;
+    nav.scrollLeft = pill.offsetLeft - (nav.clientWidth - pill.offsetWidth) / 2;
+  }, [current]);
 
   const handleSignOut = async () => {
     setSigningOut(true);
@@ -73,27 +121,35 @@ export function AccountShell({ active, ordersCount, children }: AccountShellProp
     },
     {
       key: "profile",
-      href: "/account#profile",
+      href: "/account/profile",
       label: t("account.nav.profile"),
       icon: <UserRound aria-hidden className="size-4 shrink-0" />,
     },
   ];
 
   return (
+    <PendingSectionContext.Provider value={reportPending}>
     <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:py-10">
+      {teamRole ? (
+        <div className="mb-6 lg:mb-10">
+          <TeamAccountBanner role={teamRole} />
+        </div>
+      ) : null}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-10">
         {/* Mobile & Tablet Horizontal Pill Nav */}
         <nav
+          ref={pillNavRef}
           aria-label={t("account.title")}
-          className="flex items-center gap-2 overflow-x-auto pb-1 lg:hidden"
+          className="relative flex items-center gap-2 overflow-x-auto pb-1 lg:hidden"
         >
           {navItems.map((item) => {
-            const isActive = item.key === active;
+            const isActive = item.key === current;
             return (
               <Link
                 key={item.key}
                 href={item.href}
-                aria-current={isActive ? "page" : undefined}
+                aria-current={item.key === active ? "page" : undefined}
+                data-highlighted={isActive || undefined}
                 className={cn(
                   "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-medium whitespace-nowrap transition-colors",
                   isActive
@@ -101,6 +157,7 @@ export function AccountShell({ active, ordersCount, children }: AccountShellProp
                     : "bg-surface text-muted-foreground hover:bg-surface-mid hover:text-foreground",
                 )}
               >
+                <ReportPendingSection section={item.key} />
                 {item.icon}
                 <span>{item.label}</span>
                 {item.badge !== null && item.badge !== undefined ? (
@@ -140,12 +197,13 @@ export function AccountShell({ active, ordersCount, children }: AccountShellProp
             {t("account.portal")}
           </p>
           {navItems.map((item) => {
-            const isActive = item.key === active;
+            const isActive = item.key === current;
             return (
               <Link
                 key={item.key}
                 href={item.href}
-                aria-current={isActive ? "page" : undefined}
+                aria-current={item.key === active ? "page" : undefined}
+                data-highlighted={isActive || undefined}
                 className={cn(
                   "flex min-h-11 items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm transition-colors",
                   isActive
@@ -154,6 +212,7 @@ export function AccountShell({ active, ordersCount, children }: AccountShellProp
                 )}
               >
                 <span className="flex min-w-0 items-center gap-2.5">
+                  <ReportPendingSection section={item.key} />
                   {item.icon}
                   <span className="truncate">{item.label}</span>
                 </span>
@@ -175,6 +234,15 @@ export function AccountShell({ active, ordersCount, children }: AccountShellProp
             );
           })}
           <div className="my-1.5 border-t border-border" />
+          {teamRole ? (
+            <Link
+              href="/admin"
+              className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <ShieldCheck aria-hidden className="size-4 shrink-0" />
+              <span>{t("account.nav.adminPanel")}</span>
+            </Link>
+          ) : null}
           <button
             type="button"
             disabled={signingOut}
@@ -187,8 +255,9 @@ export function AccountShell({ active, ordersCount, children }: AccountShellProp
         </aside>
 
         {/* Main Content Column */}
-        <div className="flex min-w-0 flex-col gap-8 lg:col-span-9">{children}</div>
+        <div data-account-content className="flex min-w-0 flex-col gap-8 lg:col-span-9">{children}</div>
       </div>
     </div>
+    </PendingSectionContext.Provider>
   );
 }

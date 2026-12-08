@@ -355,12 +355,31 @@ test.describe("Storefront home, /shop, ProductCard, Quick View, PDP & search (Ti
       await page.getByRole("button", { name: "View photo 3" }).locator("visible=true").last().click();
       await expect(page.getByText("3 / 5")).toBeVisible();
 
-      // Desktop hover zoom stage check
+      // Desktop hover magnifier: a lens follows the mouse while the photo itself stays unscaled.
       const zoomStage = page.getByRole("button", { name: "Zoom photo" }).first();
       if (!hasTouch && (page.viewportSize()?.width ?? 1280) >= 1024) {
         await zoomStage.hover();
-        const imgStyle = await zoomStage.locator("img").getAttribute("style");
-        expect(imgStyle ?? "").toContain("scale(2)");
+        await expect(zoomStage.getByTestId("zoom-lens")).toBeVisible();
+        const mainImgStyle = await zoomStage.locator("img").first().getAttribute("style");
+        expect(mainImgStyle ?? "").not.toContain("scale(");
+        // The lens magnifies exactly the spot under the cursor, including near the edges.
+        for (const [fx, fy] of [[0.5, 0.5], [0.04, 0.04], [0.96, 0.3], [0.5, 0.96]]) {
+          // Bring the target spot to mid-viewport, clear of the sticky header.
+          await page.evaluate(() => window.scrollTo(0, 0));
+          const top = (await zoomStage.boundingBox())!;
+          await page.evaluate((y) => window.scrollTo(0, Math.max(0, y - 400)), top.y + top.height * fy);
+          const stageBox = (await zoomStage.boundingBox())!;
+          const cx = stageBox.x + stageBox.width * fx;
+          const cy = stageBox.y + stageBox.height * fy;
+          await page.mouse.move(cx, cy);
+          await expect(async () => {
+            const big = (await zoomStage.getByTestId("zoom-lens").locator("img").boundingBox({ timeout: 500 }))!;
+            expect(Math.abs((cx - big.x) / big.width - fx)).toBeLessThan(0.005);
+            expect(Math.abs((cy - big.y) / big.height - fy)).toBeLessThan(0.005);
+          }).toPass({ timeout: 2000 });
+        }
+        await page.mouse.move(0, 0);
+        await expect(zoomStage.getByTestId("zoom-lens")).toHaveCount(0);
       }
 
       // Open & close fullscreen lightbox

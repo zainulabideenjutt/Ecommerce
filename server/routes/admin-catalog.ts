@@ -5,6 +5,7 @@ import {
   attributeInputSchema,
   attributeUpdateSchema,
   attributeValueInputSchema,
+  attributeValueOrderSchema,
   attributeValueUpdateSchema,
   brandInputSchema,
   brandUpdateSchema,
@@ -23,17 +24,35 @@ import { getDb } from "../db/client";
 import { AppError, validationError } from "../lib/errors";
 import { validate } from "../lib/validate";
 import { UPLOAD_MAX_BYTES, UPLOAD_MAX_FILES } from "@/shared/images";
+import { sizeGuideInputSchema, sizeGuideUpdateSchema } from "@/shared/size-guides";
 import { logActivity } from "../services/activity-log";
 import * as images from "../services/images";
 import * as products from "../services/products";
+import * as sizeGuides from "../services/size-guides";
 import { setSettings } from "../services/settings";
 import * as stock from "../services/stock";
 import * as taxonomy from "../services/taxonomy";
 
 // /api/admin catalog routes (FR-A2.1–A2.4, FR-A2.6). Mounted inside adminRoutes, so a
 // signed-in Admin/Staff is already required. Staff may read; only Admin may change.
-const canRead = requirePermission("catalog", "read");
-const canEdit = requirePermission("catalog", "update");
+// FR-A8.3: catalog lists are readable by anyone who works with products or stock;
+// each kind of change needs its own permission. Size guides use catalog.attributes.
+const canRead = requirePermission(
+  "catalog.products",
+  "catalog.taxonomy",
+  "catalog.attributes",
+  "catalog.import",
+  "inventory.view",
+  "inventory.adjust",
+  "orders.edit",
+  "marketing.coupons",
+  "marketing.storefront",
+);
+const canTaxonomy = requirePermission("catalog.taxonomy");
+const canAttributes = requirePermission("catalog.attributes");
+const canProducts = requirePermission("catalog.products");
+const canStock = requirePermission("inventory.adjust", "catalog.products");
+const canAdjust = requirePermission("inventory.adjust");
 const idParam = validate("param", z.object({ id: z.coerce.number().int().positive() }));
 const valueParam = validate(
   "param",
@@ -60,98 +79,131 @@ async function readFiles(c: Context, field: "files" | "file"): Promise<images.Up
 export const adminCatalogRoutes = new Hono<AdminEnv>()
   // Categories (one sub-level)
   .get("/categories", canRead, (c) => c.json({ categories: taxonomy.listCategoryTree(getDb()) }, 200))
-  .post("/categories", canEdit, validate("json", categoryInputSchema), (c) =>
+  .post("/categories", canTaxonomy, validate("json", categoryInputSchema), (c) =>
     c.json(taxonomy.createCategory(getDb(), c.get("staff"), c.req.valid("json"), { ipAddress: requestIp(c) }), 201),
   )
-  .patch("/categories/reorder", canEdit, validate("json", categoryReorderSchema), (c) =>
+  .patch("/categories/reorder", canTaxonomy, validate("json", categoryReorderSchema), (c) =>
     c.json({ categories: taxonomy.reorderCategories(getDb(), c.get("staff"), c.req.valid("json"), { ipAddress: requestIp(c) }) }, 200),
   )
-  .patch("/categories/:id", canEdit, idParam, validate("json", categoryUpdateSchema), (c) =>
+  .patch("/categories/:id", canTaxonomy, idParam, validate("json", categoryUpdateSchema), (c) =>
     c.json(
       taxonomy.updateCategory(getDb(), c.get("staff"), c.req.valid("param").id, c.req.valid("json"), { ipAddress: requestIp(c) }),
       200,
     ),
   )
-  .post("/categories/:id/image", canEdit, idParam, uploadLimit, async (c) => {
+  .post("/categories/:id/image", canTaxonomy, idParam, uploadLimit, async (c) => {
     const [file] = await readFiles(c, "file");
     if (!file) throw validationError({ file: ["Choose a photo to upload."] });
     await images.setCategoryImage(getDb(), c.get("staff"), c.req.valid("param").id, file, { ipAddress: requestIp(c) });
     return c.json({ status: "processing" as const }, 202);
   })
-  .delete("/categories/:id/image", canEdit, idParam, async (c) => {
+  .delete("/categories/:id/image", canTaxonomy, idParam, async (c) => {
     await images.removeCategoryImage(getDb(), c.get("staff"), c.req.valid("param").id, { ipAddress: requestIp(c) });
     return c.body(null, 204);
   })
-  .delete("/categories/:id", canEdit, idParam, (c) => {
+  .delete("/categories/:id", canTaxonomy, idParam, (c) => {
     taxonomy.deleteCategory(getDb(), c.get("staff"), c.req.valid("param").id, { ipAddress: requestIp(c) });
     return c.body(null, 204);
   })
 
   // Brands
   .get("/brands", canRead, (c) => c.json({ brands: taxonomy.listBrands(getDb()) }, 200))
-  .post("/brands", canEdit, validate("json", brandInputSchema), (c) =>
+  .post("/brands", canTaxonomy, validate("json", brandInputSchema), (c) =>
     c.json(taxonomy.createBrand(getDb(), c.get("staff"), c.req.valid("json"), { ipAddress: requestIp(c) }), 201),
   )
-  .patch("/brands/:id", canEdit, idParam, validate("json", brandUpdateSchema), (c) =>
+  .patch("/brands/:id", canTaxonomy, idParam, validate("json", brandUpdateSchema), (c) =>
     c.json(taxonomy.updateBrand(getDb(), c.get("staff"), c.req.valid("param").id, c.req.valid("json"), { ipAddress: requestIp(c) }), 200),
   )
-  .post("/brands/:id/logo", canEdit, idParam, uploadLimit, async (c) => {
+  .post("/brands/:id/logo", canTaxonomy, idParam, uploadLimit, async (c) => {
     const [file] = await readFiles(c, "file");
     if (!file) throw validationError({ file: ["Choose a logo to upload."] });
     await images.setBrandLogo(getDb(), c.get("staff"), c.req.valid("param").id, file, { ipAddress: requestIp(c) });
     return c.json({ status: "processing" as const }, 202);
   })
-  .delete("/brands/:id/logo", canEdit, idParam, async (c) => {
+  .delete("/brands/:id/logo", canTaxonomy, idParam, async (c) => {
     await images.removeBrandLogo(getDb(), c.get("staff"), c.req.valid("param").id, { ipAddress: requestIp(c) });
     return c.body(null, 204);
   })
-  .delete("/brands/:id", canEdit, idParam, (c) => {
+  .delete("/brands/:id", canTaxonomy, idParam, (c) => {
     taxonomy.deleteBrand(getDb(), c.get("staff"), c.req.valid("param").id, { ipAddress: requestIp(c) });
+    return c.body(null, 204);
+  })
+
+  // Size guides (FR-A2.7)
+  .get("/size-guides", canRead, (c) => c.json({ sizeGuides: sizeGuides.listSizeGuides(getDb()) }, 200))
+  .get("/size-guides/:id", canRead, idParam, (c) => c.json(sizeGuides.getSizeGuide(getDb(), c.req.valid("param").id), 200))
+  .post("/size-guides", canAttributes, validate("json", sizeGuideInputSchema), (c) =>
+    c.json(sizeGuides.createSizeGuide(getDb(), c.get("staff"), c.req.valid("json"), { ipAddress: requestIp(c) }), 201),
+  )
+  .patch("/size-guides/:id", canAttributes, idParam, validate("json", sizeGuideUpdateSchema), (c) =>
+    c.json(
+      sizeGuides.updateSizeGuide(getDb(), c.get("staff"), c.req.valid("param").id, c.req.valid("json"), { ipAddress: requestIp(c) }),
+      200,
+    ),
+  )
+  .post("/size-guides/:id/image", canAttributes, idParam, uploadLimit, async (c) => {
+    const [file] = await readFiles(c, "file");
+    if (!file) throw validationError({ file: ["Choose a picture to upload."] });
+    await images.setSizeGuideImage(getDb(), c.get("staff"), c.req.valid("param").id, file, { ipAddress: requestIp(c) });
+    return c.json({ status: "processing" as const }, 202);
+  })
+  .delete("/size-guides/:id/image", canAttributes, idParam, async (c) => {
+    await images.removeSizeGuideImage(getDb(), c.get("staff"), c.req.valid("param").id, { ipAddress: requestIp(c) });
+    return c.body(null, 204);
+  })
+  .delete("/size-guides/:id", canAttributes, idParam, async (c) => {
+    await sizeGuides.deleteSizeGuide(getDb(), c.get("staff"), c.req.valid("param").id, { ipAddress: requestIp(c) });
     return c.body(null, 204);
   })
 
   // Tags
   .get("/tags", canRead, (c) => c.json({ tags: taxonomy.listTags(getDb()) }, 200))
-  .post("/tags", canEdit, validate("json", tagInputSchema), (c) =>
+  .post("/tags", canAttributes, validate("json", tagInputSchema), (c) =>
     c.json(taxonomy.createTag(getDb(), c.get("staff"), c.req.valid("json"), { ipAddress: requestIp(c) }), 201),
   )
-  .patch("/tags/:id", canEdit, idParam, validate("json", tagUpdateSchema), (c) =>
+  .patch("/tags/:id", canAttributes, idParam, validate("json", tagUpdateSchema), (c) =>
     c.json(taxonomy.updateTag(getDb(), c.get("staff"), c.req.valid("param").id, c.req.valid("json"), { ipAddress: requestIp(c) }), 200),
   )
-  .delete("/tags/:id", canEdit, idParam, (c) => {
+  .delete("/tags/:id", canAttributes, idParam, (c) => {
     taxonomy.deleteTag(getDb(), c.get("staff"), c.req.valid("param").id, { ipAddress: requestIp(c) });
     return c.body(null, 204);
   })
 
   // Attributes (Size, Colour, …) and their values
   .get("/attributes", canRead, (c) => c.json({ attributes: taxonomy.listAttributes(getDb()) }, 200))
-  .post("/attributes", canEdit, validate("json", attributeInputSchema), (c) =>
+  .post("/attributes", canAttributes, validate("json", attributeInputSchema), (c) =>
     c.json(taxonomy.createAttribute(getDb(), c.get("staff"), c.req.valid("json"), { ipAddress: requestIp(c) }), 201),
   )
-  .patch("/attributes/:id", canEdit, idParam, validate("json", attributeUpdateSchema), (c) =>
+  .patch("/attributes/:id", canAttributes, idParam, validate("json", attributeUpdateSchema), (c) =>
     c.json(
       taxonomy.updateAttribute(getDb(), c.get("staff"), c.req.valid("param").id, c.req.valid("json"), { ipAddress: requestIp(c) }),
       200,
     ),
   )
-  .delete("/attributes/:id", canEdit, idParam, (c) => {
+  .delete("/attributes/:id", canAttributes, idParam, (c) => {
     taxonomy.deleteAttribute(getDb(), c.get("staff"), c.req.valid("param").id, { ipAddress: requestIp(c) });
     return c.body(null, 204);
   })
-  .post("/attributes/:id/values", canEdit, idParam, validate("json", attributeValueInputSchema), (c) =>
+  .post("/attributes/:id/values", canAttributes, idParam, validate("json", attributeValueInputSchema), (c) =>
     c.json(
       taxonomy.createAttributeValue(getDb(), c.get("staff"), c.req.valid("param").id, c.req.valid("json"), { ipAddress: requestIp(c) }),
       201,
     ),
   )
-  .patch("/attributes/:id/values/:valueId", canEdit, valueParam, validate("json", attributeValueUpdateSchema), (c) => {
+  .patch("/attributes/:id/values-order", canAttributes, idParam, validate("json", attributeValueOrderSchema), (c) =>
+    c.json(
+      taxonomy.reorderAttributeValues(getDb(), c.get("staff"), c.req.valid("param").id, c.req.valid("json").ids, { ipAddress: requestIp(c) }),
+      200,
+    ),
+  )
+  .patch("/attributes/:id/values/:valueId", canAttributes, valueParam, validate("json", attributeValueUpdateSchema), (c) => {
     const { id, valueId } = c.req.valid("param");
     return c.json(
       taxonomy.updateAttributeValue(getDb(), c.get("staff"), id, valueId, c.req.valid("json"), { ipAddress: requestIp(c) }),
       200,
     );
   })
-  .delete("/attributes/:id/values/:valueId", canEdit, valueParam, (c) => {
+  .delete("/attributes/:id/values/:valueId", canAttributes, valueParam, (c) => {
     const { id, valueId } = c.req.valid("param");
     taxonomy.deleteAttributeValue(getDb(), c.get("staff"), id, valueId, { ipAddress: requestIp(c) });
     return c.body(null, 204);
@@ -161,21 +213,21 @@ export const adminCatalogRoutes = new Hono<AdminEnv>()
   .get("/products", canRead, validate("query", productListQuerySchema), (c) =>
     c.json(products.listProducts(getDb(), c.req.valid("query")), 200),
   )
-  .post("/products", canEdit, validate("json", productInputSchema), (c) =>
+  .post("/products", canProducts, validate("json", productInputSchema), (c) =>
     c.json(products.createProduct(getDb(), c.get("staff"), c.req.valid("json"), { ipAddress: requestIp(c) }), 201),
   )
   .get("/products/:id", canRead, idParam, (c) => c.json(products.getProduct(getDb(), c.req.valid("param").id), 200))
-  .patch("/products/:id", canEdit, idParam, validate("json", productUpdateSchema), (c) =>
+  .patch("/products/:id", canProducts, idParam, validate("json", productUpdateSchema), (c) =>
     c.json(
       products.updateProduct(getDb(), c.get("staff"), c.req.valid("param").id, c.req.valid("json"), { ipAddress: requestIp(c) }),
       200,
     ),
   )
-  .delete("/products/:id", canEdit, idParam, (c) => {
+  .delete("/products/:id", canProducts, idParam, (c) => {
     products.deleteProduct(getDb(), c.get("staff"), c.req.valid("param").id, { ipAddress: requestIp(c) });
     return c.body(null, 204);
   })
-  .post("/products/:id/duplicate", canEdit, idParam, async (c) => {
+  .post("/products/:id/duplicate", canProducts, idParam, async (c) => {
     const db = getDb();
     const from = c.req.valid("param").id;
     const copy = products.duplicateProduct(db, c.get("staff"), from, { ipAddress: requestIp(c) });
@@ -187,14 +239,14 @@ export const adminCatalogRoutes = new Hono<AdminEnv>()
   .get("/products/:id/images", canRead, idParam, (c) =>
     c.json({ images: images.listProductImages(getDb(), c.req.valid("param").id) }, 200),
   )
-  .post("/products/:id/images", canEdit, idParam, uploadLimit, async (c) => {
+  .post("/products/:id/images", canProducts, idParam, uploadLimit, async (c) => {
     const files = await readFiles(c, "files");
     const list = await images.addProductImages(getDb(), c.get("staff"), c.req.valid("param").id, files, { ipAddress: requestIp(c) });
     return c.json({ images: list }, 201);
   })
   .patch(
     "/products/:id/images/order",
-    canEdit,
+    canProducts,
     idParam,
     validate("json", z.object({ ids: z.array(z.number().int().positive()).max(50) })),
     (c) =>
@@ -203,13 +255,13 @@ export const adminCatalogRoutes = new Hono<AdminEnv>()
         200,
       ),
   )
-  .delete("/product-images/:id", canEdit, idParam, async (c) => {
+  .delete("/product-images/:id", canProducts, idParam, async (c) => {
     await images.deleteProductImage(getDb(), c.get("staff"), c.req.valid("param").id, { ipAddress: requestIp(c) });
     return c.body(null, 204);
   })
 
   // Stock (every change is logged in stock_movements)
-  .patch("/variants/:id/stock", canEdit, idParam, validate("json", stockAdjustSchema), (c) =>
+  .patch("/variants/:id/stock", canStock, idParam, validate("json", stockAdjustSchema), (c) =>
     c.json(stock.adjustStock(getDb(), c.get("staff"), c.req.valid("param").id, c.req.valid("json"), { ipAddress: requestIp(c) }), 200),
   )
   .get("/variants/:id/stock-movements", canRead, idParam, (c) =>
@@ -219,7 +271,7 @@ export const adminCatalogRoutes = new Hono<AdminEnv>()
   // FR-A2.4: the admin sets the low-stock threshold.
   .patch(
     "/inventory/threshold",
-    canEdit,
+    canAdjust,
     validate("json", z.object({ threshold: z.number().int().min(0, "Use 0 or more").max(10000) })),
     (c) => {
       const db = getDb();

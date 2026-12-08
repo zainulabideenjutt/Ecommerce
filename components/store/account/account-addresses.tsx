@@ -24,7 +24,6 @@ import { t } from "@/i18n";
 import { addressInputSchema, type AddressDTO } from "@/shared/account";
 import { formatPkMobile } from "@/shared/phone";
 import { accountApi, accountKeys } from "./account-api";
-import { AccountShell } from "./account-shell";
 import { toPkLocalDisplay } from "./auth-helpers";
 import { CityPicker } from "./city-picker";
 import { ConfirmDialog } from "./confirm-dialog";
@@ -84,11 +83,6 @@ export function AccountAddressesView() {
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({});
   const [saving, setSaving] = React.useState(false);
   const [settingDefaultId, setSettingDefaultId] = React.useState<number | null>(null);
-
-  const profileQuery = useQuery({
-    queryKey: accountKeys.profile,
-    queryFn: ({ signal }) => accountApi.getProfile(signal),
-  });
 
   const addressesQuery = useQuery({
     queryKey: accountKeys.addresses,
@@ -211,7 +205,7 @@ export function AccountAddressesView() {
   };
 
   return (
-    <AccountShell active="addresses" ordersCount={profileQuery.data?.stats.totalOrders}>
+    <>
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h1 className="font-heading text-2xl font-semibold tracking-tight sm:text-3xl">
@@ -442,6 +436,6 @@ export function AccountAddressesView() {
           ))}
         </div>
       )}
-    </AccountShell>
+    </>
   );
 }

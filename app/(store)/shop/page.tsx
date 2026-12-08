@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CategoryListing } from "@/components/store/catalog/category-listing";
-import { parseStorefrontProductQuery } from "@/components/store/catalog/catalog-url";
+import { parseStorefrontProductQuery, toCatalogListingParams } from "@/components/store/catalog/catalog-url";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -76,18 +76,7 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
         categoryTree={categories}
         initialList={initialList}
         initialFacets={initialFacets}
-        initialParams={{
-          category: query.category,
-          brand: query.brand ?? [],
-          size: query.size ?? [],
-          color: query.color ?? [],
-          min: query.min ?? query.minPrice,
-          max: query.max ?? query.maxPrice,
-          inStock: Boolean(query.inStock),
-          onSale: Boolean(query.onSale),
-          featured: Boolean(query.featured),
-          sort: query.sort,
-        }}
+        initialParams={toCatalogListingParams(query)}
       />
     </div>
   );

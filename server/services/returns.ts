@@ -159,7 +159,6 @@ export async function createReturnRequest(
         for (const item of items) tx.insert(returnRequestItems).values({ returnRequestId: row.id, orderItemId: item.orderItemId, qty: item.quantity }).run();
         return row.id;
       },
-      { behavior: "immediate" },
     );
   } catch (err) {
     if (originalKey) await storage.delete(originalKey);
@@ -348,7 +347,6 @@ export function decideReturn(db: DB, actor: StaffUser, id: number, decision: "ap
         now,
       );
     },
-    { behavior: "immediate" },
   );
   return adminReturnDetail(db, id);
 }
@@ -413,7 +411,6 @@ export function receiveBack(db: DB, actor: StaffUser, orderId: number, input: { 
         }
       }
     },
-    { behavior: "immediate" },
   );
   return { order: adminOrderDetail(db, orderId) };
 }
@@ -488,7 +485,6 @@ export function createRefund(db: DB, actor: StaffUser, orderId: number, input: z
         now,
       });
     },
-    { behavior: "immediate" },
   );
   return { order: adminOrderDetail(db, orderId) };
 }
@@ -609,7 +605,6 @@ export function createReplacementOrder(
       notifyOrderStatus(tx, order, "pending_confirmation");
       return { orderId: order.id, orderNumber };
     },
-    { behavior: "immediate" },
   );
 }
 

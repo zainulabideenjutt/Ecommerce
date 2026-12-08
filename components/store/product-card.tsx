@@ -116,7 +116,7 @@ export function ProductCard({ product, priority = false, className }: ProductCar
       />
 
       {product.inStock ? (
-        <ProductCardQuickAdd productName={product.name} href={href} quickAdd={product.quickAdd} />
+        <ProductCardQuickAdd productName={product.name} slug={product.slug} quickAdd={product.quickAdd} />
       ) : null}
 
       <ProductCardSwatches swatches={product.swatches} />

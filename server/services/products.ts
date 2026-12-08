@@ -11,6 +11,7 @@ import {
   products,
   productTags,
   productVariants,
+  sizeGuides,
   tags,
   variantOptionValues,
 } from "../db/schema";
@@ -140,6 +141,9 @@ export function listProducts(conn: Conn, query: z.output<typeof productListQuery
         )
       : undefined,
     query.brandId ? eq(products.brandId, query.brandId) : undefined,
+    query.tagId
+      ? inArray(products.id, conn.select({ id: productTags.productId }).from(productTags).where(eq(productTags.tagId, query.tagId)))
+      : undefined,
     q
       ? or(
           sql`${products.name} like ${`%${q}%`} escape '\\'`,
@@ -205,7 +209,11 @@ function checkPricing(p: Pricing, fields: Fields) {
   }
 }
 
-function checkReferences(conn: Conn, input: { categoryId?: number; brandId?: number | null; tagIds?: number[] }, fields: Fields) {
+function checkReferences(
+  conn: Conn,
+  input: { categoryId?: number; brandId?: number | null; sizeGuideId?: number | null; tagIds?: number[] },
+  fields: Fields,
+) {
   if (input.categoryId !== undefined) {
     const ok = conn.select({ id: categories.id }).from(categories).where(eq(categories.id, input.categoryId)).get();
     if (!ok) add(fields, "categoryId", "Choose a category.");
@@ -213,6 +221,10 @@ function checkReferences(conn: Conn, input: { categoryId?: number; brandId?: num
   if (input.brandId) {
     const ok = conn.select({ id: brands.id }).from(brands).where(eq(brands.id, input.brandId)).get();
     if (!ok) add(fields, "brandId", "That brand doesn't exist.");
+  }
+  if (input.sizeGuideId) {
+    const ok = conn.select({ id: sizeGuides.id }).from(sizeGuides).where(eq(sizeGuides.id, input.sizeGuideId)).get();
+    if (!ok) add(fields, "sizeGuideId", "That size guide doesn't exist.");
   }
   if (input.tagIds?.length) {
     const unique = [...new Set(input.tagIds)];
@@ -374,6 +386,7 @@ export function createProduct(db: DB, actor: Actor, input: ProductInput, meta: M
         specifications: input.specifications ?? [],
         categoryId: input.categoryId,
         brandId: input.brandId ?? null,
+        sizeGuideId: input.sizeGuideId ?? null,
         price: input.price,
         salePrice: input.salePrice ?? null,
         saleStartsAt: input.saleStartsAt ?? null,
@@ -455,6 +468,7 @@ export function updateProduct(db: DB, actor: Actor, id: number, input: ProductUp
         specifications: pick("specifications"),
         categoryId: pick("categoryId"),
         brandId: pick("brandId"),
+        sizeGuideId: pick("sizeGuideId"),
         price,
         salePrice: pick("salePrice"),
         saleStartsAt: pick("saleStartsAt"),

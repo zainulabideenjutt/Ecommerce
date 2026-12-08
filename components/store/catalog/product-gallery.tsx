@@ -20,6 +20,22 @@ export interface ProductGalleryProps {
 
 const MIN_SCALE = 1;
 const MAX_SCALE = 3;
+// Hover magnifier: a square lens follows the mouse and shows that spot enlarged; the photo itself stays still.
+const LENS_SIZE = 180;
+const LENS_ZOOM = 2.5;
+const LENS_BORDER = 2; // matches the lens's border-2
+
+type HoverZoom = {
+  active: boolean;
+  /** Cursor point on the photo (px from its top-left). */
+  x: number;
+  y: number;
+  /** Lens centre: the cursor point, held inside the photo's edges. */
+  lensX: number;
+  lensY: number;
+  width: number;
+  height: number;
+};
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -35,7 +51,15 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
   const [scale, setScale] = React.useState(1);
   const [offset, setOffset] = React.useState({ x: 0, y: 0 });
   const [canHoverZoom, setCanHoverZoom] = React.useState(false);
-  const [hoverZoom, setHoverZoom] = React.useState({ active: false, x: 50, y: 50 });
+  const [hoverZoom, setHoverZoom] = React.useState<HoverZoom>({
+    active: false,
+    x: 0,
+    y: 0,
+    lensX: 0,
+    lensY: 0,
+    width: 0,
+    height: 0,
+  });
 
   // Touch & drag tracking refs for swipe, pinch-zoom, and pan.
   const swipeStartRef = React.useRef<{ x: number; y: number } | null>(null);
@@ -110,9 +134,14 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
     if (!canHoverZoom || zoomOpen) return;
     const rect = event.currentTarget.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
-    const x = clamp(((event.clientX - rect.left) / rect.width) * 100, 0, 100);
-    const y = clamp(((event.clientY - rect.top) / rect.height) * 100, 0, 100);
-    setHoverZoom({ active: true, x, y });
+    // The exact point under the cursor is what gets magnified; only the lens box itself is
+    // kept far enough from the edges that it stays on the photo.
+    const half = Math.min(LENS_SIZE, rect.width, rect.height) / 2;
+    const x = clamp(event.clientX - rect.left, 0, rect.width);
+    const y = clamp(event.clientY - rect.top, 0, rect.height);
+    const lensX = clamp(x, half, rect.width - half);
+    const lensY = clamp(y, half, rect.height - half);
+    setHoverZoom({ active: true, x, y, lensX, lensY, width: rect.width, height: rect.height });
   };
 
   const closeZoom = React.useCallback(() => {
@@ -349,7 +378,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
           onMouseMove={updateHoverZoom}
           onMouseLeave={clearHoverZoom}
           aria-label={t("product.gallery.zoom")}
-          className="group block size-full cursor-zoom-in focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="group relative block size-full cursor-crosshair focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           <img
             src={activeImage.src}
@@ -360,21 +389,9 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
             height={activeImage.height ?? 1000}
             loading="eager"
             decoding="async"
-            style={
-              isHoverZooming
-                ? {
-                    transformOrigin: `${hoverZoom.x}% ${hoverZoom.y}%`,
-                    transform: "scale(2)",
-                  }
-                : undefined
-            }
-            className={cn(
-              "size-full object-cover will-change-transform",
-              isHoverZooming
-                ? "transition-none"
-                : "transition-transform duration-150 ease-out motion-reduce:transition-none",
-            )}
+            className="size-full object-cover"
           />
+          {isHoverZooming ? <ZoomLens image={activeImage} zoom={hoverZoom} /> : null}
         </button>
 
         {/* Prev / Next arrows */}
@@ -603,5 +620,40 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
         </div>
       ) : null}
     </section>
+  );
+}
+
+/** The magnifier box: a copy of the photo at LENS_ZOOM×, clipped to a square around the cursor. */
+function ZoomLens({ image, zoom }: { image: StorefrontProductImage; zoom: HoverZoom }) {
+  const size = Math.min(LENS_SIZE, zoom.width, zoom.height);
+  const bigWidth = zoom.width * LENS_ZOOM;
+  const bigHeight = zoom.height * LENS_ZOOM;
+  const lensLeft = zoom.lensX - size / 2;
+  const lensTop = zoom.lensY - size / 2;
+  // Place the enlarged copy so the photo point under the cursor sits exactly under the cursor
+  // (the inner image is positioned from the lens's padding box, inside its border).
+  return (
+    <span
+      aria-hidden
+      data-testid="zoom-lens"
+      className="pointer-events-none absolute overflow-hidden rounded-lg border-2 border-background bg-surface-mid shadow-lg ring-1 ring-foreground/15"
+      style={{ width: size, height: size, left: lensLeft, top: lensTop }}
+    >
+      <img
+        src={image.src}
+        srcSet={image.srcSet}
+        sizes={`${Math.round(bigWidth)}px`}
+        alt=""
+        draggable={false}
+        decoding="async"
+        className="absolute max-w-none object-cover"
+        style={{
+          width: bigWidth,
+          height: bigHeight,
+          left: zoom.x - lensLeft - LENS_BORDER - zoom.x * LENS_ZOOM,
+          top: zoom.y - lensTop - LENS_BORDER - zoom.y * LENS_ZOOM,
+        }}
+      />
+    </span>
   );
 }

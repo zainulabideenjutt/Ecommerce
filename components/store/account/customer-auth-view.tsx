@@ -114,6 +114,9 @@ export function CustomerAuthView({
 
   const handleSignInSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Set just before navigating away: the button keeps its spinner until the
+    // next page replaces this one, instead of flashing back to "Sign in".
+    let navigating = false;
     setSignInError(null);
     setSignInFields({});
 
@@ -148,12 +151,13 @@ export function CustomerAuthView({
 
         await authClient.getSession({ fetchOptions: { cache: "no-store" } });
         await syncGuestWishlistAfterAuth(queryClient);
+        navigating = true;
         router.replace(nextUrl);
         router.refresh();
       } catch {
         setSignInError(t("orders.ui.error.network"));
       } finally {
-        setSignInPending(false);
+        if (!navigating) setSignInPending(false);
       }
       return;
     }
@@ -188,17 +192,19 @@ export function CustomerAuthView({
 
       await authClient.getSession({ fetchOptions: { cache: "no-store" } });
       await syncGuestWishlistAfterAuth(queryClient);
+      navigating = true;
       router.replace(nextUrl);
       router.refresh();
     } catch {
       setSignInError(t("orders.ui.error.network"));
     } finally {
-      setSignInPending(false);
+      if (!navigating) setSignInPending(false);
     }
   };
 
   const handleSignUpSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    let navigating = false;
     setSignUpError(null);
     setSignUpFields({});
 
@@ -269,17 +275,19 @@ export function CustomerAuthView({
           next: nextUrl,
           sent: otpSent ? "1" : "0",
         });
+        navigating = true;
         router.replace(`/account/verify-phone?${verifyParams.toString()}`);
         router.refresh();
         return;
       }
 
+      navigating = true;
       router.replace(nextUrl);
       router.refresh();
     } catch {
       setSignUpError(t("orders.ui.error.network"));
     } finally {
-      setSignUpPending(false);
+      if (!navigating) setSignUpPending(false);
     }
   };
 

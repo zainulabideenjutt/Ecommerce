@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { adminContentApi } from "@/client/admin-content";
 import { ConfirmDialog } from "@/components/admin/confirm-dialog";
+import { PagePreview, useCleanedHtml } from "@/components/admin/content/page-preview";
+import { SearchResultPreview, ShareCardPreview, type SeoListing } from "@/components/admin/seo-preview";
 import { SaveBar } from "@/components/admin/content/save-bar";
 import { SwitchField } from "@/components/admin/fields";
 import { FormField } from "@/components/admin/form-field";
@@ -19,6 +21,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { t } from "@/i18n";
 import { pageInputSchema, type PageDetail } from "@/shared/content";
+import { slugify } from "@/shared/slug";
 
 export function DeletePageButton({ id, title }: { id: number; title: string }) {
   const router = useRouter();
@@ -48,7 +51,7 @@ export function DeletePageButton({ id, title }: { id: number; title: string }) {
 const optional = (v: string) => (v.trim() === "" ? null : v.trim());
 
 // FR-11.1: title, URL, rich text body and SEO fields. The server sanitizes the HTML on save.
-export function PageForm({ page }: { page?: PageDetail }) {
+export function PageForm({ page, host }: { page?: PageDetail; host: string }) {
   const router = useRouter();
   const errors = useFormErrors();
   const system = page?.isSystem ?? false;
@@ -98,6 +101,8 @@ export function PageForm({ page }: { page?: PageDetail }) {
       }}
       className="flex flex-col gap-6"
     >
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
+        <div className="flex min-w-0 flex-col gap-6">
       <Card>
         <CardHeader>
           <CardTitle>
@@ -184,7 +189,7 @@ export function PageForm({ page }: { page?: PageDetail }) {
           <FieldGroup>
             <form.Field name="metaTitle">
               {(field) => (
-                <FormField id="page-meta-title" label={t("content.ui.pages.metaTitle")} hint={t("content.ui.maxChars", { max: 70 })} errors={errors.errorsFor("metaTitle", field.state.meta.errors)}>
+                <FormField id="page-meta-title" label={t("content.ui.pages.metaTitle")} hint={t("content.ui.pages.counter", { count: field.state.value.length, max: 70 })} errors={errors.errorsFor("metaTitle", field.state.meta.errors)}>
                   <Input id="page-meta-title" autoComplete="off" maxLength={70} value={field.state.value} onChange={(e) => field.handleChange(e.target.value)} />
                 </FormField>
               )}
@@ -194,7 +199,7 @@ export function PageForm({ page }: { page?: PageDetail }) {
                 <FormField
                   id="page-meta-description"
                   label={t("content.ui.pages.metaDescription")}
-                  hint={t("content.ui.maxChars", { max: 170 })}
+                  hint={t("content.ui.pages.counter", { count: field.state.value.length, max: 170 })}
                   errors={errors.errorsFor("metaDescription", field.state.meta.errors)}
                 >
                   <Textarea id="page-meta-description" rows={3} maxLength={170} value={field.state.value} onChange={(e) => field.handleChange(e.target.value)} />
@@ -204,6 +209,12 @@ export function PageForm({ page }: { page?: PageDetail }) {
           </FieldGroup>
         </CardContent>
       </Card>
+        </div>
+
+        <form.Subscribe selector={(s) => s.values}>
+          {(values) => <PagePreviews values={values} page={page} host={host} />}
+        </form.Subscribe>
+      </div>
 
       <SaveBar
         formError={errors.formError}
@@ -221,5 +232,48 @@ export function PageForm({ page }: { page?: PageDetail }) {
         }
       />
     </form>
+  );
+}
+
+/** First words of the body, roughly what a search engine picks when there is no SEO description. */
+function excerpt(html: string): string {
+  return html
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 170);
+}
+
+function PagePreviews({
+  values,
+  page,
+  host,
+}: {
+  values: { title: string; slug: string; bodyHtml: string; metaTitle: string; metaDescription: string; isPublished: boolean };
+  page?: PageDetail;
+  host: string;
+}) {
+  const html = useCleanedHtml(values.bodyHtml, page?.bodyHtml ?? "");
+  const slug = page?.isSystem ? page.slug : slugify(values.slug || values.title) || t("content.ui.preview.slugPlaceholder");
+  const listing: SeoListing = {
+    host,
+    path: ["pages", slug],
+    title: values.metaTitle.trim() || values.title.trim() || t("content.ui.preview.untitled"),
+    description: values.metaDescription.trim() || excerpt(html) || t("seo.preview.noDescription"),
+  };
+  return (
+    <aside aria-label={t("content.ui.preview.aria")} className="flex min-w-0 flex-col gap-6">
+      <PagePreview
+        title={values.title}
+        html={html}
+        address={`${host}/pages/${slug}`}
+        updatedAt={page?.updatedAt}
+        liveHref={page?.isPublished ? `/pages/${page.slug}` : undefined}
+      />
+      <SearchResultPreview listing={listing} note={values.metaDescription.trim() ? undefined : t("seo.preview.autoDescription")} />
+      <ShareCardPreview listing={listing} />
+    </aside>
   );
 }

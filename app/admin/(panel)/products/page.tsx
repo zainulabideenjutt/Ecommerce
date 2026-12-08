@@ -1,20 +1,22 @@
+import { can } from "@/shared/permissions";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Download from "lucide-react/icons/download";
 import Plus from "lucide-react/icons/plus";
+import Search from "lucide-react/icons/search";
 import Upload from "lucide-react/icons/upload";
+import X from "lucide-react/icons/x";
 import { NoAccess, PageHeader } from "@/components/admin/admin-shell";
 import { ProductsCategoryFilter, ProductsTable } from "@/components/admin/catalog/products-table";
 import { Pager } from "@/components/admin/pager";
-import { SearchForm } from "@/components/search-form";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { requireStaffPage } from "@/server/auth/page";
 import { getDb } from "@/server/db/client";
 import { listProducts } from "@/server/services/products";
-import { listCategoryTree } from "@/server/services/taxonomy";
+import { listBrands, listCategoryTree, listTags } from "@/server/services/taxonomy";
 import { productListQuerySchema, PRODUCT_STATUSES } from "@/shared/catalog";
 
 export const metadata: Metadata = { title: "Products" };
@@ -29,12 +31,14 @@ const stockTabClass = "inline-flex min-h-11 shrink-0 items-center rounded-md px-
 // FR-A2.1, FR-A2.3: every product, newest change first, searchable by name or SKU.
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const staff = await requireStaffPage();
-  if (staff.role !== "admin") return <NoAccess />;
+  if (!can(staff, "catalog.products")) return <NoAccess />;
   const raw = await searchParams;
   const parsed = productListQuerySchema.safeParse({
     q: raw.q || undefined,
     status: raw.status || undefined,
     categoryId: raw.categoryId || undefined,
+    brandId: raw.brandId || undefined,
+    tagId: raw.tagId || undefined,
     page: raw.page,
   });
   const query = parsed.success ? parsed.data : productListQuerySchema.parse({});
@@ -47,6 +51,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
       q: query.q,
       status: query.status,
       categoryId: query.categoryId,
+      brandId: query.brandId,
+      tagId: query.tagId,
       ...params,
     })) {
       if (v !== undefined && v !== "" && !(k === "page" && Number(v) === 1)) sp.set(k, String(v));
@@ -55,6 +61,26 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
     return `/admin/products${s ? `?${s}` : ""}`;
   };
 
+  // Set by the product counts on the Brands and Tags pages; removable here.
+  const brand = query.brandId ? listBrands(db).find((b) => b.id === query.brandId) : undefined;
+  const tag = query.tagId ? listTags(db).find((x) => x.id === query.tagId) : undefined;
+  const chips = [
+    query.brandId
+      ? {
+          label: t("catalogList.productFilter.brand", { name: brand?.name ?? query.brandId }),
+          remove: t("catalogList.productFilter.removeBrand", { name: brand?.name ?? query.brandId }),
+          href: href({ brandId: undefined, page: undefined }),
+        }
+      : null,
+    query.tagId
+      ? {
+          label: t("catalogList.productFilter.tag", { name: tag?.name ?? query.tagId }),
+          remove: t("catalogList.productFilter.removeTag", { name: tag?.name ?? query.tagId }),
+          href: href({ tagId: undefined, page: undefined }),
+        }
+      : null,
+  ].filter((chip) => chip !== null);
+
   return (
     <>
       <PageHeader
@@ -62,17 +88,23 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         chip={`${total} ${total === 1 ? "product" : "products"}`}
         action={
           <>
-            {/* CSV export/import arrive with the bulk tools phase. */}
-            <Button type="button" variant="ghost" disabled className="bg-surface-lowest shadow-card">
-              <Download aria-hidden />
-              Export CSV
-              <Badge variant="secondary">{t("common.soon")}</Badge>
-            </Button>
-            <Button type="button" variant="ghost" disabled className="bg-surface-lowest shadow-card">
-              <Upload aria-hidden />
-              Import CSV
-              <Badge variant="secondary">{t("common.soon")}</Badge>
-            </Button>
+            {/* FR-A2.5: bulk export / import; FR-A8.3: needs "Import / export CSV". */}
+            {can(staff, "catalog.import") ? (
+              <>
+                <Button asChild variant="ghost" className="bg-surface-lowest shadow-card">
+                  <a href="/api/admin/products/export.csv" download data-testid="products-export">
+                    <Download aria-hidden />
+                    Export CSV
+                  </a>
+                </Button>
+                <Button asChild variant="ghost" className="bg-surface-lowest shadow-card">
+                  <Link href="/admin/products/import" data-testid="products-import">
+                    <Upload aria-hidden />
+                    Import CSV
+                  </Link>
+                </Button>
+              </>
+            ) : null}
             <Button asChild>
               <Link href="/admin/products/new">
                 <Plus />
@@ -84,18 +116,24 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
       />
       <div className="mb-4 flex flex-col gap-3 rounded-xl bg-surface p-3 sm:p-4 xl:flex-row xl:flex-wrap xl:items-center">
         <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center">
-          <SearchForm
-            action="/admin/products"
-            label="Search products"
-            placeholder="Search by name or SKU"
-            defaultValue={query.q}
-            className="w-full sm:max-w-xs [&_[data-slot=input-group]]:h-10 [&_[data-slot=input-group]]:bg-surface-lowest [&_[data-slot=input-group]]:shadow-card"
-          />
+          {/* A plain GET form (works before hydration) that keeps the brand / tag filter. */}
+          <form action="/admin/products" method="get" role="search" className="w-full sm:max-w-xs">
+            <InputGroup className="h-11 bg-surface-lowest shadow-card lg:h-10">
+              <InputGroupAddon>
+                <Search />
+              </InputGroupAddon>
+              <InputGroupInput type="search" name="q" aria-label="Search products" placeholder="Search by name or SKU" defaultValue={query.q} enterKeyHint="search" autoComplete="off" />
+            </InputGroup>
+            {query.brandId ? <input type="hidden" name="brandId" value={query.brandId} /> : null}
+            {query.tagId ? <input type="hidden" name="tagId" value={query.tagId} /> : null}
+          </form>
           <ProductsCategoryFilter
             categories={categories}
             activeCategoryId={query.categoryId}
             q={query.q}
             status={query.status}
+            brandId={query.brandId}
+            tagId={query.tagId}
           />
         </div>
         <nav aria-label="Filter by status" className="inline-flex w-fit max-w-full shrink-0 overflow-x-auto rounded-lg bg-surface-mid p-1">
@@ -128,6 +166,21 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
           </span>
         </nav>
       </div>
+      {chips.length > 0 ? (
+        <div className="mb-4 flex flex-wrap gap-2">
+          {chips.map((chip) => (
+            <Link
+              key={chip.label}
+              href={chip.href}
+              aria-label={chip.remove}
+              className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-full bg-brand-container px-4 text-sm font-medium text-brand-container-foreground lg:min-h-8 lg:px-3"
+            >
+              <span className="truncate">{chip.label}</span>
+              <X aria-hidden className="size-4 shrink-0" />
+            </Link>
+          ))}
+        </div>
+      ) : null}
       <ProductsTable items={items} query={query.q} />
       <Pager
         label="Product pages"

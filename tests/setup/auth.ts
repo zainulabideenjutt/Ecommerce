@@ -1,13 +1,22 @@
 import { app } from "@/server/app";
 import { getAuth } from "@/server/auth";
+import { getDb } from "@/server/db/client";
+import { setStaffPermissions } from "@/server/services/staff-permissions";
+import { DEFAULT_STAFF_PERMISSIONS, type Permission } from "@/shared/permissions";
 
 export const ORIGIN = "http://localhost:3000";
 export const PASSWORD = "correct-horse-battery";
 
-export async function createUser(role: "admin" | "staff" | "customer", email = `${role}@zainwear.test`) {
+// Staff get the default permissions, like accounts made on the Team page (FR-A8.3).
+export async function createUser(
+  role: "admin" | "staff" | "customer",
+  email = `${role}@zainwear.test`,
+  permissions: readonly Permission[] = DEFAULT_STAFF_PERMISSIONS,
+) {
   const { user } = await getAuth().api.createUser({
     body: { name: `${role[0]!.toUpperCase()}${role.slice(1)} User`, email, password: PASSWORD, role },
   });
+  if (role === "staff") setStaffPermissions(getDb(), user.id, permissions);
   return user;
 }
 

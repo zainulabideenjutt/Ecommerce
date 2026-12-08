@@ -147,6 +147,17 @@ describe("pages", () => {
   });
 });
 
+describe("page preview", () => {
+  it("cleans a draft body the same way saving does, writes nothing and needs content access", async () => {
+    const before = actions().length;
+    const { html } = await expectJson<{ html: string }>(await api("POST", "/api/admin/pages/preview", { bodyHtml: DIRTY }), 200);
+    expectClean(html);
+    expect(actions()).toHaveLength(before);
+    expect((await pub("POST", "/api/admin/pages/preview", { bodyHtml: DIRTY })).status).toBe(401);
+    expect((await api("POST", "/api/admin/pages/preview", { bodyHtml: 1 })).status).toBe(422);
+  });
+});
+
 // ── FAQs ─────────────────────────────────────────────────────────────────────
 describe("FAQs", () => {
   const listAdmin = async () => (await expectJson<{ faqs: FaqRow[] }>(await api("GET", "/api/admin/faqs"), 200)).faqs;

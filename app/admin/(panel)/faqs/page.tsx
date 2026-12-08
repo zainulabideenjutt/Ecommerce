@@ -1,3 +1,4 @@
+import { can } from "@/shared/permissions";
 import type { Metadata } from "next";
 import Link from "next/link";
 import ExternalLink from "lucide-react/icons/external-link";
@@ -15,7 +16,7 @@ export const metadata: Metadata = { title: t("content.ui.faqs.title") };
 // FR-11.1: questions shown on /faqs, in this order.
 export default async function FaqsPage() {
   const staff = await requireStaffPage();
-  if (staff.role !== "admin") return <NoAccess />;
+  if (!can(staff, "content.pages")) return <NoAccess />;
   return (
     <>
       <PageHeader

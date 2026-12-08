@@ -20,7 +20,17 @@ export function openDatabase(file: string) {
   sqlite.pragma("synchronous = NORMAL");
   sqlite.pragma("foreign_keys = ON");
   sqlite.pragma("busy_timeout = 5000");
-  return drizzle({ client: sqlite, relations: authRelations });
+  const db = drizzle({ client: sqlite, relations: authRelations });
+
+  // Transactions start with BEGIN IMMEDIATE (the write lock) unless a caller asks otherwise.
+  // The web server and the job worker each hold their own connection. A deferred transaction
+  // that reads and then writes can't wait for the other connection: SQLite fails it at once
+  // with SQLITE_BUSY(_SNAPSHOT) and busy_timeout never applies. Taking the lock up front makes
+  // a second writer wait its turn instead.
+  const transaction = db.transaction.bind(db);
+  db.transaction = ((fn, config) =>
+    transaction(fn, { behavior: "immediate", ...config })) as typeof db.transaction;
+  return db;
 }
 
 export type DB = ReturnType<typeof openDatabase>;

@@ -12,6 +12,7 @@ import { AnnouncementBar } from "./announcement-bar";
 import { CartBagLink } from "./cart-bag-link";
 import { routes } from "./links";
 import { MegaMenu } from "./mega-menu";
+import { HeaderBackButton } from "./header-back-button";
 import { MobileMenu } from "./mobile-menu";
 import { SearchAutocomplete } from "./search-autocomplete";
 import { StickyHeader } from "./sticky-header";
@@ -61,7 +62,11 @@ export function SiteHeader({
         />
       </div>
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 lg:h-16 lg:gap-6 lg:px-12">
-        <MobileMenu config={config} categories={categories} />
+        {/* Product pages on phones: an app-style back arrow replaces the menu button. */}
+        <HeaderBackButton className="hidden max-lg:group-has-data-mobile-buybar/store:inline-flex" />
+        <span className="contents max-lg:group-has-data-mobile-buybar/store:hidden">
+          <MobileMenu config={config} categories={categories} />
+        </span>
         <Link href={routes.home} className="inline-flex min-h-11 min-w-0 items-center rounded-md" aria-label={homeLabel}>
           <StoreLogo
             store={config.store}

@@ -25,8 +25,10 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { SizeGuideSheet } from "@/components/store/catalog/size-guide-sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { t } from "@/i18n";
+import { useCloseOnBack } from "@/client/use-close-on-back";
 import { cn } from "@/lib/utils";
 import { formatPKR } from "@/shared/money";
 import type { StorefrontProductDetail } from "@/shared/storefront";
@@ -91,6 +93,7 @@ export function ProductQuickView({
   const contextClient = React.useContext(QueryClientContext);
   const queryClient = React.useMemo(() => contextClient ?? getQueryClient(), [contextClient]);
   const wishlist = useWishlist();
+  useCloseOnBack(open, () => onOpenChange(false));
 
   const productQuery = useQuery<StorefrontProductDetail>(
     {
@@ -335,16 +338,14 @@ export function ProductQuickView({
                           <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                             {group.name}
                           </span>
-                          {group.kind === "size" && product.sizeChartHref ? (
-                            <Link
-                              href={product.sizeChartHref}
-                              onClick={() => onOpenChange(false)}
-                              className="inline-flex min-h-11 items-center gap-1 text-xs font-medium text-brand underline-offset-4 hover:underline lg:min-h-6"
-                            >
-                              {t("product.sizeChart")}
-                            </Link>
+                          {group.kind === "size" && product.sizeGuide ? (
+                            <SizeGuideSheet
+                              guide={product.sizeGuide}
+                              selectedSize={selectedVal?.value ?? null}
+                              className="text-xs lg:min-h-6 [&_svg]:size-3.5"
+                            />
                           ) : null}
-                          {group.kind === "size" && product.sizeChartHref ? null : selectedVal ? (
+                          {group.kind === "size" && product.sizeGuide ? null : selectedVal ? (
                             <span className="text-xs font-medium text-foreground">{selectedVal.value}</span>
                           ) : null}
                         </div>

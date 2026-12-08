@@ -568,7 +568,7 @@ describe("getStorefrontProductDetail & getRelatedProducts", () => {
       message: "Free delivery all over Pakistan",
     });
     expect(detail!.openParcelText.length).toBeGreaterThan(10);
-    expect(detail!.sizeChartHref).toBe("/pages/size-chart");
+    expect(detail!.sizeGuide).toBeNull();
 
     // Draft / missing / inactive-category products return null
     addProduct({ name: "Draft One", categoryId: fleeceId, status: "draft", sku: "DR-1" });

@@ -158,3 +158,8 @@ export function deletePage(db: DB, actor: Actor, id: number, meta: Meta = {}): v
     });
   });
 }
+
+/** What a draft body would look like once saved; nothing is written (NFR-7). */
+export function previewPageBody(bodyHtml: string): { html: string } {
+  return { html: sanitizeRichText(bodyHtml) };
+}

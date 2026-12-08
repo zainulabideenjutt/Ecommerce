@@ -7,10 +7,13 @@ import type { StaffRole } from "../auth/permissions";
 import { createStaffUserSchema, updateStaffUserSchema, type StaffUserRow } from "@/shared/team";
 import { AppError, notFound } from "../lib/errors";
 import { logActivity, type Actor } from "./activity-log";
+import { ALL_PERMISSIONS, DEFAULT_STAFF_PERMISSIONS, type Permission } from "@/shared/permissions";
+import { clearStaffPermissions, getPermissionsByUser, setStaffPermissions } from "./staff-permissions";
 
 const staffWhere = inArray(user.role, ["admin", "staff"]);
 
 export function listStaffUsers(db: DB): StaffUserRow[] {
+  const perms = getPermissionsByUser(db);
   return db
     .select({
       id: user.id,
@@ -31,6 +34,7 @@ export function listStaffUsers(db: DB): StaffUserRow[] {
       role: u.role as StaffRole,
       disabled: Boolean(u.banned),
       createdAt: u.createdAt.getTime(),
+      permissions: u.role === "admin" ? [...ALL_PERMISSIONS] : (perms.get(u.id) ?? []),
     }));
 }
 
@@ -48,7 +52,25 @@ function activeAdminCount(db: DB, exceptId?: string): number {
     .all().length;
 }
 
+function logPermissionChange(
+  db: DB,
+  actor: Actor,
+  id: string,
+  change: { added: Permission[]; removed: Permission[] },
+  ipAddress: string | null | undefined,
+) {
+  if (change.added.length === 0 && change.removed.length === 0) return;
+  logActivity(db, actor, {
+    action: "user.permissions_change",
+    entityType: "user",
+    entityId: id,
+    meta: { added: change.added, removed: change.removed },
+    ipAddress,
+  });
+}
+
 // FR-A8.1: an admin creates Admin or Staff accounts (public sign-up is off).
+// FR-A8.3: new staff get the default permissions unless the admin picked others.
 export async function createStaffUser(
   db: DB,
   actor: Actor,
@@ -71,6 +93,10 @@ export async function createStaffUser(
     meta: { email: input.email, role: input.role },
     ipAddress: meta.ipAddress,
   });
+  if (input.role === "staff") {
+    const granted = setStaffPermissions(db, created.id, input.permissions ?? DEFAULT_STAFF_PERMISSIONS);
+    logPermissionChange(db, actor, created.id, granted, meta.ipAddress);
+  }
   return listStaffUsers(db).find((u) => u.id === created.id)!;
 }
 
@@ -86,10 +112,15 @@ export async function updateStaffUser(
 ): Promise<StaffUserRow> {
   const target = listStaffUsers(db).find((u) => u.id === id);
   if (!target) throw notFound("That team member doesn't exist.");
+  // FR-A8.4: your own name, email and password change on My profile (password re-checked there).
+  if (id === actor.id && (input.name !== undefined || input.email !== undefined || input.password !== undefined)) {
+    throw new AppError(422, "USE_MY_PROFILE", "Change your own name, email and password on My profile.");
+  }
   const changingOwnRoleOrStatus =
-    id === actor.id && ((input.role !== undefined && input.role !== target.role) || input.disabled !== undefined);
+    id === actor.id &&
+    ((input.role !== undefined && input.role !== target.role) || input.disabled !== undefined || input.permissions !== undefined);
   if (changingOwnRoleOrStatus) {
-    throw new AppError(422, "CANNOT_CHANGE_SELF", "You can't change your own role or disable your own account.");
+    throw new AppError(422, "CANNOT_CHANGE_SELF", "You can't change your own role, access or account status.");
   }
   const losesAdmin = target.role === "admin" && !target.disabled && (input.role === "staff" || input.disabled === true);
   if (losesAdmin && activeAdminCount(db, id) === 0) {
@@ -149,6 +180,16 @@ export async function updateStaffUser(
       meta: { from: target.role, to: input.role },
       ipAddress: meta.ipAddress,
     });
+  }
+
+  // FR-A8.3: admins have everything, so their rows are dropped; someone made Staff
+  // gets the list sent with the change, or the defaults.
+  const finalRole = input.role ?? target.role;
+  if (finalRole === "admin") {
+    if (target.role !== "admin") clearStaffPermissions(db, id);
+  } else if (input.permissions !== undefined || target.role === "admin") {
+    const change = setStaffPermissions(db, id, input.permissions ?? DEFAULT_STAFF_PERMISSIONS);
+    logPermissionChange(db, actor, id, change, meta.ipAddress);
   }
   if (input.disabled !== undefined && input.disabled !== target.disabled) {
     if (input.disabled) {

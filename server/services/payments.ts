@@ -132,7 +132,7 @@ export function payOrder(db: DB, orderNumber: string, viewer: Viewer, input: Pay
       expiresAt: order.createdAt + UNPAID_ORDER_TTL_MS,
     });
     return { kind: "redirect", form } as const;
-  }, { behavior: "immediate" });
+  });
 }
 
 export interface AppliedVerdict {
@@ -177,7 +177,7 @@ export function applyVerdict(db: DB, gateway: OnlinePaymentMethod, verdict: Gate
       .where(and(eq(orders.id, order.id), ne(orders.paymentStatus, "paid")))
       .run();
     return { orderNumber: order.orderNumber, result: "failed" as const };
-  }, { behavior: "immediate" });
+  });
 }
 
 /** The order a gateway reference belongs to (for redirecting the browser), or null. */
@@ -217,7 +217,7 @@ export function expireUnpaidOrders(db: DB, now = Date.now()): number {
       if (!o || o.status !== "pending_confirmation" || !isOnline(o.paymentMethod) || o.paymentStatus === "paid" || o.paymentStatus === "refunded") return false;
       transition(tx, { orderId: id, to: "cancelled", actor: { type: "system", name: "System" }, note: t("payments.server.expiredNote"), now });
       return true;
-    }, { behavior: "immediate" });
+    });
     if (done) cancelled += 1;
   }
   return cancelled;

@@ -14,6 +14,7 @@ import Truck from "lucide-react/icons/truck";
 import X from "lucide-react/icons/x";
 import { toast } from "sonner";
 import { closeCartDrawer, openCartDrawer, setCartDrawerOpen, useCartDrawer } from "@/client/cart-drawer";
+import { useCloseOnBack } from "@/client/use-close-on-back";
 import {
   reconcileCartWithQuote,
   removeCartItem,
@@ -108,6 +109,8 @@ export function CartDrawer() {
     // itemsKey captures every change to items that affects the server quote.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, isReady, itemsKey, retryToken]);
+
+  useCloseOnBack(open, closeCartDrawer);
 
   const data = "data" in quote ? quote.data : null;
   const isEmpty = isReady && items.length === 0;

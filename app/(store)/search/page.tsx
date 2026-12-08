@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { parseStorefrontSearchQuery } from "@/components/store/catalog/catalog-url";
+import { parseStorefrontSearchQuery, toSearchListingParams } from "@/components/store/catalog/catalog-url";
 import { SearchResults } from "@/components/store/catalog/search-results";
 import {
   Breadcrumb,
@@ -90,18 +90,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
       <SearchResults
         initialResult={initialResult}
         initialFacets={initialFacets}
-        initialParams={{
-          q: query.q,
-          category: query.category,
-          brand: query.brand ?? [],
-          size: query.size ?? [],
-          color: query.color ?? [],
-          min: query.min ?? query.minPrice,
-          max: query.max ?? query.maxPrice,
-          inStock: Boolean(query.inStock),
-          onSale: Boolean(query.onSale),
-          sort: query.sort,
-        }}
+        initialParams={toSearchListingParams(query)}
       />
     </div>
   );

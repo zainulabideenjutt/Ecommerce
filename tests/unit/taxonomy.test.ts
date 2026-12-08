@@ -190,6 +190,16 @@ describe("attributes and values (FR-4.3)", () => {
     expect(tx.listTagsWithCounts(db).map((t) => [t.name, t.productCount])).toEqual([["Unused", 0], ["Winter", 1]]);
   });
 
+  it("lists brands with live product counts", () => {
+    const cat = tx.createCategory(db, actor, { name: "Men" });
+    const zw = tx.createBrand(db, actor, { name: "ZW" });
+    tx.createBrand(db, actor, { name: "Empty" });
+    product(cat.id, { name: "A", slug: "a", brandId: zw.id });
+    const gone = product(cat.id, { name: "B", slug: "b", brandId: zw.id });
+    deleteProduct(db, actor, gone.id);
+    expect(tx.listBrandsWithCounts(db).map((b) => [b.name, b.productCount])).toEqual([["Empty", 0], ["ZW", 1]]);
+  });
+
   it("deletes a value or attribute once only deleted products used it", () => {
     const cat = tx.createCategory(db, actor, { name: "Men" });
     const size = tx.createAttribute(db, actor, { name: "Size", kind: "size" });

@@ -1,3 +1,4 @@
+import { can } from "@/shared/permissions";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { NoAccess, PageHeader } from "@/components/admin/admin-shell";
@@ -11,7 +12,7 @@ export const metadata: Metadata = { title: "Edit brand" };
 
 export default async function EditBrandPage({ params }: { params: Promise<{ id: string }> }) {
   const staff = await requireStaffPage();
-  if (staff.role !== "admin") return <NoAccess />;
+  if (!can(staff, "catalog.taxonomy")) return <NoAccess />;
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
   const brand = listBrands(getDb()).find((b) => b.id === id);

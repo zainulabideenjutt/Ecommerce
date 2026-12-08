@@ -66,7 +66,7 @@ test("admin changes store name and currency format and sees them on the storefro
     const name = `Zain Wear QA ${testInfo.project.name.replace(/[^a-z0-9]/gi, "").slice(0, 6)}`;
     try {
       await open(page, "/admin/settings/store");
-      await expect(page.getByRole("heading", { level: 1, name: "Store settings" })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 2, name: "Store settings" })).toBeVisible();
       expect(await page.evaluate(noOverflow)).toBe(0);
       await expect(page.getByLabel("Store name")).toHaveValue(original.name);
       await page.getByLabel("Store name").fill(name);
@@ -106,7 +106,7 @@ test("delivery settings page: fields, city search and a per-city COD switch (res
   const city = cities.filter((c) => c.isActive && !["Lahore", "Karachi", "Islamabad", "Rawalpindi"].includes(c.name)).at(-1 - Math.max(slot, 0))!;
   try {
     await open(page, "/admin/settings/delivery");
-    await expect(page.getByRole("heading", { level: 1, name: "Delivery settings" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Delivery settings" })).toBeVisible();
     // Switch names include their help text ("Charge for delivery Turn off to …").
     for (const label of [/^Charge for delivery/, /^Free delivery above an amount/, /^Cash on delivery(?! in )/]) {
       await expect(page.getByRole("switch", { name: label })).toBeVisible();

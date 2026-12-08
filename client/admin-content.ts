@@ -27,6 +27,8 @@ export interface ContactMessageList {
 export const adminContentApi = {
   createPage: (input: PageInput) => adminFetch<PageDetail>("/pages", { json: input }),
   updatePage: (id: number, input: PageInput) => adminFetch<PageDetail>(`/pages/${id}`, { method: "PATCH", json: input }),
+  /** The body cleaned as it would be saved, for the live preview. */
+  previewPage: (bodyHtml: string) => adminFetch<{ html: string }>("/pages/preview", { json: { bodyHtml } }),
   deletePage: (id: number) => adminFetch<void>(`/pages/${id}`, { method: "DELETE" }),
 
   createFaq: (input: FaqInput) => adminFetch<FaqRow>("/faqs", { json: input }),

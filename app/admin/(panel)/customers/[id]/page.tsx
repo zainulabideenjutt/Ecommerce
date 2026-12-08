@@ -1,3 +1,4 @@
+import { can } from "@/shared/permissions";
 import type { Metadata } from "next";
 import BadgeCheck from "lucide-react/icons/badge-check";
 import Banknote from "lucide-react/icons/banknote";
@@ -36,7 +37,7 @@ export default async function AdminCustomerDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const staff = await requireStaffPage();
-  if (staff.role !== "admin") return <NoAccess />;
+  if (!can(staff, "customers.view", "customers.edit")) return <NoAccess />;
 
   const { id } = await params;
   let customer: AdminCustomerDetail;
@@ -273,7 +274,10 @@ export default async function AdminCustomerDetailPage({
         </div>
 
         <div className="lg:col-span-5">
-          <CustomerControlsForm key={`${customer.id}-${customer.banned}-${customer.codBlocked}`} customer={customer} />
+          {/* FR-A8.3: blocking and notes need "Edit & block customers". */}
+          {can(staff, "customers.edit") ? (
+            <CustomerControlsForm key={`${customer.id}-${customer.banned}-${customer.codBlocked}`} customer={customer} />
+          ) : null}
         </div>
       </div>
     </div>

@@ -1,9 +1,11 @@
 "use client";
 
+import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Menu from "lucide-react/icons/menu";
 import Phone from "lucide-react/icons/phone";
+import { useCloseOnBack } from "@/client/use-close-on-back";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -13,6 +15,7 @@ import { displayPhone, telHref } from "@/shared/phone";
 import type { PublicStoreConfig } from "@/shared/settings";
 import type { StorefrontCategory } from "@/shared/storefront";
 import { companyLinks, helpLinks, routes } from "./links";
+import { useMyOrdersHref } from "./my-orders-link";
 import { WhatsAppIcon } from "./whatsapp-icon";
 
 const linkClass =
@@ -32,9 +35,12 @@ export function MobileMenu({
   const isShop = pathname === routes.shop;
   const isWishlist = pathname === routes.wishlist;
   const isAccount = (pathname === routes.account || pathname.startsWith(`${routes.account}/`)) && !isWishlist;
+  const [open, setOpen] = React.useState(false);
+  useCloseOnBack(open, () => setOpen(false));
+  const myOrdersHref = useMyOrdersHref();
 
   return (
-    <Sheet>
+    <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
         <Button variant="ghost" size="icon" aria-label={t("menu.open")} className="lg:hidden">
           <Menu aria-hidden className="size-5" />
@@ -185,12 +191,13 @@ export function MobileMenu({
               </h2>
               <ul className="flex flex-col gap-0.5">
                 {helpLinks.map((link) => {
-                  const isActive = pathname === link.href;
+                  const href = link.href === routes.recentOrders ? myOrdersHref : link.href;
+                  const isActive = pathname === href;
                   return (
                     <li key={link.href}>
                       <SheetClose asChild>
                         <Link
-                          href={link.href}
+                          href={href}
                           aria-current={isActive ? "page" : undefined}
                           className={cn(linkClass, isActive && activeLinkClass)}
                         >

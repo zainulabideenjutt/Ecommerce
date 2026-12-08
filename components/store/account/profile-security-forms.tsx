@@ -133,10 +133,10 @@ export function ProfileSecurityForms({ profile }: { profile: CustomerProfileDTO 
   };
 
   return (
-    <section id="profile" aria-labelledby="profile-section-heading" className="flex flex-col gap-4 scroll-mt-28">
-      <h2 id="profile-section-heading" className="font-heading text-xl font-semibold tracking-tight">
+    <section aria-labelledby="profile-section-heading" className="flex flex-col gap-4">
+      <h1 id="profile-section-heading" className="font-heading text-2xl font-semibold tracking-tight sm:text-3xl">
         {t("account.profile.title")}
-      </h2>
+      </h1>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Card>

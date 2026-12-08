@@ -455,7 +455,7 @@ export function placeOrder(db: DB, input: PlaceOrderRequest, meta: OrderRequestM
       void getQueue().enqueue<ExpireUnpaidPayload>("orders.expire_unpaid", { orderId: order.id, dueAt: now + UNPAID_ORDER_TTL_MS }, { runAt: now + UNPAID_ORDER_TTL_MS }).catch(() => {});
     }
     return placed(order);
-  }, { behavior: "immediate" });
+  });
 }
 
 function stockChanged(name: string, available: number) {
@@ -559,7 +559,7 @@ export function transition(db: Conn, input: TransitionInput): Order {
     }
     notifyOrderStatus(tx, updated, input.to);
     return updated;
-  }, { behavior: "immediate" });
+  });
 }
 
 /** FR-8.3: guest or owner cancel before shipping; restores stock via transition(). */

@@ -22,10 +22,8 @@ import { formatDateTime } from "@/shared/format";
 import { formatPKR } from "@/shared/money";
 import { formatPkMobile } from "@/shared/phone";
 import { accountApi, accountKeys } from "./account-api";
-import { AccountShell } from "./account-shell";
 import { ConfirmDialog } from "./confirm-dialog";
 import { OrderTrackerCard } from "./order-tracker-card";
-import { ProfileSecurityForms } from "./profile-security-forms";
 
 function StatTile({
   label,
@@ -151,7 +149,7 @@ export function AccountDashboard({ initialProfile }: { initialProfile: CustomerP
   };
 
   return (
-    <AccountShell active="overview" ordersCount={profile.stats.totalOrders}>
+    <>
       {/* Greeting & WhatsApp verification badge */}
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-col gap-1">
@@ -348,7 +346,6 @@ export function AccountDashboard({ initialProfile }: { initialProfile: CustomerP
         </section>
       ) : null}
 
-      <ProfileSecurityForms profile={profile} />
-    </AccountShell>
+    </>
   );
 }

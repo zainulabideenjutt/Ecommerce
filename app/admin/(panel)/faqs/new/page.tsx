@@ -1,3 +1,4 @@
+import { can } from "@/shared/permissions";
 import type { Metadata } from "next";
 import { NoAccess, PageHeader } from "@/components/admin/admin-shell";
 import { FaqForm } from "@/components/admin/content/faq-form";
@@ -9,7 +10,7 @@ export const metadata: Metadata = { title: t("content.ui.faqs.add") };
 
 export default async function NewFaqPage() {
   const staff = await requireStaffPage();
-  if (staff.role !== "admin") return <NoAccess />;
+  if (!can(staff, "content.pages")) return <NoAccess />;
   return (
     <>
       <BackBar href="/admin/faqs" label={t("content.ui.faqs.back")} />

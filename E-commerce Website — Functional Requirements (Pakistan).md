@@ -15,7 +15,7 @@ A single-vendor online store for the Pakistan market, fully responsive on mobile
 | Guest | Browse, search, add to cart, checkout as guest (phone + address) |
 | Customer | Everything a guest can, plus account, order history, wishlist, saved addresses, reviews |
 | Admin | Manage products, orders, customers, discounts, content, settings, reports |
-| Staff (optional) | Limited admin: process orders only, no settings or reports |
+| Staff (optional) | Limited admin: processes orders by default; the admin can grant or revoke other sections per person (FR-A8.3); never settings or reports |
 
 ## Customer features
 
@@ -46,7 +46,7 @@ Eleven customer modules cover the full journey from landing to repeat purchase. 
 
 - FR-4.1 Image gallery with zoom (pinch-zoom on mobile).
 - FR-4.2 Name, price, sale price with % off, SKU, stock status, description, specifications.
-- FR-4.3 Variants (size, color) with separate stock and price per variant; size chart link.
+- FR-4.3 Variants (size, color) with separate stock and price per variant; a "Size guide" link that opens the product's size guide (FR-A2.7) in a panel on the same page (bottom sheet on mobile, side panel on desktop) without leaving the product: size table with a cm / inches switch, the selected size highlighted, "How to measure" text and picture, and a fit note. The link is hidden when no guide applies.
 - FR-4.4 Quantity selector capped at the available stock of the selected variant: the + button disables at the maximum and shows "Only X left". Buttons: "Add to cart", "Buy now", "Add to wishlist".
 - FR-4.5 Delivery info line: "Free delivery" while delivery charges are off; the delivery fee and free-delivery threshold when they are on (FR-S.3). Also shows "Open parcel before you pay" (FR-R.1).
 - FR-4.6 Customer reviews and star ratings; related products.
@@ -81,7 +81,7 @@ Eleven customer modules cover the full journey from landing to repeat purchase. 
 
 ### 8. Orders and tracking
 
-- FR-8.1 "My Orders" list with status: Pending confirmation, Confirmed, Packed, Shipped, Delivered, Cancelled, Returned, Refunded.
+- FR-8.1 "My Orders" list with status: Pending confirmation, Confirmed, Packed, Shipped, Delivered, Cancelled, Returned, Refunded. Customers can search by order number or product name, filter by status, period and payment method, and sort by date.
 - FR-8.2 Order detail shows items, totals, address, payment method and Leopards tracking number with link.
 - FR-8.3 Customers and guests can cancel an order before it is shipped.
 - FR-8.4 Guest order tracking: automatic on the same device from local storage (FR-6.3); from any other device by order number + phone.
@@ -161,9 +161,10 @@ The admin panel runs the whole store without touching code; it must also work on
 - FR-A2.1 Create, edit, delete, duplicate products: name, slug, description (rich text), images (multiple, drag to reorder), price, sale price with optional start/end date, SKU, stock, weight, category, tags, brand.
 - FR-A2.2 Variants (size/color) each with own SKU, price and stock.
 - FR-A2.3 Publish / draft / hidden status; mark as featured.
-- FR-A2.4 Low-stock alert at an admin-set threshold.
+- FR-A2.4 Low-stock alert at an admin-set threshold. The list can be searched (product, variant, SKU), filtered (sold out / running low, category, product status) and sorted.
 - FR-A2.5 Bulk import/export products via CSV.
-- FR-A2.6 Manage categories (with image), brands, and attributes.
+- FR-A2.6 Manage categories (with image), brands, and attributes. Brand and tag lists can be searched, filtered by use and sorted, and show how many products use each.
+- FR-A2.7 Size guides: create, edit and delete size guides (name, size rows, measurement columns in cm with inches worked out automatically, "How to measure" text and picture, fit note). Assign a guide to a category (used by its products and sub-categories) and optionally override it on a single product. The product page uses the product's guide, else its category's, else the nearest parent category's.
 
 ### 3. Orders
 
@@ -186,7 +187,7 @@ The admin panel runs the whole store without touching code; it must also work on
 
 ### 6. Content and settings
 
-- FR-A6.1 Edit static pages and FAQs.
+- FR-A6.1 Edit static pages and FAQs. The page editor previews the page, its search result and its shared link while typing.
 - FR-A6.2 Store settings: name, logo, contact info, WhatsApp number, social links, currency format.
 - FR-A6.3 Delivery settings: "Charge delivery fee" toggle (off by default), zone rates, "Free delivery above" toggle and amount, COD limits, open-parcel policy text.
 - FR-A6.4 Payment gateway keys (stored encrypted), enable/disable each method.
@@ -201,6 +202,8 @@ The admin panel runs the whole store without touching code; it must also work on
 
 - FR-A8.1 Multiple admin users with roles (Admin, Staff); Staff cannot see settings or reports.
 - FR-A8.2 Activity log of important admin actions.
+- FR-A8.3 Per-staff permissions: a new Staff account gets the default permissions (process orders, returns and refunds, add to blacklist, view low stock, dashboard without sales); the admin can see each staff member's permissions and grant or revoke any of them (catalog, customers, marketing, content, sales figures, stock changes, blacklist removal). Settings, reports, the team and the activity log stay admin only. Changes apply immediately and are logged.
+- FR-A8.4 Every team member has a My profile page in the admin panel. Admins change their own name, email (current password required; the old email is notified; other devices are signed out) and password. Staff change only their password; their name and email are managed by an admin on the Team page. Team accounts can't change their details from the store's customer account; the customer account shows that they are signed in as Admin/Staff with a link to the admin panel.
 
 ## Non-functional requirements
 

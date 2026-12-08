@@ -8,7 +8,11 @@ import {
   updateProfileSchema,
 } from "@/shared/account";
 import { wishlistAddSchema, wishlistMergeSchema } from "@/shared/wishlist";
+import { createMiddleware } from "hono/factory";
+import { TEAM_PROFILE_MESSAGE } from "@/shared/staff-profile";
+import { isStaffRole } from "../auth/permissions";
 import { requireAuth, type AuthEnv } from "../auth/middleware";
+import { AppError } from "../lib/errors";
 import { getDb } from "../db/client";
 import { validate } from "../lib/validate";
 import {
@@ -29,14 +33,20 @@ import {
 const idParam = validate("param", z.object({ id: z.coerce.number().int().positive() }));
 const productIdParam = validate("param", z.object({ productId: z.coerce.number().int().positive() }));
 
+// FR-A8.4: team accounts change their details only on /admin/profile (checked and logged there).
+const customersOnly = createMiddleware<AuthEnv>(async (c, next) => {
+  if (isStaffRole(c.get("user").role)) throw new AppError(403, "TEAM_ACCOUNT", TEAM_PROFILE_MESSAGE);
+  await next();
+});
+
 // Authenticated customer account routes, mounted at "/me" in server/app.ts.
 export const meRoutes = new Hono<AuthEnv>()
   .use(requireAuth)
   .get("/", (c) => c.json(getCustomerProfile(getDb(), c.get("user").id), 200))
-  .patch("/", validate("json", updateProfileSchema), (c) =>
+  .patch("/", customersOnly, validate("json", updateProfileSchema), (c) =>
     c.json(updateCustomerProfile(getDb(), c.get("user").id, c.req.valid("json")), 200),
   )
-  .post("/password", validate("json", changePasswordSchema), async (c) => {
+  .post("/password", customersOnly, validate("json", changePasswordSchema), async (c) => {
     await changeCustomerPassword(c.req.raw.headers, c.req.valid("json"));
     return c.json({ ok: true }, 200);
   })

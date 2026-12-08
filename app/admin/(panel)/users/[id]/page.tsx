@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { DeleteTeamMemberButton, EditTeamMemberForm } from "@/components/admin/add-team-member";
 import { NoAccess, PageHeader } from "@/components/admin/admin-shell";
 import { BackBar } from "@/components/admin/crumbs";
@@ -16,7 +16,9 @@ export default async function EditTeamMemberPage({ params }: { params: Promise<{
   const { id } = await params;
   const member = listStaffUsers(getDb()).find((u) => u.id === id);
   if (!member) notFound();
-  const isSelf = member.id === staff.id;
+  // FR-A8.4: your own details live on My profile.
+  if (member.id === staff.id) redirect("/admin/profile");
+  const isSelf = false;
 
   return (
     <>
@@ -27,6 +29,7 @@ export default async function EditTeamMemberPage({ params }: { params: Promise<{
           <span className="flex flex-wrap items-center gap-2">
             <span>{member.email}</span>
             {member.disabled ? <Badge variant="destructive">Disabled</Badge> : <Badge variant="success">Active</Badge>}
+            <Badge variant="outline">{member.role === "admin" ? "Admin" : "Staff"}</Badge>
           </span>
         }
         action={isSelf ? undefined : <DeleteTeamMemberButton id={member.id} name={member.name} />}

@@ -70,7 +70,7 @@ test.beforeAll(() => clearRateLimits(["checkout:%", "auth:%"]));
 
 test("list shows every event with a WhatsApp and an email message (FR-A6.5)", async ({ page }) => {
   await page.goto("/admin/settings/notifications");
-  await expect(page.getByRole("heading", { level: 1, name: "Notifications" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Notifications" })).toBeVisible();
   for (const event of ["order_received", "order_confirmed", "order_shipped", "order_delivered", "refund_processed"]) {
     await expect(page.getByTestId(`template-${event}-whatsapp`)).toBeVisible();
     await expect(page.getByTestId(`template-${event}-email`)).toBeVisible();

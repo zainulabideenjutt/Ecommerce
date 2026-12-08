@@ -27,7 +27,6 @@ describe("M5 Admin Navigation & Role Scoping (FR-A8.1)", () => {
           "/admin/tags",
           "/admin/inventory",
           "/admin/coupons",
-          "/admin/banners",
           "/admin/home-sections",
           "/admin/pages",
           "/admin/faqs",
@@ -89,7 +88,7 @@ describe("M5 Admin Navigation & Role Scoping (FR-A8.1)", () => {
       ["/admin/settings/store", ["Settings", "Store"]],
       ["/admin/settings/delivery", ["Settings", "Delivery"]],
       ["/admin/settings/payments", ["Settings", "Payments"]],
-      ["/admin/users", ["Team", "Team"]],
+      ["/admin/users", ["Team"]],
       ["/admin/activity", ["Team", "Activity log"]],
     ])("maps %s to %j", (pathname, expectedLabels) => {
       const crumbs = resolveAdminBreadcrumbs(pathname);
@@ -109,6 +108,7 @@ describe("M5 Admin Navigation & Role Scoping (FR-A8.1)", () => {
         "/admin/returns",
         "/admin/blacklist",
         "/admin/inventory",
+        "/admin/profile",
       ]);
 
       const adminRoutes = getAdminCommandRoutes("admin");

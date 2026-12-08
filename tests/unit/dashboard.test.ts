@@ -73,7 +73,7 @@ describe("getDashboard", () => {
 
   it("is empty but complete with no orders", () => {
     const now = pkt("2026-03-15T12:00:00");
-    const d = getDashboard(db, { role: "admin" }, now);
+    const d = getDashboard(db, { role: "admin", permissions: [] }, now);
     expect(d.sales).toEqual({ today: 0, month: 0 });
     expect(d.orders).toEqual({ today: 0, month: 0 });
     expect(d.pendingConfirmation).toBe(0);
@@ -94,7 +94,7 @@ describe("getDashboard", () => {
     addOrder(pkt("2026-02-14T09:00:00"), 11_000, "delivered"); // oldest chart day (15 Mar − 29)
     addOrder(pkt("2026-02-13T23:00:00"), 99_000, "delivered"); // outside the chart
 
-    const d = getDashboard(db, { role: "admin" }, now);
+    const d = getDashboard(db, { role: "admin", permissions: [] }, now);
     expect(d.orders).toEqual({ today: 2, month: 4 });
     expect(d.sales).toEqual({ today: 350_000, month: 420_000 });
     expect(d.chart[0]).toEqual({ day: "2026-02-14", orders: 1, sales: 11_000 });
@@ -115,7 +115,7 @@ describe("getDashboard", () => {
     addOrder(pkt("2026-03-10T09:30:00"), 400_000, "refunded");
     addOrder(pkt("2026-03-10T09:40:00"), 50_000, "packed");
 
-    const d = getDashboard(db, { role: "admin" }, now);
+    const d = getDashboard(db, { role: "admin", permissions: [] }, now);
     expect(d.orders).toEqual({ today: 3, month: 5 });
     expect(d.sales).toEqual({ today: 100_000, month: 150_000 });
     expect(d.chart.at(-1)).toMatchObject({ orders: 3, sales: 100_000 });
@@ -127,7 +127,7 @@ describe("getDashboard", () => {
     const now = pkt("2026-03-01T00:30:00");
     addOrder(pkt("2026-03-01T00:05:00"), 10_000);
     addOrder(pkt("2026-02-28T23:55:00"), 20_000);
-    const d = getDashboard(db, { role: "admin" }, now);
+    const d = getDashboard(db, { role: "admin", permissions: [] }, now);
     expect(d.orders).toEqual({ today: 1, month: 1 });
     expect(d.sales).toEqual({ today: 10_000, month: 10_000 });
   });
@@ -137,7 +137,7 @@ describe("getDashboard", () => {
     const ids: number[] = [];
     for (let i = 0; i < 12; i++) ids.push(addOrder(now - (12 - i) * H - 40 * D * (i === 0 ? 1 : 0), 10_000 + i));
     addOrder(now - H / 2, 5_000, "confirmed");
-    const d = getDashboard(db, { role: "admin" }, now);
+    const d = getDashboard(db, { role: "admin", permissions: [] }, now);
     expect(d.pendingConfirmation).toBe(12); // all-time, not just today
     expect(d.latestOrders).toHaveLength(10);
     expect(d.latestOrders[0]).toMatchObject({ status: "confirmed", grandTotal: 5_000 });
@@ -150,7 +150,7 @@ describe("getDashboard", () => {
   it("never gives Staff any sales figure", () => {
     const now = pkt("2026-03-15T12:00:00");
     addOrder(pkt("2026-03-15T09:00:00"), 100_000, "delivered");
-    const d = getDashboard(db, { role: "staff" }, now);
+    const d = getDashboard(db, { role: "staff", permissions: [] }, now);
     expect(d.sales).toBeNull();
     expect(d.orders).toEqual({ today: 1, month: 1 });
     expect(d.chart).toHaveLength(30);

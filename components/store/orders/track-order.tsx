@@ -1,13 +1,12 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import PackageSearch from "lucide-react/icons/package-search";
 import TriangleAlert from "lucide-react/icons/triangle-alert";
 import { ordersApi, StoreApiError } from "@/client/orders-api";
 import { saveRecentOrder } from "@/client/orders-storage";
-import { routes } from "@/components/store/links";
+import { MyOrdersLink } from "@/components/store/my-orders-link";
 import { StorePageShell } from "@/components/store/orders/order-parts";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -116,9 +115,9 @@ export function TrackOrder({ defaultNumber = "" }: { defaultNumber?: string }) {
 
         <p className="text-center text-sm text-muted-foreground">
           {t("orders.ui.track.recentPrefix")}{" "}
-          <Link href={routes.recentOrders} className="font-medium text-brand underline-offset-4 hover:underline">
+          <MyOrdersLink className="font-medium text-brand underline-offset-4 hover:underline">
             {t("orders.ui.navMyOrders")}
-          </Link>
+          </MyOrdersLink>
         </p>
       </div>
     </StorePageShell>

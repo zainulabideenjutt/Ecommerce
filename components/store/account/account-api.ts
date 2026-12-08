@@ -7,17 +7,31 @@ import type {
   AddressInput,
   AddressUpdateInput,
   ChangePasswordInput,
+  CustomerOrderGroup,
+  CustomerOrderPeriod,
+  CustomerOrderSort,
   CustomerOrdersResult,
   CustomerProfileDTO,
   UpdateProfileInput,
 } from "@/shared/account";
+import type { PaymentMethod } from "@/shared/settings";
 import type { CancelOrderResult, OrderDetail, StoreCitiesResult } from "@/shared/orders";
 import type { StorefrontProductCard, StorefrontProductListResult } from "@/shared/storefront";
+
+/** My orders search and filters (FR-8.1); leave a field out for "all". */
+export interface OrderListFilters {
+  q?: string;
+  status?: CustomerOrderGroup;
+  period?: CustomerOrderPeriod;
+  payment?: PaymentMethod;
+  sort?: CustomerOrderSort;
+}
 
 export const accountKeys = {
   profile: ["me", "profile"] as const,
   addresses: ["me", "addresses"] as const,
-  orders: (page: number, pageSize: number) => ["me", "orders", page, pageSize] as const,
+  orders: (page: number, pageSize: number, filters: OrderListFilters = {}) =>
+    ["me", "orders", page, pageSize, filters] as const,
   orderDetail: (orderNumber: string) => ["orders", "detail", orderNumber] as const,
   cities: ["store", "cities"] as const,
   guestWishlistProducts: (ids: number[]) => ["wishlist", "guest-products", ...ids] as const,
@@ -101,8 +115,13 @@ export const accountApi = {
     request<{ address: AddressDTO }>(`/api/me/addresses/${id}`, { method: "PATCH", json: input }),
   deleteAddress: (id: number) =>
     request<void>(`/api/me/addresses/${id}`, { method: "DELETE" }),
-  listOrders: (page = 1, pageSize = 10, signal?: AbortSignal) =>
-    request<CustomerOrdersResult>(`/api/me/orders?page=${page}&pageSize=${pageSize}`, { signal }),
+  listOrders: (page = 1, pageSize = 10, signal?: AbortSignal, filters: OrderListFilters = {}) => {
+    const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+    for (const [key, value] of Object.entries(filters)) {
+      if (value) params.set(key, value);
+    }
+    return request<CustomerOrdersResult>(`/api/me/orders?${params}`, { signal });
+  },
   getOrderDetail: (orderNumber: string, signal?: AbortSignal) =>
     request<OrderDetail>(`/api/orders/${encodeURIComponent(orderNumber)}`, { signal }),
   cancelOrder: (orderNumber: string, reason?: string | null) =>

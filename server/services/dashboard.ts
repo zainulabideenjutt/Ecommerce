@@ -1,3 +1,4 @@
+import { can, type PermissionHolder } from "@/shared/permissions";
 import { count, gte, sql } from "drizzle-orm";
 import { adminOrderListQuerySchema } from "@/shared/admin-orders";
 import type { DashboardResult } from "@/shared/content";
@@ -32,8 +33,9 @@ export function lastDays(now: number, n = 30): string[] {
   return Array.from({ length: n }, (_, i) => karachiDay(today - (n - 1 - i) * DAY_MS));
 }
 
-export function getDashboard(db: DB, staff: { role: string }, now = Date.now()): DashboardResult {
-  const isAdmin = staff.role === "admin";
+export function getDashboard(db: DB, staff: PermissionHolder, now = Date.now()): DashboardResult {
+  // FR-A8.3: sales figures only for admins and staff with "See sales figures".
+  const isAdmin = can(staff, "dashboard.sales");
   const days = lastDays(now, 30);
   const today = days[days.length - 1]!;
   const month = today.slice(0, 7);

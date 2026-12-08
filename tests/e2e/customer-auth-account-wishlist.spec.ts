@@ -219,6 +219,7 @@ test.describe("Customer Auth, WhatsApp OTP, Account Panel & Wishlist (Tiers 1–
       await page.getByLabel("Mobile number").fill(randomPkPhone());
       await page.getByRole("combobox", { name: "City" }).click();
       await page.getByRole("option", { name: "Islamabad", exact: true }).click();
+      await expect(page.getByRole("option")).toHaveCount(0); // let the city list finish closing
       await page.getByLabel("Full address").fill("House 5, Street 12, F-8/3, Islamabad");
       await page.getByRole("button", { name: "Save address" }).click();
       await expect(page.getByText("Address saved.")).toBeVisible();
@@ -230,6 +231,7 @@ test.describe("Customer Auth, WhatsApp OTP, Account Panel & Wishlist (Tiers 1–
       await page.getByLabel("Mobile number").fill(randomPkPhone());
       await page.getByRole("combobox", { name: "City" }).click();
       await page.getByRole("option", { name: "Rawalpindi", exact: true }).click();
+      await expect(page.getByRole("option")).toHaveCount(0); // let the city list finish closing
       await page.getByLabel("Full address").fill("Suite 4, Blue Area Plaza, Rawalpindi");
       await page.getByLabel("Use as default delivery address").check();
       await page.getByRole("button", { name: "Save address" }).click();
@@ -242,8 +244,8 @@ test.describe("Customer Auth, WhatsApp OTP, Account Panel & Wishlist (Tiers 1–
       await dialog.getByRole("button", { name: /Delete/i }).click();
       await expect(page.getByText("Address removed.")).toBeVisible();
 
-      // Profile & password change on /account
-      await page.goto("/account");
+      // Profile & password change on its own account section
+      await page.goto("/account/profile");
       await page.waitForLoadState("networkidle");
       await page.getByLabel("Full name").fill("Tariq M. Updated");
       await page.getByRole("button", { name: "Save details" }).click();
@@ -363,6 +365,67 @@ test.describe("Customer Auth, WhatsApp OTP, Account Panel & Wishlist (Tiers 1–
       cleanupDbRows({ userIds });
       await cleanupCatalogFixture(admin, bag);
       await admin.dispose();
+    }
+  });
+
+  test("account nav keeps one sidebar and highlights only the clicked section while it loads", async ({
+    browser,
+  }, testInfo) => {
+    test.setTimeout(60_000);
+    const suffix = uniqueSuffix(testInfo.project.name);
+    const email = `e2e.nav.${suffix}@zainwear.test`;
+    const userIds: string[] = [];
+    const ctx = await browser.newContext({ ...testInfo.project.use, storageState: undefined });
+    const page = await ctx.newPage();
+    const errors = attachErrorCollectors(page);
+
+    try {
+      const signUpRes = await page.request.post("/api/auth/sign-up/email", {
+        data: { name: "Nav Check", email, password: `NavPass#${suffix}1` },
+        headers: MUTATION_HEADERS,
+      });
+      expect(signUpRes.ok()).toBe(true);
+      const userId = findUserIdByEmail(email);
+      if (userId) userIds.push(userId);
+
+      await page.goto("/account/wishlist");
+      await page.waitForLoadState("networkidle");
+      const nav = page.getByRole("navigation", { name: "Your account" }).or(
+        page.getByRole("complementary", { name: "Your account" }),
+      ).locator("visible=true");
+
+      // Record every highlighted item and mark the nav so a remount would show.
+      await nav.evaluate((el) => {
+        el.setAttribute("data-e2e-kept", "");
+        const w = window as unknown as { __highlights: string[] };
+        w.__highlights = [];
+        const rec = () => {
+          const label = el.querySelector("[data-highlighted]")?.textContent?.trim() ?? "(none)";
+          if (w.__highlights.at(-1) !== label) w.__highlights.push(label);
+        };
+        rec();
+        new MutationObserver(rec).observe(el, { attributes: true, subtree: true });
+      });
+
+      for (const [label, url] of [
+        ["Saved addresses", "/account/addresses"],
+        ["Profile & password", "/account/profile"],
+        ["Overview", "/account"],
+      ] as const) {
+        await nav.getByRole("link", { name: label }).click();
+        await expect(page).toHaveURL(new RegExp(`${url}$`));
+        await expect(nav.getByRole("link", { name: label })).toHaveAttribute("aria-current", "page");
+      }
+      await expect(page.getByRole("heading", { name: /Welcome back/ })).toBeVisible();
+
+      // One nav the whole way, and no section other than the clicked ones was ever highlighted.
+      await expect(page.locator("[data-e2e-kept]")).toHaveCount(1);
+      const highlights = await page.evaluate(() => (window as unknown as { __highlights: string[] }).__highlights);
+      expect(highlights).toEqual(["Wishlist", "Saved addresses", "Profile & password", "Overview"]);
+      errors.assertClean();
+    } finally {
+      await ctx.close();
+      cleanupDbRows({ userIds });
     }
   });
 });

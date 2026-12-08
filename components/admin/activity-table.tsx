@@ -1,5 +1,6 @@
 "use client";
 
+import { PERMISSION_GROUPS } from "@/shared/permissions";
 import { createColumnHelper, tableFeatures, useTable } from "@tanstack/react-table";
 import History from "lucide-react/icons/history";
 import { DataTable } from "@/components/admin/data-table";
@@ -23,9 +24,13 @@ const actionLabels: Record<string, string> = {
   "user.update": "Updated a team member",
   "user.password_reset": "Changed a team member's password",
   "user.role_change": "Changed a role",
+  "user.permissions_change": "Changed access",
   "user.disable": "Disabled a team member",
   "user.enable": "Enabled a team member",
   "user.delete": "Deleted a team member",
+  "profile.update": "Changed their name",
+  "profile.email_change": "Changed their sign-in email",
+  "profile.password_change": "Changed their password",
   "category.create": "Added a category",
   "category.update": "Edited a category",
   "category.reorder": "Reordered categories",
@@ -89,11 +94,27 @@ const actionLabels: Record<string, string> = {
   "city.update": "Changed a city",
 };
 
+function permissionLabel(key: string): string {
+  for (const g of PERMISSION_GROUPS) {
+    const item = g.items.find((i) => i.key === key);
+    if (item) return `${g.label}: ${item.label}`;
+  }
+  return key;
+}
+
 function details(row: ActivityRow): string {
   const m = row.meta ?? {};
   if (row.action === "user.create") return `${m.email} as ${m.role}`;
   if (row.action === "user.delete") return `${m.name} (${m.email})`;
   if (row.action === "user.role_change") return `${m.from} → ${m.to}`;
+  if (row.action === "profile.update" || row.action === "profile.email_change") return `${m.from} → ${m.to}`;
+  if (row.action === "profile.password_change") return m.otherDevicesSignedOut ? "Other devices signed out" : "";
+  if (row.action === "user.permissions_change") {
+    const list = (v: unknown) => (Array.isArray(v) ? v.map((k) => permissionLabel(String(k))).join(", ") : "");
+    const added = list(m.added);
+    const removed = list(m.removed);
+    return [added ? `Added: ${added}` : "", removed ? `Removed: ${removed}` : ""].filter(Boolean).join(" · ");
+  }
   if (row.action === "stock.adjust") return `${m.sku}: ${m.from} → ${m.to}${m.note ? ` (${m.note})` : ""}`;
   if (row.action === "inventory.threshold") return `${m.threshold} or fewer`;
   if (row.action === "banner.image_set" || row.action === "banner.image_remove") {

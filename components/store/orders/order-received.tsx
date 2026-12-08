@@ -12,6 +12,7 @@ import PackageCheck from "lucide-react/icons/package-check";
 import Smartphone from "lucide-react/icons/smartphone";
 import { getOrderToken } from "@/client/orders-storage";
 import { routes } from "@/components/store/links";
+import { MyOrdersLink } from "@/components/store/my-orders-link";
 import {
   ItemThumb,
   paymentStatusLabel,
@@ -331,7 +332,7 @@ export function OrderReceived({ orderNumber }: { orderNumber: string }) {
               </Button>
             ) : null}
             <Button asChild size="lg" variant="outline" className="min-h-11">
-              <Link href={routes.recentOrders}>{t("orders.ui.navMyOrders")}</Link>
+              <MyOrdersLink>{t("orders.ui.navMyOrders")}</MyOrdersLink>
             </Button>
             <Button asChild size="lg" variant="outline" className="min-h-11">
               <Link href={routes.trackOrder}>{t("orders.ui.track.submit")}</Link>

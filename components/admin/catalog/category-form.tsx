@@ -10,14 +10,17 @@ import { adminFetch } from "@/client/admin-api";
 import { ConfirmDialog } from "@/components/admin/confirm-dialog";
 import { OptionSelect, SwitchField } from "@/components/admin/fields";
 import { FormField } from "@/components/admin/form-field";
+import { SearchResultPreview } from "@/components/admin/seo-preview";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { FieldGroup } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { t } from "@/i18n";
 import type { CategoryRow, CategoryTreeNode } from "@/server/services/taxonomy";
 import { categoryFormSchema } from "@/shared/catalog";
 import { imageUrl } from "@/shared/images";
+import { slugify } from "@/shared/slug";
 import { DraftImagePicker, SingleImagePicker } from "./image-picker";
 import { schemaValidator, useFormErrors } from "./use-form-errors";
 
@@ -48,12 +51,18 @@ export function DeleteCategoryButton({ id, name }: { id: number; name: string })
 
 export function CategoryForm({
   category,
+  host,
   defaultParentId = null,
   tree,
+  sizeGuides = [],
 }: {
   category?: CategoryRow;
+  /** The site's host, for the search result preview. */
+  host: string;
   defaultParentId?: number | null;
   tree: CategoryTreeNode[];
+  /** FR-A2.7: guides to pick from. */
+  sizeGuides?: { id: number; name: string }[];
 }) {
   const router = useRouter();
   const errors = useFormErrors();
@@ -70,6 +79,7 @@ export function CategoryForm({
       name: category?.name ?? "",
       slug: category?.slug ?? "",
       parentId: category ? category.parentId : defaultParentId,
+      sizeGuideId: category?.sizeGuideId ?? null,
       isActive: category?.isActive ?? true,
       sortOrder: category?.sortOrder ?? 0,
       metaTitle: category?.metaTitle ?? "",
@@ -179,6 +189,29 @@ export function CategoryForm({
               </form.Field>
             </div>
 
+            <form.Field name="sizeGuideId">
+              {(field) => (
+                <OptionSelect
+                  id="sel-size-guide"
+                  label="Size guide"
+                  hint={
+                    <>
+                      Its products show this under &quot;Size guide&quot;. Sub-categories use it unless they have their own.{" "}
+                      <Link href="/admin/attributes?tab=size-guides" className="text-brand underline-offset-4 hover:underline">
+                        Manage size guides
+                      </Link>
+                    </>
+                  }
+                  options={[
+                    { value: "none", label: field.form.state.values.parentId ? "None (use the parent category's)" : "None" },
+                    ...sizeGuides.map((g) => ({ value: String(g.id), label: g.name })),
+                  ]}
+                  value={field.state.value == null ? "none" : String(field.state.value)}
+                  onValueChange={(v) => field.handleChange(!v || v === "none" ? null : Number(v))}
+                />
+              )}
+            </form.Field>
+
             <form.Field name="isActive">
               {(field) => <SwitchField id="sw-active" label="Show in the shop" hint="Turn off to hide it without deleting." checked={field.state.value} onCheckedChange={field.handleChange} />}
             </form.Field>
@@ -235,6 +268,19 @@ export function CategoryForm({
           </FieldGroup>
         </CardContent>
       </Card>
+
+      <form.Subscribe selector={(s) => s.values}>
+        {(values) => (
+          <SearchResultPreview
+            listing={{
+              host,
+              path: [slugify(values.slug || values.name) || "category"],
+              title: values.metaTitle?.trim() || values.name.trim() || "Category name",
+              description: values.metaDescription?.trim() || t("store.tagline"),
+            }}
+          />
+        )}
+      </form.Subscribe>
 
       <div className="sticky bottom-0 z-20 -mx-4 bg-card shadow-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:bottom-4 md:mx-0 md:rounded-xl">
         <div className="flex items-center justify-between gap-3">

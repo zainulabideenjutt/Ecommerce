@@ -1,4 +1,4 @@
-import { and, asc, eq, isNotNull, max } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, max, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { imageSources, type ImageSources } from "@/shared/images";
 import type {
@@ -9,13 +9,16 @@ import type {
   StorefrontCategory,
   StorefrontHomeData,
   StorefrontHomeSection,
+  StorefrontProductCard,
 } from "@/shared/storefront";
+import { isProductSection } from "@/shared/storefront";
+import { computeEffectivePrice } from "./storefront-catalog";
 import type { Conn, DB } from "../db/client";
-import { banners, homeSections } from "../db/schema";
+import { banners, homeSectionProducts, homeSections, productImages, products } from "../db/schema";
 import { AppError, notFound } from "../lib/errors";
 import { logActivity, type Actor } from "./activity-log";
 import { deleteBannerImageFiles, type ImageDeps } from "./images";
-import { listPublicCategories, listStorefrontProducts } from "./storefront-catalog";
+import { listPublicCategories, listStorefrontProducts, listStorefrontProductsByIds } from "./storefront-catalog";
 
 // Home page banners and configurable sections (FR-1.1, FR-1.2, FR-A5.2).
 
@@ -28,7 +31,29 @@ export type AdminBannerRow = typeof banners.$inferSelect & {
   mobileImage: ImageSources | null;
 };
 
-export type AdminHomeSectionRow = typeof homeSections.$inferSelect;
+/** A hand-picked product as the admin picker shows it. */
+export interface AdminHomePick {
+  id: number;
+  name: string;
+  slug: string;
+  status: string;
+  /** Price a shopper pays right now (sale applied), and the regular price. */
+  price: number;
+  compareAtPrice: number | null;
+  totalStock: number;
+  thumbKey: string | null;
+  /** False when a shopper can't see it (draft, archived or deleted). */
+  visible: boolean;
+}
+
+export type AdminHomeSectionRow = typeof homeSections.$inferSelect & {
+  productIds: number[];
+  picks: AdminHomePick[];
+  /** What the home page shows in this section right now (empty for category tiles). */
+  preview: StorefrontProductCard[];
+  /** Category tiles the home page shows right now (category_tiles only). */
+  categoryPreview: StorefrontCategory[];
+};
 
 function decorateBanner(row: typeof banners.$inferSelect): AdminBannerRow {
   return {
@@ -163,12 +188,74 @@ export function reorderBanners(db: DB, actor: Actor, ids: number[], meta: HomeMe
 
 // ── Admin Home Sections (FR-A5.2) ───────────────────────────────────────────
 
-export function listHomeSections(conn: Conn): AdminHomeSectionRow[] {
+function loadPicks(conn: Conn, now: number): Map<number, AdminHomePick[]> {
+  const rows = conn
+    .select({
+      sectionId: homeSectionProducts.sectionId,
+      id: products.id,
+      name: products.name,
+      slug: products.slug,
+      status: products.status,
+      deletedAt: products.deletedAt,
+      price: products.price,
+      salePrice: products.salePrice,
+      saleStartsAt: products.saleStartsAt,
+      saleEndsAt: products.saleEndsAt,
+      totalStock: products.totalStock,
+      thumbKey: sql<string | null>`(select ${productImages.storageKey} from ${productImages} where ${productImages.productId} = ${products.id} and ${productImages.status} = 'ready' order by ${productImages.sortOrder}, ${productImages.id} limit 1)`,
+    })
+    .from(homeSectionProducts)
+    .innerJoin(products, eq(products.id, homeSectionProducts.productId))
+    .orderBy(asc(homeSectionProducts.sortOrder))
+    .all();
+  const out = new Map<number, AdminHomePick[]>();
+  for (const r of rows) {
+    const eff = computeEffectivePrice(r, now);
+    const list = out.get(r.sectionId) ?? [];
+    list.push({
+      id: r.id,
+      name: r.name,
+      slug: r.slug,
+      status: r.status,
+      price: eff.effectivePrice,
+      compareAtPrice: eff.onSale ? eff.listPrice : null,
+      totalStock: r.totalStock,
+      thumbKey: r.thumbKey,
+      visible: r.status === "published" && r.deletedAt === null,
+    });
+    out.set(r.sectionId, list);
+  }
+  return out;
+}
+
+function sectionProducts(conn: Conn, sec: typeof homeSections.$inferSelect, picks: number[], now: number): StorefrontProductCard[] {
+  if (sec.mode === "manual") return listStorefrontProductsByIds(conn, picks, sec.itemLimit, now);
+  const query = { sort: "newest" as const, page: 1, limit: sec.itemLimit };
+  if (sec.key === "featured") return listStorefrontProducts(conn, { ...query, featured: true }, now).items;
+  if (sec.key === "on_sale") return listStorefrontProducts(conn, { ...query, onSale: true }, now).items;
+  return listStorefrontProducts(conn, query, now).items;
+}
+
+export function listHomeSections(conn: Conn, now = Date.now()): AdminHomeSectionRow[] {
+  const picks = loadPicks(conn, now);
+  let tiles: StorefrontCategory[] | null = null;
   return conn
     .select()
     .from(homeSections)
     .orderBy(asc(homeSections.sortOrder), asc(homeSections.id))
-    .all();
+    .all()
+    .map((sec) => {
+      const sectionPicks = picks.get(sec.id) ?? [];
+      const productIds = sectionPicks.map((p) => p.id);
+      return {
+        ...sec,
+        productIds,
+        picks: sectionPicks,
+        preview: isProductSection(sec.key) ? sectionProducts(conn, sec, productIds, now) : [],
+        categoryPreview:
+          sec.key === "category_tiles" ? categoryTiles((tiles ??= listPublicCategories(conn)), sec.itemLimit) : [],
+      };
+    });
 }
 
 export function updateHomeSections(
@@ -178,24 +265,49 @@ export function updateHomeSections(
   meta: HomeMeta = {},
 ): AdminHomeSectionRow[] {
   return db.transaction((tx) => {
-    const existing = new Set(tx.select({ key: homeSections.key }).from(homeSections).all().map((r) => r.key));
+    const idByKey = new Map(tx.select({ id: homeSections.id, key: homeSections.key }).from(homeSections).all().map((r) => [r.key, r.id]));
     for (const item of input.sections) {
-      if (!existing.has(item.key)) {
+      if (!idByKey.has(item.key)) {
         throw notFound(`Home section "${item.key}" doesn't exist.`);
+      }
+    }
+    // Hand-picked products must exist (deleted ones can't be picked).
+    const pickedIds = [...new Set(input.sections.flatMap((s) => s.productIds))];
+    if (pickedIds.length > 0) {
+      const found = new Set(
+        tx.select({ id: products.id }).from(products).where(and(inArray(products.id, pickedIds), isNull(products.deletedAt))).all().map((r) => r.id),
+      );
+      const fields: Record<string, string[]> = {};
+      input.sections.forEach((s, i) => {
+        if (s.productIds.some((id) => !found.has(id))) {
+          fields[`sections.${i}.productIds`] = ["One of the picked products no longer exists. Remove it and save again."];
+        }
+      });
+      if (Object.keys(fields).length > 0) {
+        throw new AppError(422, "VALIDATION_ERROR", "Some picked products no longer exist.", fields);
       }
     }
     const now = Date.now();
     for (const item of input.sections) {
+      const sectionId = idByKey.get(item.key)!;
       tx.update(homeSections)
         .set({
           title: item.title,
           isActive: item.isActive,
           sortOrder: item.sortOrder,
           itemLimit: item.itemLimit,
+          mode: item.mode,
           updatedAt: now,
         })
-        .where(eq(homeSections.key, item.key))
+        .where(eq(homeSections.id, sectionId))
         .run();
+      // Picks are kept even in "auto" mode so switching back restores them.
+      tx.delete(homeSectionProducts).where(eq(homeSectionProducts.sectionId, sectionId)).run();
+      if (item.productIds.length > 0) {
+        tx.insert(homeSectionProducts)
+          .values(item.productIds.map((productId, sortOrder) => ({ sectionId, productId, sortOrder })))
+          .run();
+      }
     }
     logActivity(tx, actor, {
       action: "home_sections.update",
@@ -206,6 +318,8 @@ export function updateHomeSections(
           isActive: s.isActive,
           sortOrder: s.sortOrder,
           itemLimit: s.itemLimit,
+          mode: s.mode,
+          productIds: s.productIds,
         })),
       },
       ipAddress: meta.ipAddress,
@@ -246,6 +360,15 @@ export function getStorefrontHome(conn: Conn, now = Date.now()): StorefrontHomeD
     .orderBy(asc(homeSections.sortOrder), asc(homeSections.id))
     .all();
 
+  const pickIds = new Map<number, number[]>();
+  for (const r of conn
+    .select({ sectionId: homeSectionProducts.sectionId, productId: homeSectionProducts.productId })
+    .from(homeSectionProducts)
+    .orderBy(asc(homeSectionProducts.sortOrder))
+    .all()) {
+    pickIds.set(r.sectionId, [...(pickIds.get(r.sectionId) ?? []), r.productId]);
+  }
+
   const sections: StorefrontHomeSection[] = activeSections.map((sec) => {
     if (sec.key === "category_tiles") {
       return {
@@ -256,18 +379,12 @@ export function getStorefrontHome(conn: Conn, now = Date.now()): StorefrontHomeD
         categories: categoryTiles(listPublicCategories(conn), sec.itemLimit),
       };
     }
-    const products =
-      sec.key === "featured"
-        ? listStorefrontProducts(conn, { featured: true, sort: "newest", page: 1, limit: sec.itemLimit }, now).items
-        : sec.key === "on_sale"
-          ? listStorefrontProducts(conn, { onSale: true, sort: "newest", page: 1, limit: sec.itemLimit }, now).items
-          : listStorefrontProducts(conn, { sort: "newest", page: 1, limit: sec.itemLimit }, now).items;
     return {
       key: sec.key,
       title: sec.title,
       sortOrder: sec.sortOrder,
       itemLimit: sec.itemLimit,
-      products,
+      products: sectionProducts(conn, sec, pickIds.get(sec.id) ?? [], now),
     };
   });
 

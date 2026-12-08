@@ -26,6 +26,7 @@ import {
   setStoredCouponCode,
 } from "@/components/store/cart/coupon-storage";
 import { routes } from "@/components/store/links";
+import { MyOrdersLink } from "@/components/store/my-orders-link";
 import { ItemThumb, SummaryRow } from "@/components/store/orders/order-parts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -1165,7 +1166,7 @@ function EmptyCheckout() {
           <Link href="/">{t("cart.empty.cta")}</Link>
         </Button>
         <Button asChild variant="outline" className="min-h-11">
-          <Link href={routes.recentOrders}>{t("orders.ui.navMyOrders")}</Link>
+          <MyOrdersLink>{t("orders.ui.navMyOrders")}</MyOrdersLink>
         </Button>
       </div>
     </div>

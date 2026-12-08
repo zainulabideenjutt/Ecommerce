@@ -1,6 +1,7 @@
+import { can } from "@/shared/permissions";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PageHeader } from "@/components/admin/admin-shell";
+import { PageHeader, NoAccess } from "@/components/admin/admin-shell";
 import { Pager } from "@/components/admin/pager";
 import { ReturnList, ReturnSearch, ReturnTabs } from "@/components/admin/returns/return-parts";
 import { t } from "@/i18n";
@@ -14,6 +15,7 @@ export const metadata: Metadata = { title: "Returns" };
 // FR-R.4, FR-R.5: return and exchange requests, newest first, by status (Stitch "Admin Returns").
 export default async function ReturnsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const staff = await requireStaffPage();
+  if (!can(staff, "returns.manage", "returns.refund")) return <NoAccess />;
   const raw = await searchParams;
   const parsed = adminReturnListQuerySchema.safeParse({ tab: raw.tab, q: raw.q || undefined, page: raw.page });
   const query = parsed.success ? parsed.data : adminReturnListQuerySchema.parse({});

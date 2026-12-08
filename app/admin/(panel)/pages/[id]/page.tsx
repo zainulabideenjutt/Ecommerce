@@ -1,3 +1,4 @@
+import { can } from "@/shared/permissions";
 import type { Metadata } from "next";
 import Link from "next/link";
 import ExternalLink from "lucide-react/icons/external-link";
@@ -9,13 +10,14 @@ import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
 import { requireStaffPage } from "@/server/auth/page";
 import { getDb } from "@/server/db/client";
+import { env } from "@/server/lib/env";
 import { findPage } from "@/server/services/pages";
 
 export const metadata: Metadata = { title: t("content.ui.pages.edit") };
 
 export default async function EditPagePage({ params }: { params: Promise<{ id: string }> }) {
   const staff = await requireStaffPage();
-  if (staff.role !== "admin") return <NoAccess />;
+  if (!can(staff, "content.pages")) return <NoAccess />;
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
   const page = findPage(getDb(), id);
@@ -41,7 +43,7 @@ export default async function EditPagePage({ params }: { params: Promise<{ id: s
           </>
         }
       />
-      <PageForm key={page.updatedAt} page={page} />
+      <PageForm key={page.updatedAt} page={page} host={new URL(env().appUrl).host} />
     </>
   );
 }

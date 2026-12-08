@@ -110,7 +110,7 @@ export function clearDevResetTokens(): void {
 export type NotifyChannel = "whatsapp" | "email";
 
 /** Account messages (OTP, password reset) plus the order events in shared/notifications.ts. */
-export type NotifyEvent = "otp" | "password_reset_otp" | "password_reset" | NotificationEvent;
+export type NotifyEvent = "otp" | "password_reset_otp" | "password_reset" | "email_changed" | NotificationEvent;
 
 export interface NotifySendPayload {
   channel: NotifyChannel;

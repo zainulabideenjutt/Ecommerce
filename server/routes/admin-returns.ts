@@ -14,9 +14,9 @@ import { validate } from "../lib/validate";
 import * as returns from "../services/returns";
 
 // /api/admin returns, refunds and exchanges (FR-R.2–R.5, FR-A3.5, D5). Staff and Admin both handle
-// them (orders permission); every change is in the activity log.
-const canRead = requirePermission("orders", "read");
-const canUpdate = requirePermission("orders", "update");
+// them (FR-A8.3 "returns" permissions); every change is in the activity log.
+const canRead = requirePermission("returns.manage", "returns.refund");
+const canUpdate = requirePermission("returns.manage");
 const idParam = validate("param", z.object({ id: z.coerce.number().int().positive() }));
 
 export const adminReturnRoutes = new Hono<AdminEnv>()
@@ -43,6 +43,6 @@ export const adminReturnRoutes = new Hono<AdminEnv>()
   .post("/orders/:id/received-back", canUpdate, idParam, validate("json", receivedBackSchema), (c) =>
     c.json(returns.receiveBack(getDb(), c.get("staff"), c.req.valid("param").id, c.req.valid("json"), { ipAddress: requestIp(c) }), 200),
   )
-  .post("/orders/:id/refunds", canUpdate, idParam, validate("json", refundSchema), (c) =>
+  .post("/orders/:id/refunds", requirePermission("returns.refund"), idParam, validate("json", refundSchema), (c) =>
     c.json(returns.createRefund(getDb(), c.get("staff"), c.req.valid("param").id, c.req.valid("json"), { ipAddress: requestIp(c) }), 201),
   );

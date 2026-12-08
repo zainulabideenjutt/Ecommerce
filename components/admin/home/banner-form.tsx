@@ -40,7 +40,7 @@ export function DeleteBannerButton({ id, title }: { id: number; title: string })
       onConfirm={async () => {
         await adminFetch(`/banners/${id}`, { method: "DELETE" });
         toast.success(t("admin.banners.deleted"));
-        router.push("/admin/banners");
+        router.push("/admin/home-sections");
         router.refresh();
       }}
     />
@@ -140,7 +140,7 @@ export function BannerForm({ banner }: { banner?: AdminBannerRow }) {
             toast.success(t("admin.banners.created"));
           }
         }
-        router.push("/admin/banners");
+        router.push("/admin/home-sections");
         router.refresh();
       } catch (e) {
         errors.fromError(e);
@@ -303,7 +303,7 @@ export function BannerForm({ banner }: { banner?: AdminBannerRow }) {
           </p>
           <div className="ms-auto flex items-center gap-2">
             <Button type="button" variant="outline" asChild>
-              <Link href="/admin/banners">{t("admin.banners.cancel")}</Link>
+              <Link href="/admin/home-sections">{t("admin.banners.cancel")}</Link>
             </Button>
             <form.Subscribe selector={(s) => s.isSubmitting}>
               {(isSubmitting) => (

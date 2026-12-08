@@ -139,17 +139,25 @@ export function formatCouponValidity(startsAt: number | null, endsAt: number | n
   return COUPON_COPY.noExpiry;
 }
 
-export function buildCouponsListHref(params: {
-  q?: string;
-  status?: CouponStatus;
-  page?: number;
-}): string {
+/** The coupons list opens in two places: its own page and a Settings tab. Forms return to where they came from. */
+export function couponListPath(from?: string): "/admin/coupons" | "/admin/settings/coupons" {
+  return from === "settings" ? "/admin/settings/coupons" : "/admin/coupons";
+}
+
+export function buildCouponsListHref(
+  params: {
+    q?: string;
+    status?: CouponStatus;
+    page?: number;
+  },
+  base = couponListPath(),
+): string {
   const sp = new URLSearchParams();
   if (params.q && params.q.trim().length > 0) sp.set("q", params.q.trim());
   if (params.status) sp.set("status", params.status);
   if (params.page && params.page > 1) sp.set("page", String(params.page));
   const qs = sp.toString();
-  return `/admin/coupons${qs ? `?${qs}` : ""}`;
+  return `${base}${qs ? `?${qs}` : ""}`;
 }
 
 export interface CouponFormValues {

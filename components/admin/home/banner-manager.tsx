@@ -22,19 +22,15 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import GripVertical from "lucide-react/icons/grip-vertical";
 import ImageIcon from "lucide-react/icons/image";
-import Link2 from "lucide-react/icons/link-2";
 import Pencil from "lucide-react/icons/pencil";
 import Plus from "lucide-react/icons/plus";
-import Trash2 from "lucide-react/icons/trash-2";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { adminFetch } from "@/client/admin-api";
-import { ConfirmDialog } from "@/components/admin/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import type { AdminBannerRow } from "@/server/services/home";
@@ -42,33 +38,39 @@ import { imageUrl } from "@/shared/images";
 
 const itemId = (id: number) => `banner-${id}`;
 
-function BannerThumb({ banner }: { banner: AdminBannerRow }) {
-  const src = banner.imageKey
-    ? imageUrl(banner.imageKey, 640)
-    : banner.mobileImageKey
-      ? imageUrl(banner.mobileImageKey, 375)
-      : null;
+// FR-1.1 / FR-A5.2: the hero banner slider, shown as the first card on
+// /admin/home-sections. Layout follows the Stitch "Banner slider" card.
+// Drag order saves at once (PATCH /banners/order); add/edit use their own pages.
 
+function BannerThumb({ banner }: { banner: AdminBannerRow }) {
+  const src = banner.imageKey ? imageUrl(banner.imageKey, 640) : null;
+  if (!src) {
+    return (
+      <div className="flex h-[45px] w-[120px] shrink-0 items-center justify-center rounded-md border border-dashed bg-card text-[11px] text-muted-foreground">
+        {t("admin.banners.noPhoto")}
+      </div>
+    );
+  }
   return (
-    <div className="flex h-14 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface-mid">
-      {src ? (
-        <img
-          src={src}
-          alt=""
-          width={96}
-          height={56}
-          loading="lazy"
-          className="size-full object-cover"
-        />
-      ) : (
-        <ImageIcon aria-hidden className="size-5 text-muted-foreground" />
-      )}
+    <div className="h-[45px] w-[120px] shrink-0 overflow-hidden rounded-md border bg-card">
+      <img src={src} alt="" width={120} height={45} loading="lazy" className="size-full object-cover" />
     </div>
   );
 }
 
+function BannerStatus({ banner }: { banner: AdminBannerRow }) {
+  const showing = banner.isActive && Boolean(banner.imageKey);
+  return (
+    <>
+      {!banner.imageKey ? <Badge variant="warning">{t("admin.banners.needsPhoto")}</Badge> : null}
+      <Badge variant={showing ? "brand" : "outline"}>
+        {showing ? t("admin.banners.status.showing") : t("admin.banners.status.hidden")}
+      </Badge>
+    </>
+  );
+}
+
 function SortableBannerRow({ banner }: { banner: AdminBannerRow }) {
-  const router = useRouter();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: itemId(banner.id),
   });
@@ -78,77 +80,36 @@ function SortableBannerRow({ banner }: { banner: AdminBannerRow }) {
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
-        "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-card shadow-card px-3 py-3 transition-opacity sm:px-4",
-        isDragging && "opacity-40",
+        "flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-card px-2 py-2 transition-colors hover:bg-muted/60 sm:px-4 sm:py-3",
+        isDragging && "relative z-10 opacity-40",
       )}
     >
-      <button
-        type="button"
-        ref={setActivatorNodeRef}
-        {...attributes}
-        {...listeners}
-        aria-label={t("admin.banners.dragAria", { title: banner.title })}
-        className="inline-flex size-11 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:cursor-grabbing lg:size-8"
-      >
-        <GripVertical aria-hidden className="size-4" />
-      </button>
-
-      <Link
-        href={`/admin/banners/${banner.id}`}
-        className="group flex min-w-0 flex-1 basis-48 items-center gap-3"
-      >
+      <div className="flex min-w-0 flex-1 basis-64 items-center gap-2 sm:gap-3">
+        <button
+          type="button"
+          ref={setActivatorNodeRef}
+          {...attributes}
+          {...listeners}
+          aria-label={t("admin.banners.dragAria", { title: banner.title })}
+          className="inline-flex size-11 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:cursor-grabbing lg:size-7"
+        >
+          <GripVertical aria-hidden className="size-4" />
+        </button>
         <BannerThumb banner={banner} />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="truncate text-sm font-medium underline-offset-4 group-hover:underline">
-              {banner.title}
-            </p>
-            <Badge variant={banner.isActive ? "success" : "outline"}>
-              {banner.isActive ? t("admin.banners.status.active") : t("admin.banners.status.hidden")}
-            </Badge>
-          </div>
-          <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted-foreground">
-            {banner.linkUrl ? (
-              <>
-                <Link2 aria-hidden className="size-3 shrink-0" />
-                <span className="truncate">{banner.linkUrl}</span>
-              </>
-            ) : (
-              <span>No link</span>
-            )}
-          </p>
+        <div className="flex min-w-0 flex-col">
+          <span className="truncate text-sm font-medium">{banner.title}</span>
+          <span className="truncate text-xs text-muted-foreground">{banner.linkUrl || t("admin.banners.noLink")}</span>
         </div>
-      </Link>
-
-      <div className="ms-auto flex shrink-0 items-center gap-1">
-        <Button variant="ghost" size="icon" asChild>
+      </div>
+      <div className="ms-auto flex shrink-0 flex-wrap items-center gap-2 sm:gap-3">
+        {banner.mobileImageKey ? <Badge variant="outline">{t("admin.banners.mobilePhoto")}</Badge> : null}
+        <BannerStatus banner={banner} />
+        <Button variant="outline" size="sm" className="min-h-11 lg:min-h-8" asChild>
           <Link href={`/admin/banners/${banner.id}`} aria-label={`${t("admin.banners.editTitle")}: ${banner.title}`}>
             <Pencil aria-hidden />
+            {t("admin.banners.edit")}
           </Link>
         </Button>
-        <ConfirmDialog
-          trigger={
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={`${t("admin.banners.delete")}: ${banner.title}`}
-              className="text-muted-foreground hover:text-destructive"
-            >
-              <Trash2 aria-hidden />
-            </Button>
-          }
-          title={t("admin.banners.deleteTitle")}
-          description={t("admin.banners.deleteBody", { title: banner.title })}
-          confirmLabel={t("admin.banners.deleteConfirm")}
-          pendingLabel="Deleting…"
-          danger
-          onConfirm={async () => {
-            await adminFetch(`/banners/${banner.id}`, { method: "DELETE" });
-            toast.success(t("admin.banners.deleted"));
-            router.refresh();
-          }}
-        />
       </div>
     </li>
   );
@@ -172,7 +133,8 @@ export function BannerManager({ banners: initialBanners }: { banners: AdminBanne
   );
 
   const sortableIds = useMemo(() => banners.map((b) => itemId(b.id)), [banners]);
-  const draggingBanner = activeId === null ? null : banners.find((b) => b.id === activeId) ?? null;
+  const draggingBanner = activeId === null ? null : (banners.find((b) => b.id === activeId) ?? null);
+  const showing = banners.filter((b) => b.isActive && b.imageKey).length;
 
   function onDragStart({ active }: DragStartEvent) {
     const id = Number(String(active.id).slice(7));
@@ -206,62 +168,69 @@ export function BannerManager({ banners: initialBanners }: { banners: AdminBanne
     }
   }
 
-  if (banners.length === 0) {
-    return (
-      <Empty className="bg-surface">
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <ImageIcon />
-          </EmptyMedia>
-          <EmptyTitle>{t("admin.banners.emptyTitle")}</EmptyTitle>
-          <EmptyDescription>{t("admin.banners.emptyBody")}</EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent>
-          <Button asChild>
-            <Link href="/admin/banners/new">
-              <Plus />
-              {t("admin.banners.new")}
-            </Link>
-          </Button>
-        </EmptyContent>
-      </Empty>
-    );
-  }
-
   return (
-    <div className="flex flex-col gap-3">
-      <DndContext
-        id={dndId}
-        sensors={sensors}
-        collisionDetection={closestCenter}
-        onDragStart={onDragStart}
-        onDragEnd={(e) => void onDragEnd(e)}
-        onDragCancel={() => setActiveId(null)}
-      >
-        <SortableContext items={sortableIds} strategy={verticalListSortingStrategy}>
-          <ul
-            aria-label={t("admin.banners.title")}
-            aria-busy={savingOrder || undefined}
-            className={cn("flex flex-col gap-3 transition-opacity", savingOrder && "opacity-75")}
-          >
-            {banners.map((banner) => (
-              <SortableBannerRow key={banner.id} banner={banner} />
-            ))}
-          </ul>
-        </SortableContext>
-
-        <DragOverlay>
-          {draggingBanner ? (
-            <div className="flex items-center gap-3 rounded-xl bg-card shadow-card px-4 py-3 shadow-lg ring-2 ring-brand">
-              <GripVertical aria-hidden className="size-4 text-brand" />
-              <span className="text-sm font-medium">{draggingBanner.title}</span>
-              <Badge variant={draggingBanner.isActive ? "success" : "outline"}>
-                {draggingBanner.isActive ? t("admin.banners.status.active") : t("admin.banners.status.hidden")}
+    <section
+      aria-labelledby="banner-slider-title"
+      className="flex flex-col gap-5 rounded-xl border bg-card p-4 sm:p-6"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-4">
+        <div className="flex min-w-0 flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 id="banner-slider-title" className="text-lg font-semibold">
+              {t("admin.banners.sliderTitle")}
+            </h2>
+            {banners.length > 0 ? (
+              <Badge variant={showing > 0 ? "brand" : "outline"}>
+                {t("admin.banners.showingCount", { showing, total: banners.length })}
               </Badge>
-            </div>
-          ) : null}
-        </DragOverlay>
-      </DndContext>
-    </div>
+            ) : null}
+          </div>
+          <p className="text-xs text-muted-foreground">{t("admin.banners.sliderHint")}</p>
+        </div>
+        <Button variant="outline" className="shrink-0" asChild>
+          <Link href="/admin/banners/new">
+            <Plus aria-hidden />
+            {t("admin.banners.add")}
+          </Link>
+        </Button>
+      </div>
+
+      {banners.length === 0 ? (
+        <p className="flex items-center gap-2 rounded-xl border border-dashed px-4 py-6 text-sm text-muted-foreground">
+          <ImageIcon aria-hidden className="size-4 shrink-0" />
+          {t("admin.banners.emptyBody")}
+        </p>
+      ) : (
+        <DndContext
+          id={dndId}
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragStart={onDragStart}
+          onDragEnd={(e) => void onDragEnd(e)}
+          onDragCancel={() => setActiveId(null)}
+        >
+          <SortableContext items={sortableIds} strategy={verticalListSortingStrategy}>
+            <ul
+              aria-label={t("admin.banners.sliderTitle")}
+              aria-busy={savingOrder || undefined}
+              className={cn("flex flex-col divide-y overflow-hidden rounded-xl border transition-opacity", savingOrder && "opacity-75")}
+            >
+              {banners.map((banner) => (
+                <SortableBannerRow key={banner.id} banner={banner} />
+              ))}
+            </ul>
+          </SortableContext>
+
+          <DragOverlay>
+            {draggingBanner ? (
+              <div className="flex items-center gap-3 rounded-xl border bg-card px-4 py-3 shadow-lg ring-2 ring-brand">
+                <GripVertical aria-hidden className="size-4 text-brand" />
+                <span className="text-sm font-medium">{draggingBanner.title}</span>
+              </div>
+            ) : null}
+          </DragOverlay>
+        </DndContext>
+      )}
+    </section>
   );
 }

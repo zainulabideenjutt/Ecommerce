@@ -113,19 +113,24 @@ export function PaymentSummaries({
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-lg font-semibold tracking-tight">{t("admin.coupons.title")}</h2>
-                  <code className="rounded-md bg-surface-mid px-2 py-0.5 text-xs text-muted-foreground">/admin/coupons</code>
+                  <Link
+                    href="/admin/settings/coupons"
+                    className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline-offset-4 hover:underline lg:min-h-0"
+                  >
+                    {t("settings.tabs.allCoupons")}
+                  </Link>
                 </div>
                 <p className="mt-0.5 text-sm text-muted-foreground">{COPY.couponsSubtitle}</p>
               </div>
             </div>
             <Button className="bg-foreground text-background hover:bg-foreground/85" asChild>
-              <Link href="/admin/coupons/new">
+              <Link href="/admin/coupons/new?from=settings">
                 <Plus aria-hidden />
                 {t("admin.coupons.new")}
               </Link>
             </Button>
           </div>
-          <CouponsList coupons={coupons} />
+          <CouponsList coupons={coupons} fromSettings />
         </CardContent>
       </Card>
     </>

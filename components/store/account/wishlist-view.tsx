@@ -187,8 +187,10 @@ export function WishlistCardView({
   );
 }
 
-export function WishlistView() {
-  const { items, toggle, count, isReady, isAuthenticated } = useWishlist();
+export function WishlistView({ signedIn = false }: { signedIn?: boolean }) {
+  const { items, toggle, count, isReady, isAuthenticated: clientAuthenticated } = useWishlist();
+  // The server knows the session on first paint; the client store catches up after hydration.
+  const isAuthenticated = clientAuthenticated || (signedIn && !isReady);
   const [selectedByProduct, setSelectedByProduct] = React.useState<Record<number, number | null>>({});
 
   const missingProductIds = React.useMemo(
@@ -264,8 +266,7 @@ export function WishlistView() {
   const isLoadingProducts =
     !isReady || (missingProductIds.length > 0 && guestHydrationQuery.isLoading);
 
-  return (
-    <StorePageShell crumbs={crumbs}>
+  const content = (
       <div className="flex flex-col gap-6">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
@@ -327,7 +328,7 @@ export function WishlistView() {
         {isLoadingProducts ? (
           <div
             aria-hidden
-            className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4 lg:gap-y-10"
+            className={cn("grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-6 lg:gap-y-10", signedIn ? "lg:grid-cols-3" : "lg:grid-cols-4")}
           >
             {[0, 1, 2, 3].map((i) => (
               <div key={i} className="flex flex-col gap-3">
@@ -351,7 +352,7 @@ export function WishlistView() {
             </Button>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4 lg:gap-y-10">
+          <div className={cn("grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-6 lg:gap-y-10", signedIn ? "lg:grid-cols-3" : "lg:grid-cols-4")}>
             {hydratedItems.map((item) => (
               <WishlistCardView
                 key={item.productId}
@@ -370,6 +371,9 @@ export function WishlistView() {
           </div>
         )}
       </div>
-    </StorePageShell>
   );
+
+  // Signed in: the account layout already draws the sidebar around this page.
+  if (signedIn) return content;
+  return <StorePageShell crumbs={crumbs}>{content}</StorePageShell>;
 }

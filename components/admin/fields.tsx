@@ -76,11 +76,9 @@ export function SwitchField({
   disabled?: boolean;
 }) {
   return (
-    <FieldLabel
-      htmlFor={id}
-      className="has-data-checked:bg-transparent has-[>[data-slot=field]]:border-0 has-[>[data-slot=field]]:*:data-[slot=field]:p-0"
-    >
-      <Field orientation="horizontal" className="min-h-11">
+    // shadcn "choice card": bordered, rounded, padded row; tinted while on.
+    <FieldLabel htmlFor={id} className="*:data-[slot=field]:px-3 *:data-[slot=field]:py-2.5">
+      <Field orientation="horizontal" className="min-h-11 items-center">
         <FieldContent>
           <span className="text-sm font-medium">{label}</span>
           {hint ? <FieldDescription>{hint}</FieldDescription> : null}

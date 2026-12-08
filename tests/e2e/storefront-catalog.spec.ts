@@ -497,39 +497,43 @@ test.describe("Phase 4 storefront catalog & admin home management", () => {
 
   test("admin banners & home sections pages fit every screen without errors (FR-A5.2)", async ({ page }) => {
     const errors: string[] = [];
-    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("pageerror", (e) => {
+      // React dev-only performance-track bug (see helpers/assertions.ts); not app code.
+      if (/^Failed to execute 'measure' on 'Performance': .*cannot have a negative time stamp\.$/.test(e.message)) return;
+      errors.push(e.message);
+    });
 
-    // /admin/banners -> Add banner -> dedicated /admin/banners/new page (no modal/drawer) -> Back to banners.
+    // FR-A5.2: banners live in the "Banner slider" card on /admin/home-sections.
+    // /admin/banners redirects there; add/edit keep their dedicated pages (no modal/drawer).
     await page.goto("/admin/banners");
+    await expect(page).toHaveURL(/\/admin\/home-sections$/);
     await page.waitForLoadState("networkidle");
-    await expect(page.getByRole("heading", { level: 1, name: "Banners" })).toBeVisible();
-    expect(await page.evaluate(noOverflow), "/admin/banners overflow").toBe(0);
+    await expect(page.getByRole("heading", { level: 1, name: "Home sections" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Banner slider" })).toBeVisible();
+    expect(await page.evaluate(noOverflow), "/admin/home-sections overflow").toBe(0);
 
     await page.getByRole("link", { name: "Add banner" }).first().click();
     await expect(page).toHaveURL(/\/admin\/banners\/new$/);
     await page.waitForLoadState("networkidle");
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Back to banners" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Back to home sections" })).toBeVisible();
     await expect(page.getByText("Desktop image", { exact: true })).toBeVisible();
     await expect(page.getByText("Mobile image (optional)", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Choose photo" })).toHaveCount(2);
     expect(await page.evaluate(noOverflow), "/admin/banners/new overflow").toBe(0);
 
-    await page.getByRole("link", { name: "Back to banners" }).click();
-    await expect(page).toHaveURL(/\/admin\/banners$/);
-
-    // /admin/home-sections -> all 4 sections render without overflow or errors.
-    await page.goto("/admin/home-sections");
+    await page.getByRole("link", { name: "Back to home sections" }).click();
+    await expect(page).toHaveURL(/\/admin\/home-sections$/);
     await page.waitForLoadState("networkidle");
-    await expect(page.getByRole("heading", { level: 1, name: "Home sections" })).toBeVisible();
 
+    // All 4 sections render with their heading inputs, mode switch on product sections.
     const sectionList = page.getByRole("list", { name: "Home sections" });
     await expect(sectionList).toBeVisible();
     for (const sectionName of ["Category tiles", "Featured products", "New arrivals", "On sale"]) {
-      await expect(sectionList.getByRole("heading", { level: 2, name: sectionName })).toBeVisible();
+      await expect(sectionList.getByRole("textbox", { name: `Heading of ${sectionName}` })).toBeVisible();
     }
-    await expect(page.getByRole("button", { name: "Save changes" })).toBeVisible();
-    expect(await page.evaluate(noOverflow), "/admin/home-sections overflow").toBe(0);
+    await expect(sectionList.getByRole("radiogroup", { name: /How products are chosen/ })).toHaveCount(3);
+    await expect(page.getByRole("button", { name: "Save changes" }).first()).toBeVisible();
 
     expect(errors).toEqual([]);
   });

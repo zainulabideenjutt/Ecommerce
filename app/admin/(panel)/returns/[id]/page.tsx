@@ -1,3 +1,5 @@
+import { can } from "@/shared/permissions";
+import { NoAccess } from "@/components/admin/admin-shell";
 import type { Metadata } from "next";
 import ArrowUpRight from "lucide-react/icons/arrow-up-right";
 import Maximize2 from "lucide-react/icons/maximize-2";
@@ -23,8 +25,12 @@ export const metadata: Metadata = { title: "Return request" };
 // FR-R.4, FR-R.5, D5: one request with the customer's reason and photo, the decision, and next steps
 // (Stitch "Admin Return Request (#R12)").
 export default async function ReturnRequestPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireStaffPage();
-  const r = loadAdminReturn((await params).id);
+  const staff = await requireStaffPage();
+  if (!can(staff, "returns.manage", "returns.refund")) return <NoAccess />;
+  const loaded = loadAdminReturn((await params).id);
+  // FR-A8.3: decisions and replacement orders need "Manage returns & exchanges".
+  const manage = can(staff, "returns.manage");
+  const r = { ...loaded, canDecide: loaded.canDecide && manage, canCreateReplacement: loaded.canCreateReplacement && manage };
   const meta = [
     t("returns.ui.orderRef", { number: r.orderNumber }),
     r.customerName,

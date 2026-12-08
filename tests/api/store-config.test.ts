@@ -2,6 +2,8 @@ import { asc } from "drizzle-orm";
 import { testClient } from "hono/testing";
 import { describe, expect, it } from "vitest";
 import { app } from "@/server/app";
+import { setGatewayFactory } from "@/server/payments";
+import type { PaymentGateway } from "@/server/payments/types";
 import { getDb } from "@/server/db/client";
 import { cities, settings } from "@/server/db/schema";
 import { CITY_SEED, seedCities } from "@/server/db/seed/cities";
@@ -48,7 +50,14 @@ describe("GET /api/store/config", () => {
       "delivery.free_above_amount": 300000,
       "payments.jazzcash.enabled": true,
     });
-    const config = await getConfig();
+    // An online method is offered only when its gateway is configured (Phase 14); stand in for the credentials.
+    setGatewayFactory((method) => (method === "jazzcash" ? ({} as PaymentGateway) : null));
+    let config: Awaited<ReturnType<typeof getConfig>>;
+    try {
+      config = await getConfig();
+    } finally {
+      setGatewayFactory(undefined);
+    }
     expect(config.store).toMatchObject({
       name: "Zain Sports",
       whatsapp: "+923001234567",

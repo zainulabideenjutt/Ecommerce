@@ -5,6 +5,7 @@ import { displayPhone, telHref } from "@/shared/phone";
 import type { PublicStoreConfig } from "@/shared/settings";
 import type { StorefrontCategory } from "@/shared/storefront";
 import { companyLinks, helpLinks, routes } from "./links";
+import { MyOrdersLink } from "./my-orders-link";
 import { WhatsAppIcon } from "./whatsapp-icon";
 
 const paymentLabelKeys: Record<PublicStoreConfig["paymentMethods"][number], MessageKey> = {
@@ -28,9 +29,13 @@ function LinkList({ links }: { links: ReadonlyArray<{ href: string; label: strin
     <ul className="flex flex-col lg:gap-2.5">
       {links.map((link) => (
         <li key={link.href}>
-          <Link href={link.href} className={linkClass}>
-            {link.label}
-          </Link>
+          {link.href === routes.recentOrders ? (
+            <MyOrdersLink className={linkClass}>{link.label}</MyOrdersLink>
+          ) : (
+            <Link href={link.href} className={linkClass}>
+              {link.label}
+            </Link>
+          )}
         </li>
       ))}
     </ul>

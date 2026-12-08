@@ -17,9 +17,9 @@ import * as home from "../services/home";
 import * as images from "../services/images";
 
 // /api/admin home content routes (FR-A5.2). Mounted inside adminRoutes, so a
-// signed-in Admin/Staff is already required. Staff may read; only Admin may change.
-const canRead = requirePermission("catalog", "read");
-const canEdit = requirePermission("catalog", "update");
+// signed-in Admin/Staff is already required. FR-A8.3: needs "Banners & home sections".
+const canRead = requirePermission("marketing.storefront");
+const canEdit = requirePermission("marketing.storefront");
 const idParam = validate("param", z.object({ id: z.coerce.number().int().positive() }));
 const slotQuery = validate("query", bannerImageSlotQuerySchema);
 

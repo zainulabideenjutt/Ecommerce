@@ -1,6 +1,8 @@
+import { can } from "@/shared/permissions";
 import type { Metadata } from "next";
 import { NoAccess, PageHeader } from "@/components/admin/admin-shell";
 import { CouponForm } from "@/components/admin/coupons/coupon-form";
+import { couponListPath } from "@/components/admin/coupons/coupon-helpers";
 import type { TargetOption } from "@/components/admin/coupons/coupon-target-picker";
 import { BackBar } from "@/components/admin/crumbs";
 import { t } from "@/i18n";
@@ -27,20 +29,21 @@ function loadCouponTargetLookups(db: Conn): { categories: TargetOption[]; produc
   return { categories, products };
 }
 
-export default async function NewCouponPage() {
+export default async function NewCouponPage({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
   const staff = await requireStaffPage();
-  if (staff.role !== "admin") return <NoAccess />;
+  if (!can(staff, "marketing.coupons")) return <NoAccess />;
 
   const { categories, products } = loadCouponTargetLookups(getDb());
+  const listHref = couponListPath((await searchParams).from);
 
   return (
     <>
       <BackBar
-        href="/admin/coupons"
+        href={listHref}
         label={t("admin.coupons.back")}
       />
       <PageHeader title={t("admin.coupons.newTitle")} description={t("admin.coupons.subtitle")} />
-      <CouponForm categories={categories} products={products} />
+      <CouponForm categories={categories} products={products} listHref={listHref} />
     </>
   );
 }

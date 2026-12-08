@@ -1,3 +1,4 @@
+import { can } from "@/shared/permissions";
 import type { Metadata } from "next";
 import { NoAccess, PageHeader } from "@/components/admin/admin-shell";
 import { BackBar } from "@/components/admin/crumbs";
@@ -10,7 +11,7 @@ export const metadata: Metadata = { title: "Add product" };
 
 export default async function NewProductPage() {
   const staff = await requireStaffPage();
-  if (staff.role !== "admin") return <NoAccess />;
+  if (!can(staff, "catalog.products")) return <NoAccess />;
   return (
     <>
       <BackBar

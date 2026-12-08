@@ -58,7 +58,7 @@ describe("coupons & D6 pricing rules", () => {
 
     createAdminCoupon(
       db,
-      { id: actor.id, name: actor.name, email: "admin@zainwear.test", role: "admin" },
+      { id: actor.id, name: actor.name, email: "admin@zainwear.test", role: "admin", permissions: [] },
       couponInputSchema.parse({
         code: "winter20",
         type: "percent",
@@ -89,7 +89,7 @@ describe("coupons & D6 pricing rules", () => {
 
     createAdminCoupon(
       db,
-      { id: actor.id, name: actor.name, email: "admin@zainwear.test", role: "admin" },
+      { id: actor.id, name: actor.name, email: "admin@zainwear.test", role: "admin", permissions: [] },
       couponInputSchema.parse({
         code: "FLAT500",
         type: "fixed",
@@ -113,7 +113,7 @@ describe("coupons & D6 pricing rules", () => {
   it("validates startsAt, endsAt, isActive, usageLimit, and perCustomerLimit", () => {
     const prod = addProduct({ name: "Terry Set", price: 300_000 });
     const variantId = prod.variants[0]!.id;
-    const staff = { id: actor.id, name: actor.name, email: "admin@zainwear.test", role: "admin" as const };
+    const staff = { id: actor.id, name: actor.name, email: "admin@zainwear.test", role: "admin" as const, permissions: [] };
 
     createAdminCoupon(
       db,
@@ -185,7 +185,7 @@ describe("coupons & D6 pricing rules", () => {
   it("scopes product-targeted and parent-category-targeted coupons (including child categories)", () => {
     const menFleece = addProduct({ name: "Men Fleece", categoryId: fleeceId, price: 400_000 });
     const womenSet = addProduct({ name: "Women Set", categoryId: womenId, price: 200_000 });
-    const staff = { id: actor.id, name: actor.name, email: "admin@zainwear.test", role: "admin" as const };
+    const staff = { id: actor.id, name: actor.name, email: "admin@zainwear.test", role: "admin" as const, permissions: [] };
 
     createAdminCoupon(
       db,
@@ -239,7 +239,7 @@ describe("coupons & D6 pricing rules", () => {
     setSettings(db, { "tax.prices_include_tax": false });
     const prod = addProduct({ name: "Taxed Suit", price: 100_000, gstPercent: 18 });
     const variantId = prod.variants[0]!.id;
-    const staff = { id: actor.id, name: actor.name, email: "admin@zainwear.test", role: "admin" as const };
+    const staff = { id: actor.id, name: actor.name, email: "admin@zainwear.test", role: "admin" as const, permissions: [] };
     createAdminCoupon(
       db,
       staff,

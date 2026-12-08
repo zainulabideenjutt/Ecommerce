@@ -10,7 +10,7 @@ import {
   type ImageTarget,
 } from "@/shared/images";
 import type { Conn, DB } from "../db/client";
-import { banners, brands, categories, productImages, products, returnRequests } from "../db/schema";
+import { banners, brands, categories, productImages, products, returnRequests, sizeGuides } from "../db/schema";
 import { AppError, notFound, validationError } from "../lib/errors";
 import type { BannerImageSlot } from "@/shared/storefront";
 import { getQueue, type Queue } from "../queue";
@@ -39,7 +39,7 @@ interface Meta {
 export type ImageJobPayload =
   | { target: "product"; id: number }
   | { target: "returnPhoto"; id: number; originalKey: string; storageKey: string }
-  | { target: "category" | "brand" | "banner" | "bannerMobile" | "logo"; id: number; originalKey: string; storageKey: string };
+  | { target: "category" | "brand" | "banner" | "bannerMobile" | "logo" | "sizeGuide"; id: number; originalKey: string; storageKey: string };
 
 const EXTENSIONS = ["jpg", "png", "webp", "avif"] as const;
 type Ext = (typeof EXTENSIONS)[number];
@@ -221,7 +221,7 @@ export async function copyProductImages(db: DB, fromId: number, toId: number, de
 
 // ── Category image, brand logo, and banner images ───────────────────────────
 
-type SingleTarget = "category" | "brand" | "banner" | "bannerMobile" | "logo";
+type SingleTarget = "category" | "brand" | "banner" | "bannerMobile" | "logo" | "sizeGuide";
 
 const SINGLE_FOLDER: Record<SingleTarget, string> = {
   category: "categories",
@@ -229,6 +229,7 @@ const SINGLE_FOLDER: Record<SingleTarget, string> = {
   banner: "banners",
   bannerMobile: "banners",
   logo: "store",
+  sizeGuide: "size-guides",
 };
 
 async function storeSingle(target: SingleTarget, id: number, file: UploadFile, deps: ImageDeps, prefix = "") {
@@ -283,6 +284,28 @@ export async function removeBrandLogo(db: DB, actor: Actor, brandId: number, met
   db.update(brands).set({ logoPath: null, updatedAt: Date.now() }).where(eq(brands.id, brandId)).run();
   logActivity(db, actor, { action: "brand.logo_remove", entityType: "brand", entityId: String(brandId), ipAddress: meta.ipAddress });
   await removeFiles(deps.storage ?? getStorage(), sizeKeys("brand", brand.logoPath));
+}
+
+/** "How to measure" picture of a size guide (FR-A2.7). */
+export async function setSizeGuideImage(db: DB, actor: Actor, guideId: number, file: UploadFile, meta: Meta = {}, deps: ImageDeps = {}) {
+  const guide = db.select({ id: sizeGuides.id, name: sizeGuides.name }).from(sizeGuides).where(eq(sizeGuides.id, guideId)).get();
+  if (!guide) throw notFound("That size guide doesn't exist.");
+  await storeSingle("sizeGuide", guideId, file, deps);
+  logActivity(db, actor, { action: "size_guide.image_set", entityType: "size_guide", entityId: String(guideId), meta: { name: guide.name }, ipAddress: meta.ipAddress });
+}
+
+export async function removeSizeGuideImage(db: DB, actor: Actor, guideId: number, meta: Meta = {}, deps: ImageDeps = {}) {
+  const guide = db.select().from(sizeGuides).where(eq(sizeGuides.id, guideId)).get();
+  if (!guide) throw notFound("That size guide doesn't exist.");
+  if (!guide.imageKey) return;
+  db.update(sizeGuides).set({ imageKey: null, updatedAt: Date.now() }).where(eq(sizeGuides.id, guideId)).run();
+  logActivity(db, actor, { action: "size_guide.image_remove", entityType: "size_guide", entityId: String(guideId), ipAddress: meta.ipAddress });
+  await removeFiles(deps.storage ?? getStorage(), sizeKeys("sizeGuide", guide.imageKey));
+}
+
+/** Deletes a removed guide's picture files. */
+export async function removeSizeGuideFiles(imageKey: string, deps: ImageDeps = {}) {
+  await removeFiles(deps.storage ?? getStorage(), sizeKeys("sizeGuide", imageKey));
 }
 
 export async function setBannerImage(
@@ -442,7 +465,9 @@ export async function processImageJob(db: DB, payload: ImageJobPayload, deps: Im
         ? { table: brands, column: "logoPath" as const }
         : payload.target === "banner"
           ? { table: banners, column: "imageKey" as const }
-          : { table: banners, column: "mobileImageKey" as const };
+          : payload.target === "sizeGuide"
+            ? { table: sizeGuides, column: "imageKey" as const }
+            : { table: banners, column: "mobileImageKey" as const };
   const input = await storage.get(payload.originalKey);
   if (!input) return;
   try {

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import sharpModule from 'sharp';
 import { ADMIN_STATE } from './auth-state';
+import { MUTATION_HEADERS } from './helpers/fixtures';
 
 // Phase 3: an admin adds a product with sizes, a photo and stock, from phone to desktop.
 const noOverflow = () => document.documentElement.scrollWidth - document.documentElement.clientWidth;
@@ -78,6 +79,7 @@ test('admin adds a product with sizes, a photo and stock, then deletes it (FR-A2
   // M has 1 left, so it shows on the low-stock page.
   await page.goto('/admin/inventory');
   await page.waitForLoadState('networkidle');
+  await page.getByRole('searchbox', { name: 'Search product or SKU' }).fill(`${sku}-M`);
   await expect(page.getByText(`${sku}-M`).filter({ visible: true }).first()).toBeVisible();
   expect(await page.evaluate(noOverflow)).toBe(0);
 
@@ -125,4 +127,60 @@ test('catalog pages fit every screen and use dedicated new/back pages with photo
   await expect(page.getByRole('link', { name: 'Back to sizes & colours' })).toBeVisible();
   expect(await page.evaluate(noOverflow)).toBe(0);
   expect(errors).toEqual([]);
+});
+
+test('Sizes & colours: tabs, option type editor with values, popover rename, delete (FR-A2.6, FR-A2.7)', async ({ page }, testInfo) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => {
+    // React dev-only performance-track bug (see helpers/assertions.ts); not app code.
+    if (/^Failed to execute 'measure' on 'Performance': .*cannot have a negative time stamp\.$/.test(e.message)) return;
+    errors.push(e.message);
+  });
+  const name = `E2E Fit ${testInfo.project.name} ${Date.now()}`;
+  const attr = await (await page.request.post('/api/admin/attributes', { data: { name, kind: 'other' }, headers: MUTATION_HEADERS })).json();
+  try {
+    // List: two tabs; Size guides tab has its own address; old address forwards there.
+    await page.goto('/admin/attributes');
+    await page.waitForLoadState('networkidle');
+    const tabs = page.getByRole('navigation', { name: 'Sizes & colours sections' });
+    await expect(tabs.getByRole('link', { name: /Options/ })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
+    expect(await page.evaluate(noOverflow)).toBe(0);
+    await page.goto('/admin/size-guides');
+    await expect(page).toHaveURL(/\/admin\/attributes\?tab=size-guides$/);
+    await expect(tabs.getByRole('link', { name: /Size guides/ })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('link', { name: 'New size guide' }).first()).toBeVisible();
+
+    // Editor: Details + Values + Where it's used.
+    await page.goto(`/admin/attributes/${attr.id}`);
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByRole('link', { name: 'Back to sizes & colours' })).toBeVisible();
+    await expect(page.getByLabel('URL name')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: "Where it's used" })).toBeVisible();
+    expect(await page.evaluate(noOverflow)).toBe(0);
+
+    const fitNoun = name.toLowerCase();
+    await page.getByLabel(`New ${fitNoun} for ${name}`).fill('Slim');
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    const values = page.getByRole('list', { name: `${name} values` });
+    await expect(values.getByText('Slim', { exact: true })).toBeVisible();
+    await expect(values.getByText(/Not used yet/).filter({ visible: true })).toBeVisible();
+
+    // Popover quick edit (no form modal).
+    await values.getByRole('button', { name: 'Edit Slim' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(1); // the popover
+    await page.getByLabel('Name', { exact: true }).last().fill('Slim fit');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(values.getByText('Slim fit', { exact: true })).toBeVisible();
+
+    // Delete with confirmation.
+    await values.getByRole('button', { name: 'Delete Slim fit' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+    await expect(values).toHaveCount(0);
+    expect(errors).toEqual([]);
+  } finally {
+    // Remove the test option type (same-origin header: the API refuses cross-site writes).
+    expect((await page.request.delete(`/api/admin/attributes/${attr.id}`, { headers: MUTATION_HEADERS })).status()).toBe(204);
+  }
 });

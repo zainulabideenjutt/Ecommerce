@@ -1,8 +1,9 @@
+import { can } from "@/shared/permissions";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Download from "lucide-react/icons/download";
 import { CrumbChip } from "@/components/admin/admin-breadcrumbs";
-import { PageHeader } from "@/components/admin/admin-shell";
+import { PageHeader, NoAccess } from "@/components/admin/admin-shell";
 import { OrderFilters } from "@/components/admin/orders/order-filters";
 import { OrderList } from "@/components/admin/orders/order-list";
 import { QueueTabs } from "@/components/admin/orders/queue-tabs";
@@ -22,7 +23,8 @@ const FILTER_KEYS = ["q", "status", "paymentMethod", "cityId", "from", "to"] as 
 
 // FR-A3.1: every order, newest first, with filters and search (number, name or phone).
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  await requireStaffPage();
+  const staff = await requireStaffPage();
+  if (!can(staff, "orders.view")) return <NoAccess />;
   const raw = await searchParams;
   const input = Object.fromEntries(FILTER_KEYS.map((k) => [k, raw[k] && raw[k] !== "all" ? raw[k] : undefined]));
   const parsed = adminOrderListQuerySchema.safeParse({ ...input, page: raw.page });

@@ -126,6 +126,7 @@ Past order / return counts (FR-C.3) are queried live from `orders` by phone — 
 | `settings` | key (PK, e.g. `store.name`, `delivery.charge_enabled`, `cod.max_order_value`, `payments.jazzcash.merchant_id`), value (json), is_secret (value AES-GCM encrypted), updated_by | — | A6.2–A6.6, S.0–S.3, T.1 | 1 |
 | `notification_templates` | event (`order_received`\|`order_confirmed`\|`order_shipped`\|`order_delivered`\|`refund_processed`\|`otp`), channel (`email`\|`whatsapp`, D7), subject, body (with `{{order_number}}` etc.), is_active | unique(event, channel) | 10.1, 10.2, A6.5 | 2 |
 | `jobs` | type, payload (json), status (`pending`\|`running`\|`done`\|`failed`), attempts, max_attempts, run_at, locked_at, locked_by, last_error, completed_at | idx(status, run_at) | Queue interface | 1 |
+| `staff_permissions` | user_id → user (cascade), permission (key from `shared/permissions.ts`) | pk(user_id, permission), idx(user_id) | A8.3 | 16b |
 | `activity_log` | user_id, user_name, action, entity_type, entity_id, meta (json), ip_address | idx(created_at), idx(entity_type, entity_id), idx(user_id) | A8.2, A3.2 | 1 |
 | `rate_limits` | key (PK), count, reset_at | — (Better Auth uses its own storage option pointed at the same DB) | NFR-7 | 1 |
 
@@ -294,7 +295,7 @@ Guest access: `X-Order-Token` header (token from localStorage) or token obtained
 
 ### 3.2 Admin (`/admin`, works on phone)
 
-Staff sees only: Dashboard (order cards, no sales), Orders, Returns, Blacklist (add), Low stock.
+Staff see only what their permissions allow (FR-A8.3, `shared/permissions.ts`). Default: Dashboard (order cards, no sales), Orders, Returns, Blacklist (add), Low stock. Settings, Reports, Team and Activity log are always admin only.
 
 | Route | Page | Role | FR | Ph |
 | --- | --- | --- | --- | --- |

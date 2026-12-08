@@ -1,31 +1,34 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import Plus from "lucide-react/icons/plus";
 import X from "lucide-react/icons/x";
 import { toast } from "sonner";
 import { openCartDrawer } from "@/client/cart-drawer";
 import { addCartItem } from "@/client/cart-store";
+import { ProductQuickView } from "@/components/store/product-quick-view";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import type { StorefrontQuickAdd } from "@/shared/storefront";
 
 // Spec v2 quick add. Mouse/trackpad (pointer: fine): the bar slides up while the card is hovered.
-// Touch and keyboard: the "+" button toggles the same bar; tapping outside closes it. Never a modal.
+// Touch and keyboard: the "+" button toggles the same bar; tapping outside closes it.
+// Products with 2+ options (size and colour) open the Quick View instead of leaving the page.
 // The cart re-prices and re-checks stock on the server (NFR-15); stock here only caps the bag.
 
 export function ProductCardQuickAdd({
   productName,
-  href,
+  slug,
   quickAdd,
 }: {
   productName: string;
-  href: string;
+  slug: string;
   quickAdd: StorefrontQuickAdd;
 }) {
   const [open, setOpen] = React.useState(false);
+  const [quickViewOpen, setQuickViewOpen] = React.useState(false);
+  const [quickViewMounted, setQuickViewMounted] = React.useState(false);
   const rootRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
@@ -144,11 +147,26 @@ export function ProductCardQuickAdd({
             {t("card.quickAdd.addToBag")}
           </Button>
         ) : (
-          <Button asChild variant="outline" size="sm" className="h-11 w-full lg:h-9">
-            <Link href={href}>{t("card.quickAdd.chooseOptions")}</Link>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-11 w-full lg:h-9"
+            aria-haspopup="dialog"
+            onClick={() => {
+              setOpen(false);
+              setQuickViewMounted(true);
+              setQuickViewOpen(true);
+            }}
+          >
+            {t("card.quickAdd.chooseOptions")}
           </Button>
         )}
       </div>
+
+      {quickViewMounted ? (
+        <ProductQuickView slug={slug} open={quickViewOpen} onOpenChange={setQuickViewOpen} />
+      ) : null}
 
     </div>
   );

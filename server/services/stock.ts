@@ -2,7 +2,17 @@ import { and, asc, eq, isNull, lte, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { StockMovementReason, stockAdjustSchema } from "@/shared/catalog";
 import type { Conn, DB } from "../db/client";
-import { products, productVariants, stockMovements, user } from "../db/schema";
+import {
+  attributes,
+  attributeValues,
+  categories,
+  productImages,
+  products,
+  productVariants,
+  stockMovements,
+  user,
+  variantOptionValues,
+} from "../db/schema";
 import { AppError, notFound } from "../lib/errors";
 import { logActivity, type Actor } from "./activity-log";
 import { getSetting } from "./settings";
@@ -151,9 +161,20 @@ export function listLowStock(db: DB) {
       productId: products.id,
       productName: products.name,
       productStatus: products.status,
+      categoryId: categories.id,
+      categoryName: categories.name,
+      // "Black · M", in the attributes' own order; empty for a product without options.
+      variantLabel: sql<string>`coalesce((select group_concat(value, ' · ') from (
+        select ${attributeValues}.value as value from ${variantOptionValues}
+        join ${attributeValues} on ${attributeValues}.id = ${variantOptionValues}.attribute_value_id
+        join ${attributes} on ${attributes}.id = ${attributeValues}.attribute_id
+        where ${variantOptionValues}.variant_id = ${productVariants}.id
+        order by ${attributes}.sort_order, ${attributes}.id)), '')`,
+      thumbKey: sql<string | null>`(select ${productImages}.storage_key from ${productImages} where ${productImages}.product_id = ${products}.id and ${productImages}.status = 'ready' order by ${productImages}.sort_order, ${productImages}.id limit 1)`,
     })
     .from(productVariants)
     .innerJoin(products, eq(products.id, productVariants.productId))
+    .innerJoin(categories, eq(categories.id, products.categoryId))
     .where(and(eq(productVariants.isActive, true), isNull(products.deletedAt), lte(productVariants.stock, threshold)))
     .orderBy(asc(productVariants.stock), asc(products.name), asc(productVariants.sortOrder))
     .all();

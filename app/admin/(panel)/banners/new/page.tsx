@@ -1,3 +1,4 @@
+import { can } from "@/shared/permissions";
 import type { Metadata } from "next";
 import { NoAccess, PageHeader } from "@/components/admin/admin-shell";
 import { BackBar } from "@/components/admin/crumbs";
@@ -9,12 +10,12 @@ export const metadata: Metadata = { title: "Add banner" };
 
 export default async function NewBannerPage() {
   const staff = await requireStaffPage();
-  if (staff.role !== "admin") return <NoAccess />;
+  if (!can(staff, "marketing.storefront")) return <NoAccess />;
 
   return (
     <>
       <BackBar
-        href="/admin/banners"
+        href="/admin/home-sections"
         label={t("admin.banners.back")}
       />
       <PageHeader

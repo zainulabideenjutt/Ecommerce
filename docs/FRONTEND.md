@@ -24,7 +24,7 @@ If Stitch fails or times out, tell the user; don't design the screen by hand ins
 
 ## Components
 - Every screen is built from shadcn/ui in `components/ui` (`npx shadcn@latest add <name>`), composed in `components/admin`, `components/store` or the page. No second component library.
-- After `shadcn add`: switch icons to per-file lucide imports, and keep phone sizes: Button, Input, InputGroup, Select, Toggle, Sidebar menu, Command and DropdownMenu items are **44px below `lg`**, compact shadcn sizes from `lg` up.
+- After `shadcn add`: switch icons to per-file lucide imports, and keep phone sizes: Button, Input, InputGroup, Select, Toggle, Sidebar menu, Command and DropdownMenu items are **44px below `lg`**; Switch and Checkbox keep their look but get a 44px invisible hit area (`after:` inset) below `lg`, compact shadcn sizes from `lg` up.
 - `Select` opens under its trigger (`position="popper"` default in `components/ui/select.tsx`).
 - shadcn `Button` has no default `type`: every non-submit button inside a `<form>` needs `type="button"` (Radix triggers already set it).
 - Admin layout: shadcn `Sidebar` (`components/admin/app-sidebar.tsx`). Forms: shadcn `Field` + TanStack Form via `FormField`, `OptionSelect`, `SwitchField`, `ChoiceChips` (`components/admin/fields.tsx`).

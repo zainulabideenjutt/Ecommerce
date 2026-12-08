@@ -121,6 +121,8 @@ describe("listLowStock (FR-A2.4)", () => {
     let low = listLowStock(db);
     expect(low.threshold).toBe(5);
     expect(low.items.map((i) => [i.sku, i.stock])).toEqual([["FL-S", 0], ["FL-M", 5]]);
+    // What the Low stock page searches and filters by.
+    expect(low.items[0]).toMatchObject({ variantLabel: "S", categoryName: expect.any(String), thumbKey: null });
     setSettings(db, { "inventory.low_stock_threshold": 0 });
     low = listLowStock(db);
     expect(low.items.map((i) => i.sku)).toEqual(["FL-S"]);

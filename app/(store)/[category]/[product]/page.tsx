@@ -12,7 +12,6 @@ import {
 } from "@/components/ui/breadcrumb";
 import { t } from "@/i18n";
 import { getDb } from "@/server/db/client";
-import { findPublicPage } from "@/server/services/pages";
 import { getRelatedProducts, getStorefrontProductDetail } from "@/server/services/storefront-catalog";
 
 export const dynamic = "force-dynamic";
@@ -47,9 +46,6 @@ export default async function ProductPage({ params }: ProductPageProps) {
   }
 
   const related = getRelatedProducts(db, product.slug, 4);
-  // Show "Size guide" only when the store has published a size page (spec v2).
-  const sizeGuideSlug = ["size-chart", "size-guide"].find((slug) => findPublicPage(db, slug));
-  const sizeGuideHref = sizeGuideSlug ? `/pages/${sizeGuideSlug}` : null;
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 sm:px-6 sm:pt-4 lg:px-12 lg:py-6">
@@ -85,7 +81,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
         </BreadcrumbList>
       </Breadcrumb>
 
-      <ProductDetail product={product} related={related} sizeGuideHref={sizeGuideHref} />
+      <ProductDetail product={product} related={related} />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { can } from "@/shared/permissions";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Plus from "lucide-react/icons/plus";
@@ -6,14 +7,14 @@ import { BrandManager } from "@/components/admin/catalog/brand-manager";
 import { Button } from "@/components/ui/button";
 import { requireStaffPage } from "@/server/auth/page";
 import { getDb } from "@/server/db/client";
-import { listBrands } from "@/server/services/taxonomy";
+import { listBrandsWithCounts } from "@/server/services/taxonomy";
 
 export const metadata: Metadata = { title: "Brands" };
 
 // FR-A2.6, FR-2.3: brands shoppers can filter by.
 export default async function BrandsPage() {
   const staff = await requireStaffPage();
-  if (staff.role !== "admin") return <NoAccess />;
+  if (!can(staff, "catalog.taxonomy")) return <NoAccess />;
   return (
     <>
       <PageHeader
@@ -28,7 +29,7 @@ export default async function BrandsPage() {
           </Button>
         }
       />
-      <BrandManager brands={listBrands(getDb())} />
+      <BrandManager brands={listBrandsWithCounts(getDb())} canViewProducts={can(staff, "catalog.products")} />
     </>
   );
 }

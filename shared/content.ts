@@ -45,6 +45,7 @@ export const pageInputSchema = z.object({
   isPublished: z.boolean().default(true),
 });
 export type PageInput = z.input<typeof pageInputSchema>;
+export const pagePreviewSchema = pageInputSchema.pick({ bodyHtml: true });
 
 export interface PageRow {
   id: number;

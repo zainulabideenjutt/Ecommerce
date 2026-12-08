@@ -143,6 +143,18 @@ Your check:  the "You check" steps below
 - **Tests:** no refund before parcel received; stock restored once only; window enforced; replacement order reserves stock and links back.
 - **You check:** run a refused-COD, an online refund and an exchange end-to-end.
 
+### Phase 16b — Staff permissions
+- **Build:** `staff_permissions` table (existing staff backfilled with the defaults); permission catalog in `shared/permissions.ts`; `requirePermission(...)` on every admin route, page guards, sidebar, command search and dashboard sales by permission; Team list (Access column), Add/Edit team member "Access & permissions" card with defaults, select-all per section and Reset to defaults (Stitch screens "Admin Team", "Admin Add Team Member", "Admin Edit Team Member"); activity log `user.permissions_change`.
+- **Covers:** FR-A8.1, FR-A8.2, FR-A8.3
+- **Tests:** defaults on create; grant/revoke applies on the next request and is logged; each order action needs its own permission; settings/reports/team/activity stay 403 for staff whatever is granted; menu follows permissions.
+- **You check:** add a staff member, untick a section, sign in as them on your phone and confirm it's gone.
+
+### Phase 16c — My profile for team accounts
+- **Build:** `/admin/profile` (admin: name, email with current password + notice to the old email, password; staff: password only, read-only name/email and their access); own row on Team links to My profile; store account shows a "signed in as Admin/Staff" banner with a link to the admin panel and no profile editing for team accounts; `/api/me` profile/password and Better Auth self-service endpoints blocked for team accounts.
+- **Covers:** FR-A8.2, FR-A8.4
+- **Tests:** email change needs the current password, is unique, logged, notifies the old address and signs out other devices; staff can't change name/email; team accounts blocked on `/api/me` and `/api/auth/update-user|change-email|change-password`; customers unaffected.
+- **You check:** as admin change your email and password on your phone; as staff confirm only the password can change.
+
 **Stage 3 gate:** full regression + Playwright online-payment checkout (sandbox) and return flow.
 
 ---
@@ -158,6 +170,18 @@ Your check:  the "You check" steps below
 - **Build:** reports (sales by day/month, top products, by city, by payment method) with CSV/Excel export; product CSV import (queued, with error report) and export.
 - **Covers:** FR-A7.1, FR-A2.5
 - **Tests:** report totals match seeded orders; import validates rows and is idempotent by SKU.
+
+### Phase 18b — Size guides
+- **Build:** `size_guides` table + `size_guide_id` on categories and products (one migration); `/admin/size-guides` list, `/new` and `/[id]` pages with a table builder (sizes × measurements in cm, drag to reorder, sizes pre-filled from the Size attribute), "How to measure" text + picture, fit note; guide picker on category and product edit pages; storefront "Size guide" opens a Sheet (bottom on mobile, right on desktop) with cm / inches switch and the selected size highlighted, on the product page and quick view; activity log `size_guide.*`; permission `catalog.attributes`.
+- **Covers:** FR-4.3, FR-A2.7
+- **Tests:** guide CRUD validates rows/columns and logs; product guide beats category beats parent category; no guide → no link; deleting a guide clears assignments; staff without `catalog.attributes` get 403; panel opens on the product page without navigating and switches units.
+- **You check:** make a guide, attach it to a category, open a product on your phone and switch cm / inches.
+
+### Phase 18c — Finding things and previews
+- **Build:** search, filters, sort and pagination on admin Tags, Low stock and Brands (redesigned from Stitch); live page preview, search result preview and share preview in the admin page editor (search preview also on category edit); settings sections share one header and tab bar so only the content changes, with Coupons as a tab (the sidebar Coupons page stays); search, status tabs, period / payment filters and sort on the customer's My orders.
+- **Covers:** FR-8.1, FR-A2.4, FR-A2.6, FR-A5.1, FR-11.1, NFR-10
+- **Tests:** customers only find their own orders; status counts follow the other filters; brand counts skip deleted products; switching settings tabs keeps the header and tabs mounted.
+- **You check:** search your orders on your phone, filter Low stock to sold out, edit a page and watch the previews change.
 
 ### Phase 19 — SEO and analytics
 - **Build:** meta title/description everywhere, Open Graph tags, sitemap.xml, robots.txt, canonical URLs; GA4 + Meta Pixel with view, add-to-cart, checkout and purchase events.

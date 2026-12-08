@@ -85,6 +85,7 @@ export const categoryInputSchema = z.object({
   name: name(),
   slug: slugSchema.optional(),
   parentId: id.nullable().optional(),
+  sizeGuideId: id.nullable().optional(),
   sortOrder: sortOrder.optional(),
   isActive: z.boolean().optional(),
   metaTitle: optionalText(70),
@@ -131,6 +132,15 @@ export const attributeValueInputSchema = z.object({
   sortOrder: sortOrder.optional(),
 });
 export const attributeValueUpdateSchema = attributeValueInputSchema.partial();
+/** New order of an option type's values (every value id, first to last). */
+export const attributeValueOrderSchema = z.object({
+  ids: z
+    .array(z.number().int().positive())
+    .min(1)
+    .max(200)
+    .refine((ids) => new Set(ids).size === ids.length, "Each value can appear only once"),
+});
+export type AttributeValueOrder = z.input<typeof attributeValueOrderSchema>;
 
 export const skuSchema = z
   .string()
@@ -165,6 +175,8 @@ const productFields = {
     .optional(),
   categoryId: id,
   brandId: id.nullable().optional(),
+  /** FR-A2.7: overrides the category's size guide; null = use the category's. */
+  sizeGuideId: id.nullable().optional(),
   price: paisa.positive("Price must be more than zero").max(100_000_000),
   salePrice: paisa.positive("Sale price must be more than zero").nullable().optional(),
   saleStartsAt: z.number().int().positive().nullable().optional(),
@@ -211,6 +223,7 @@ export const productListQuerySchema = z.object({
   status: z.enum(PRODUCT_STATUSES).optional(),
   categoryId: z.coerce.number().int().positive().optional(),
   brandId: z.coerce.number().int().positive().optional(),
+  tagId: z.coerce.number().int().positive().optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
 });

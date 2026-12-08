@@ -1,7 +1,9 @@
+import { can } from "@/shared/permissions";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { NoAccess, PageHeader } from "@/components/admin/admin-shell";
 import { CouponForm, DeleteCouponButton } from "@/components/admin/coupons/coupon-form";
+import { couponListPath } from "@/components/admin/coupons/coupon-helpers";
 import type { TargetOption } from "@/components/admin/coupons/coupon-target-picker";
 import { BackBar } from "@/components/admin/crumbs";
 import { Badge } from "@/components/ui/badge";
@@ -25,11 +27,13 @@ const statusVariant: Record<CouponStatus, "success" | "info" | "warning" | "outl
 
 export default async function EditCouponPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ from?: string }>;
 }) {
   const staff = await requireStaffPage();
-  if (staff.role !== "admin") return <NoAccess />;
+  if (!can(staff, "marketing.coupons")) return <NoAccess />;
 
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
@@ -68,10 +72,12 @@ export default async function EditCouponPage({
     }
   }
 
+  const listHref = couponListPath((await searchParams).from);
+
   return (
     <>
       <BackBar
-        href="/admin/coupons"
+        href={listHref}
         label={t("admin.coupons.back")}
       />
       <PageHeader
@@ -84,9 +90,9 @@ export default async function EditCouponPage({
             </span>
           </span>
         }
-        action={<DeleteCouponButton id={coupon.id} code={coupon.code} usedCount={coupon.usedCount} />}
+        action={<DeleteCouponButton id={coupon.id} code={coupon.code} usedCount={coupon.usedCount} listHref={listHref} />}
       />
-      <CouponForm key={coupon.updatedAt} coupon={coupon} categories={categories} products={products} />
+      <CouponForm key={coupon.updatedAt} coupon={coupon} categories={categories} products={products} listHref={listHref} />
     </>
   );
 }

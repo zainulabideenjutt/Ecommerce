@@ -6,10 +6,11 @@ import {
   deliverySettingsPatchSchema,
   faqInputSchema,
   pageInputSchema,
+  pagePreviewSchema,
   storeSettingsPatchSchema,
 } from "@/shared/content";
 import { UPLOAD_MAX_BYTES } from "@/shared/images";
-import { requireAdmin, requestIp, type AdminEnv } from "../auth/middleware";
+import { requireAdmin, requirePermission, requestIp, type AdminEnv } from "../auth/middleware";
 import { getDb } from "../db/client";
 import { AppError, validationError } from "../lib/errors";
 import { validate } from "../lib/validate";
@@ -41,32 +42,36 @@ async function readFile(c: Context): Promise<UploadFile> {
 
 export const adminContentRoutes = new Hono<AdminEnv>()
   // Pages
-  .get("/pages", requireAdmin, (c) => c.json({ pages: pages.listPages(getDb()) }, 200))
-  .get("/pages/:id", requireAdmin, idParam, (c) => c.json(pages.getPage(getDb(), c.req.valid("param").id), 200))
-  .post("/pages", requireAdmin, validate("json", pageInputSchema), (c) =>
+  .get("/pages", requirePermission("content.pages"), (c) => c.json({ pages: pages.listPages(getDb()) }, 200))
+  .get("/pages/:id", requirePermission("content.pages"), idParam, (c) => c.json(pages.getPage(getDb(), c.req.valid("param").id), 200))
+  .post("/pages", requirePermission("content.pages"), validate("json", pageInputSchema), (c) =>
     c.json(pages.createPage(getDb(), c.get("staff"), c.req.valid("json"), { ipAddress: requestIp(c) }), 201),
   )
-  .patch("/pages/:id", requireAdmin, idParam, validate("json", pageInputSchema), (c) =>
+  // Read-only: cleans a draft for the editor's live preview.
+  .post("/pages/preview", requirePermission("content.pages"), validate("json", pagePreviewSchema), (c) =>
+    c.json(pages.previewPageBody(c.req.valid("json").bodyHtml), 200),
+  )
+  .patch("/pages/:id", requirePermission("content.pages"), idParam, validate("json", pageInputSchema), (c) =>
     c.json(pages.updatePage(getDb(), c.get("staff"), c.req.valid("param").id, c.req.valid("json"), { ipAddress: requestIp(c) }), 200),
   )
-  .delete("/pages/:id", requireAdmin, idParam, (c) => {
+  .delete("/pages/:id", requirePermission("content.pages"), idParam, (c) => {
     pages.deletePage(getDb(), c.get("staff"), c.req.valid("param").id, { ipAddress: requestIp(c) });
     return c.body(null, 204);
   })
 
   // FAQs
-  .get("/faqs", requireAdmin, (c) => c.json({ faqs: faqs.listFaqs(getDb()) }, 200))
-  .patch("/faqs/order", requireAdmin, validate("json", z.object({ ids: z.array(z.number().int().positive()).max(500) })), (c) =>
+  .get("/faqs", requirePermission("content.pages"), (c) => c.json({ faqs: faqs.listFaqs(getDb()) }, 200))
+  .patch("/faqs/order", requirePermission("content.pages"), validate("json", z.object({ ids: z.array(z.number().int().positive()).max(500) })), (c) =>
     c.json({ faqs: faqs.reorderFaqs(getDb(), c.get("staff"), c.req.valid("json").ids, { ipAddress: requestIp(c) }) }, 200),
   )
-  .get("/faqs/:id", requireAdmin, idParam, (c) => c.json(faqs.getFaq(getDb(), c.req.valid("param").id), 200))
-  .post("/faqs", requireAdmin, validate("json", faqInputSchema), (c) =>
+  .get("/faqs/:id", requirePermission("content.pages"), idParam, (c) => c.json(faqs.getFaq(getDb(), c.req.valid("param").id), 200))
+  .post("/faqs", requirePermission("content.pages"), validate("json", faqInputSchema), (c) =>
     c.json(faqs.createFaq(getDb(), c.get("staff"), c.req.valid("json"), { ipAddress: requestIp(c) }), 201),
   )
-  .patch("/faqs/:id", requireAdmin, idParam, validate("json", faqPatchSchema), (c) =>
+  .patch("/faqs/:id", requirePermission("content.pages"), idParam, validate("json", faqPatchSchema), (c) =>
     c.json(faqs.updateFaq(getDb(), c.get("staff"), c.req.valid("param").id, c.req.valid("json"), { ipAddress: requestIp(c) }), 200),
   )
-  .delete("/faqs/:id", requireAdmin, idParam, (c) => {
+  .delete("/faqs/:id", requirePermission("content.pages"), idParam, (c) => {
     faqs.deleteFaq(getDb(), c.get("staff"), c.req.valid("param").id, { ipAddress: requestIp(c) });
     return c.body(null, 204);
   })
@@ -74,7 +79,7 @@ export const adminContentRoutes = new Hono<AdminEnv>()
   // Contact messages
   .get(
     "/contact-messages",
-    requireAdmin,
+    requirePermission("content.messages"),
     validate(
       "query",
       z.object({
@@ -88,13 +93,13 @@ export const adminContentRoutes = new Hono<AdminEnv>()
       return c.json(contact.listContactMessages(getDb(), { unread: q.unread === "1" || q.unread === "true", page: q.page, pageSize: q.pageSize }), 200);
     },
   )
-  .patch("/contact-messages/:id", requireAdmin, idParam, validate("json", z.object({ isRead: z.boolean() })), (c) =>
+  .patch("/contact-messages/:id", requirePermission("content.messages"), idParam, validate("json", z.object({ isRead: z.boolean() })), (c) =>
     c.json(
       contact.setContactMessageRead(getDb(), c.get("staff"), c.req.valid("param").id, c.req.valid("json").isRead, { ipAddress: requestIp(c) }),
       200,
     ),
   )
-  .delete("/contact-messages/:id", requireAdmin, idParam, (c) => {
+  .delete("/contact-messages/:id", requirePermission("content.messages"), idParam, (c) => {
     contact.deleteContactMessage(getDb(), c.get("staff"), c.req.valid("param").id, { ipAddress: requestIp(c) });
     return c.body(null, 204);
   })

@@ -29,6 +29,7 @@ import { TagPicker, type TagOption } from "./tag-picker";
 export interface EditorLookups {
   categories: CategoryTreeNode[];
   brands: { id: number; name: string }[];
+  sizeGuides: { id: number; name: string }[];
   tags: TagOption[];
   attributes: AttributeWithValues[];
 }
@@ -50,6 +51,7 @@ interface Values {
   slug: string;
   categoryId: string;
   brandId: string;
+  sizeGuideId: string;
   tagIds: number[];
   status: ProductStatus;
   isFeatured: boolean;
@@ -120,6 +122,7 @@ function initialValues(product: AdminProduct | undefined): Values {
     slug: product?.slug ?? "",
     categoryId: product ? String(product.categoryId) : "",
     brandId: product?.brandId ? String(product.brandId) : "none",
+    sizeGuideId: product?.sizeGuideId ? String(product.sizeGuideId) : "category",
     tagIds: product?.tags.map((t) => t.id) ?? [],
     status: product?.status ?? "draft",
     isFeatured: product?.isFeatured ?? false,
@@ -289,6 +292,7 @@ export function ProductEditor({
         slug: value.slug.trim() || undefined,
         categoryId: Number(value.categoryId),
         brandId: value.brandId === "none" ? null : Number(value.brandId),
+        sizeGuideId: value.sizeGuideId === "category" ? null : Number(value.sizeGuideId),
         tagIds: value.tagIds,
         status: value.status,
         isFeatured: value.isFeatured,
@@ -711,6 +715,32 @@ export function ProductEditor({
             <form.Field name="brandId">
               {(f) => <OptionSelect id="sel-brand" label="Brand" options={brandOptions} value={f.state.value} onValueChange={(v) => f.handleChange(v)} />}
             </form.Field>
+            <form.Subscribe selector={(st) => st.values.categoryId}>
+              {(categoryId) => {
+                // FR-A2.7: a product uses its category's guide (or the parent's) unless overridden here.
+                const parent = lookups.categories.find((p) => p.children.some((c) => String(c.id) === categoryId));
+                const cat = lookups.categories.flatMap((p) => [p, ...p.children]).find((c) => String(c.id) === categoryId);
+                const inheritedId = cat?.sizeGuideId ?? parent?.sizeGuideId ?? null;
+                const inherited = lookups.sizeGuides.find((g) => g.id === inheritedId);
+                return (
+                  <form.Field name="sizeGuideId">
+                    {(f) => (
+                      <OptionSelect
+                        id="sel-size-guide"
+                        label="Size guide"
+                        hint="Shoppers open it from Size guide on the product page."
+                        options={[
+                          { value: "category", label: inherited ? `Category's guide (${inherited.name})` : "Category's guide (none set)" },
+                          ...lookups.sizeGuides.map((g) => ({ value: String(g.id), label: g.name })),
+                        ]}
+                        value={f.state.value}
+                        onValueChange={(v) => f.handleChange(v || "category")}
+                      />
+                    )}
+                  </form.Field>
+                );
+              }}
+            </form.Subscribe>
             <form.Field name="tagIds">{(f) => <TagPicker tags={lookups.tags} value={f.state.value} onChange={f.handleChange} />}</form.Field>
           </Section>
 

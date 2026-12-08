@@ -1,12 +1,19 @@
 import { z } from "zod";
 import type { AttributeKind, ProductSpec } from "./catalog";
 import type { ImageSources } from "./images";
+import type { PublicSizeGuide } from "./size-guides";
 
 // Phase 4 storefront catalog, home banners, and home sections schemas & public DTOs.
 // Money is integer paisa (Rs. 1,499 = 149900); time is unix ms UTC.
 
 export const HOME_SECTION_KEYS = ["category_tiles", "featured", "new_arrivals", "on_sale"] as const;
 export type HomeSectionKey = (typeof HOME_SECTION_KEYS)[number];
+/** Sections that show products; only these can be hand-picked (FR-A5.2). */
+export const HOME_PRODUCT_SECTION_KEYS = ["featured", "new_arrivals", "on_sale"] as const satisfies readonly HomeSectionKey[];
+export const HOME_SECTION_MODES = ["auto", "manual"] as const;
+export type HomeSectionMode = (typeof HOME_SECTION_MODES)[number];
+export const isProductSection = (key: HomeSectionKey): boolean =>
+  (HOME_PRODUCT_SECTION_KEYS as readonly HomeSectionKey[]).includes(key);
 
 export const PRODUCT_SORT_OPTIONS = ["newest", "price_asc", "price_desc", "best_selling"] as const;
 export type ProductSortOption = (typeof PRODUCT_SORT_OPTIONS)[number];
@@ -59,6 +66,20 @@ export const homeSectionUpdateItemSchema = z.object({
   isActive: z.boolean(),
   sortOrder: z.number().int().min(0).max(100),
   itemLimit: z.number().int().min(4, "Show at least 4 items").max(24, "Show at most 24 items"),
+  mode: z.enum(HOME_SECTION_MODES).default("auto"),
+  /** Hand-picked products, in display order (used when mode is "manual"). */
+  productIds: z
+    .array(z.number().int().positive())
+    .max(24, "Pick at most 24 products")
+    .refine((ids) => new Set(ids).size === ids.length, "Each product can be picked only once")
+    .default([]),
+}).superRefine((s, ctx) => {
+  if (!isProductSection(s.key) && (s.mode !== "auto" || s.productIds.length > 0)) {
+    ctx.addIssue({ code: "custom", path: ["mode"], message: "This section can't have hand-picked products" });
+  }
+  if (s.mode === "manual" && s.productIds.length === 0) {
+    ctx.addIssue({ code: "custom", path: ["productIds"], message: "Pick at least one product, or switch to Automatic" });
+  }
 });
 
 export const homeSectionsUpdateSchema = z
@@ -363,7 +384,8 @@ export interface StorefrontProductDetail {
     message: string;
   };
   openParcelText: string;
-  sizeChartHref: string;
+  /** FR-4.3: the product's size guide, else its category's, else the parent's. */
+  sizeGuide: PublicSizeGuide | null;
   metaTitle: string | null;
   metaDescription: string | null;
 }

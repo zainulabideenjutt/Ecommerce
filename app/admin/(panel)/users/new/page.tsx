@@ -12,7 +12,7 @@ export default async function NewTeamMemberPage() {
   return (
     <>
       <BackBar href="/admin/users" label="Back to team" />
-      <PageHeader title="Add team member" description="Create an Admin or Staff account for the admin panel." />
+      <PageHeader title="Add team member" description="Create a sign-in for a staff member or another admin." />
       <AddTeamMemberForm />
     </>
   );

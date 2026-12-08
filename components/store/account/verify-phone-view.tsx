@@ -111,6 +111,7 @@ export function VerifyPhoneView({
       return;
     }
 
+    let navigating = false;
     setPending(true);
     try {
       const res = await fetch("/api/auth/phone-otp/verify", {
@@ -133,12 +134,13 @@ export function VerifyPhoneView({
       await authClient.getSession({ fetchOptions: { cache: "no-store" } });
       await syncGuestWishlistAfterAuth(queryClient);
       toast.success(t("auth.otp.verified"));
+      navigating = true;
       router.replace(nextUrl);
       router.refresh();
     } catch {
       setError(t("orders.ui.error.network"));
     } finally {
-      setPending(false);
+      if (!navigating) setPending(false);
     }
   };
 

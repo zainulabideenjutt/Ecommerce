@@ -11,7 +11,9 @@ export const routes = {
   cart: "/cart",
   account: "/account",
   trackOrder: "/orders/track",
+  /** Guest orders saved on this device. Signed-in customers use `accountOrders` (see MyOrdersLink). */
   recentOrders: "/orders/recent",
+  accountOrders: "/account/orders",
   checkout: "/checkout",
   contact: "/contact",
   faqs: "/faqs",

@@ -1,3 +1,4 @@
+import { can } from "@/shared/permissions";
 import type { Metadata } from "next";
 import CircleCheck from "lucide-react/icons/circle-check";
 import MessageCircle from "lucide-react/icons/message-circle";
@@ -5,7 +6,7 @@ import Phone from "lucide-react/icons/phone";
 import Search from "lucide-react/icons/search";
 import ShieldX from "lucide-react/icons/shield-x";
 import Link from "next/link";
-import { PageHeader } from "@/components/admin/admin-shell";
+import { PageHeader, NoAccess } from "@/components/admin/admin-shell";
 import { CancelOrderButton, ConfirmOrderButton } from "@/components/admin/orders/order-actions";
 import { paymentMethodText, whatsappHref } from "@/components/admin/orders/order-text";
 import { QueueTabs } from "@/components/admin/orders/queue-tabs";
@@ -27,7 +28,8 @@ export const metadata: Metadata = { title: "Pending confirmation" };
 
 // FR-C.1: COD orders waiting for a call or WhatsApp confirmation, oldest first.
 export default async function PendingOrdersPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  await requireStaffPage();
+  const staff = await requireStaffPage();
+  if (!can(staff, "orders.view")) return <NoAccess />;
   const raw = await searchParams;
   const parsed = adminOrderListQuerySchema.safeParse({ queue: "pending", page: raw.page, q: raw.q || undefined });
   const query = parsed.success ? parsed.data : adminOrderListQuerySchema.parse({ queue: "pending" });

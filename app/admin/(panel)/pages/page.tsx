@@ -1,3 +1,4 @@
+import { can } from "@/shared/permissions";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Plus from "lucide-react/icons/plus";
@@ -14,7 +15,7 @@ export const metadata: Metadata = { title: t("content.ui.pages.title") };
 // FR-11.1: policy and info pages shown in the footer and at checkout.
 export default async function PagesPage() {
   const staff = await requireStaffPage();
-  if (staff.role !== "admin") return <NoAccess />;
+  if (!can(staff, "content.pages")) return <NoAccess />;
   return (
     <>
       <PageHeader

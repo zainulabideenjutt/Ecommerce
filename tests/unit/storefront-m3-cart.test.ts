@@ -168,7 +168,7 @@ describe("D6 cart quote coupon & pre-coupon free-delivery threshold", () => {
 
     createAdminCoupon(
       db,
-      { id: actor.id, name: actor.name, email: "admin@zainwear.test", role: "admin" },
+      { id: actor.id, name: actor.name, email: "admin@zainwear.test", role: "admin", permissions: [] },
       couponInputSchema.parse({
         code: "WINTER1000",
         type: "fixed",

@@ -1,9 +1,11 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import { hash, verify } from "@node-rs/argon2";
 import { betterAuth } from "better-auth";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { admin, phoneNumber } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
 import { normalizePkMobile } from "@/shared/phone";
+import { TEAM_PROFILE_MESSAGE } from "@/shared/staff-profile";
 import { isPlaceholderEmail } from "@/shared/placeholder-email";
 import { getDb, type DB } from "../db/client";
 import * as schema from "../db/schema";
@@ -22,6 +24,9 @@ export function googleCredentials(): { clientId: string; clientSecret: string } 
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
   return clientId && clientSecret ? { clientId, clientSecret } : null;
 }
+
+// Self-service account endpoints team accounts may not use (see hooks.before below).
+const TEAM_BLOCKED_PATHS = new Set(["/update-user", "/change-email", "/change-password", "/set-password", "/delete-user"]);
 
 // Better Auth (www.better-auth.com/docs): email + password, phoneNumber (WhatsApp OTP),
 // admin plugin roles, argon2id password hashes (NFR-6), login rate limit stored in SQLite (NFR-7).
@@ -63,6 +68,17 @@ export function createAuth(db: DB) {
     session: {
       expiresIn: 60 * 60 * 24 * 7,
       updateAge: 60 * 60 * 24,
+    },
+    // FR-A8.4: team accounts (admin/staff) change their own details only through
+    // /api/admin/profile, where the rules are checked and every change is logged.
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        if (!TEAM_BLOCKED_PATHS.has(ctx.path)) return;
+        const current = await getSessionFromCtx(ctx).catch(() => null);
+        if (current && isStaffRole(current.user.role as string | undefined)) {
+          throw new APIError("FORBIDDEN", { message: TEAM_PROFILE_MESSAGE });
+        }
+      }),
     },
     databaseHooks: {
       user: {

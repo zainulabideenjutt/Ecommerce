@@ -190,7 +190,8 @@ describe("team members (create, role, disable)", () => {
     expect((await signInRequest("staff@zainwear.test")).status).toBe(200);
 
     const actions = getDb().select().from(activityLog).all().map((r) => r.action).filter((a) => a !== "auth.sign_in");
-    expect(actions).toEqual(["user.role_change", "user.role_change", "user.disable", "user.enable"]);
+    // Back to Staff gives the default permissions (FR-A8.3), which is logged too.
+    expect(actions).toEqual(["user.role_change", "user.role_change", "user.permissions_change", "user.disable", "user.enable"]);
   });
 
   it("a disabled staff member's existing session stops working", async () => {
@@ -294,7 +295,7 @@ describe("activity log endpoint", () => {
       );
     }
     const body = await (await app.request("/api/admin/activity", authed(cookie))).json();
-    expect(body.total).toBe(4); // 1 sign-in + 3 user.create
+    expect(body.total).toBe(7); // 1 sign-in + 3 user.create + 3 default permission grants
     const creates = body.items.filter((i: { action: string }) => i.action === "user.create");
     expect(creates.map((i: { meta: { email: string } }) => i.meta.email)).toEqual([
       "s3@zainwear.test",

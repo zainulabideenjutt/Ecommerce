@@ -1,4 +1,3 @@
-import { PageShellSkeleton } from "@/components/store/orders/order-parts";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export function AuthCardSkeleton() {
@@ -21,29 +20,18 @@ export function AuthCardSkeleton() {
   );
 }
 
-function AccountShellSkeleton({ children }: { children: React.ReactNode }) {
+// Section skeletons fill only the content column: the account layout keeps the real sidebar on screen.
+function SectionSkeleton({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:py-10" aria-hidden>
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-10">
-        <div className="flex gap-2 overflow-hidden lg:hidden">
-          {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-11 w-28 shrink-0 rounded-full" />
-          ))}
-        </div>
-        <div className="hidden lg:col-span-3 lg:flex lg:flex-col lg:gap-2 lg:rounded-xl lg:border lg:bg-surface lg:p-3">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <Skeleton key={i} className="h-10 w-full rounded-lg" />
-          ))}
-        </div>
-        <div className="flex flex-col gap-6 lg:col-span-9">{children}</div>
-      </div>
+    <div className="flex flex-col gap-6" aria-hidden>
+      {children}
     </div>
   );
 }
 
 export function DashboardSkeleton() {
   return (
-    <AccountShellSkeleton>
+    <SectionSkeleton>
       <div className="flex flex-col gap-2">
         <Skeleton className="h-8 w-64" />
         <Skeleton className="h-4 w-48" />
@@ -58,29 +46,42 @@ export function DashboardSkeleton() {
         <Skeleton className="h-72 w-full rounded-xl" />
         <Skeleton className="h-72 w-full rounded-xl" />
       </div>
-    </AccountShellSkeleton>
+    </SectionSkeleton>
   );
 }
 
 export function OrdersListSkeleton() {
   return (
-    <AccountShellSkeleton>
+    <SectionSkeleton>
       <div className="flex flex-col gap-2">
         <Skeleton className="h-8 w-44" />
-        <Skeleton className="h-4 w-72" />
+        <Skeleton className="h-4 w-72 max-w-full" />
+      </div>
+      <div className="flex min-w-0 flex-col gap-4">
+        {/* Search and selects, status tabs, then (below lg) Filters and sort */}
+        <Skeleton className="h-11 w-full rounded-lg lg:order-2 lg:h-[4.25rem] lg:rounded-xl" />
+        <div className="flex gap-2 overflow-hidden py-1 lg:order-1">
+          {["w-20", "w-44", "w-32", "w-28", "w-28"].map((width, i) => (
+            <Skeleton key={i} className={`h-11 shrink-0 rounded-full lg:h-9 ${width}`} />
+          ))}
+        </div>
+        <div className="flex justify-between gap-3 lg:hidden">
+          <Skeleton className="h-11 w-28 rounded-lg" />
+          <Skeleton className="h-11 w-36 rounded-lg" />
+        </div>
       </div>
       <div className="flex flex-col gap-3">
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-20 w-full rounded-xl" />
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} className="h-52 w-full rounded-xl lg:h-20" />
         ))}
       </div>
-    </AccountShellSkeleton>
+    </SectionSkeleton>
   );
 }
 
 export function AddressesSkeleton() {
   return (
-    <AccountShellSkeleton>
+    <SectionSkeleton>
       <div className="flex items-center justify-between gap-3">
         <div className="flex flex-col gap-2">
           <Skeleton className="h-8 w-48" />
@@ -93,15 +94,31 @@ export function AddressesSkeleton() {
           <Skeleton key={i} className="h-44 w-full rounded-xl" />
         ))}
       </div>
-    </AccountShellSkeleton>
+    </SectionSkeleton>
+  );
+}
+
+export function ProfileSkeleton() {
+  return (
+    <SectionSkeleton>
+      <Skeleton className="h-7 w-48" />
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <Skeleton className="h-80 w-full rounded-xl" />
+        <Skeleton className="h-80 w-full rounded-xl" />
+      </div>
+    </SectionSkeleton>
   );
 }
 
 export function WishlistSkeleton() {
   return (
-    <PageShellSkeleton>
+    <div
+      aria-hidden
+      className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-12 lg:py-8 in-data-account-content:m-0 in-data-account-content:max-w-none in-data-account-content:p-0"
+    >
+      <Skeleton className="h-8 w-56 sm:h-9" />
       <Skeleton className="h-14 w-full rounded-xl" />
-      <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4 lg:gap-y-10">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4 lg:gap-y-10 in-data-account-content:lg:grid-cols-3">
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className="flex flex-col gap-3">
             <Skeleton className="aspect-[4/5] w-full rounded-xl" />
@@ -112,6 +129,6 @@ export function WishlistSkeleton() {
           </div>
         ))}
       </div>
-    </PageShellSkeleton>
+    </div>
   );
 }

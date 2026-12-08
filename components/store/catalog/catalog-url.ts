@@ -89,6 +89,65 @@ export interface ActiveCatalogFilters {
   featured?: boolean;
 }
 
+/** What a product listing (`/shop`, `/[category]`) shows: its filters, sub-category and sort. */
+export interface CatalogListingParams extends ActiveCatalogFilters {
+  /** `/shop` only; a category page's own slug is not repeated here. */
+  category?: string;
+  sort: ProductSortOption;
+}
+
+/** What `/search` shows: the query, its filters and sort. */
+export interface SearchListingParams extends ActiveCatalogFilters {
+  q: string;
+  category?: string;
+  sort: SearchSortOption;
+}
+
+/** `URLSearchParams` (e.g. from `useSearchParams()`) in the shape the query parsers take. */
+export function toRawSearchParams(searchParams: URLSearchParams): RawSearchParams {
+  const raw: RawSearchParams = {};
+  for (const key of new Set(searchParams.keys())) {
+    const values = searchParams.getAll(key);
+    raw[key] = values.length > 1 ? values : values[0];
+  }
+  return raw;
+}
+
+/** Listing params from a parsed query. Server pages and the client both use this, so they agree. */
+export function toCatalogListingParams(
+  query: StorefrontProductQuery,
+  fixedCategorySlug?: string,
+): CatalogListingParams {
+  return {
+    category: fixedCategorySlug ? undefined : query.category,
+    brand: query.brand ?? [],
+    size: query.size ?? [],
+    color: query.color ?? [],
+    min: query.min ?? query.minPrice,
+    max: query.max ?? query.maxPrice,
+    inStock: Boolean(query.inStock),
+    onSale: Boolean(query.onSale),
+    featured: Boolean(query.featured),
+    sort: query.sort,
+  };
+}
+
+/** Search params from a parsed query (see `toCatalogListingParams`). */
+export function toSearchListingParams(query: StorefrontSearchQuery): SearchListingParams {
+  return {
+    q: query.q,
+    category: query.category,
+    brand: query.brand ?? [],
+    size: query.size ?? [],
+    color: query.color ?? [],
+    min: query.min ?? query.minPrice,
+    max: query.max ?? query.maxPrice,
+    inStock: Boolean(query.inStock),
+    onSale: Boolean(query.onSale),
+    sort: query.sort,
+  };
+}
+
 export function toggleSlug(list: string[], slug: string): string[] {
   return list.includes(slug) ? list.filter((s) => s !== slug) : [...list, slug];
 }

@@ -14,10 +14,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { FieldGroup } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { DEFAULT_STAFF_PERMISSIONS, type Permission } from "@/shared/permissions";
 import { createStaffUserSchema, editStaffUserFormSchema, type StaffUserRow } from "@/shared/team";
+import { PermissionsCard } from "./team-permissions";
 
 const roleOptions = [
-  { value: "staff", label: "Staff: processes orders" },
+  { value: "staff", label: "Staff: limited access" },
   { value: "admin", label: "Admin: full access" },
 ];
 
@@ -56,6 +58,8 @@ export function AddTeamMemberForm() {
   const router = useRouter();
   const [serverErrors, setServerErrors] = useState<ServerErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
+  // FR-A8.3: new staff start with the default permissions; the admin can change them here.
+  const [permissions, setPermissions] = useState<Permission[]>([...DEFAULT_STAFF_PERMISSIONS]);
 
   const form = useForm({
     defaultValues: { name: "", email: "", password: "", role: "staff" as "staff" | "admin" },
@@ -66,7 +70,7 @@ export function AddTeamMemberForm() {
       const res = await fetch("/api/admin/users", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(value),
+        body: JSON.stringify(value.role === "staff" ? { ...value, permissions } : value),
       });
       if (!res.ok) {
         const body = (await res.json().catch(() => null)) as { error?: { message?: string; fields?: ServerErrors } } | null;
@@ -140,7 +144,6 @@ export function AddTeamMemberForm() {
                     options={roleOptions}
                     value={field.state.value}
                     onValueChange={(v) => field.handleChange(v as "staff" | "admin")}
-                    hint="Staff can't see settings, reports or the team."
                   />
                 )}
               </form.Field>
@@ -149,10 +152,14 @@ export function AddTeamMemberForm() {
         </CardContent>
       </Card>
 
+      <form.Subscribe selector={(s) => s.values.role}>
+        {(role) => <PermissionsCard role={role} value={permissions} onChange={setPermissions} />}
+      </form.Subscribe>
+
       <div className="sticky bottom-0 z-20 -mx-4 bg-card shadow-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:bottom-4 md:mx-0 md:rounded-xl">
         <div className="flex items-center justify-between gap-3">
           <p role={formError ? "alert" : undefined} className={formError ? "text-sm text-destructive" : "hidden text-sm text-muted-foreground sm:block"}>
-            {formError ?? "You can edit their email, password or role any time later."}
+            {formError ?? "You can change their access any time later."}
           </p>
           <div className="ms-auto flex items-center gap-2">
             <Button type="button" variant="outline" asChild>
@@ -178,6 +185,9 @@ export function EditTeamMemberForm({ member, isSelf }: { member: StaffUserRow; i
   const [serverErrors, setServerErrors] = useState<ServerErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [disabled, setDisabled] = useState(member.disabled);
+  const [permissions, setPermissions] = useState<Permission[]>(
+    member.role === "staff" ? member.permissions : [...DEFAULT_STAFF_PERMISSIONS],
+  );
 
   const form = useForm({
     defaultValues: { name: member.name, email: member.email, password: "", role: member.role },
@@ -185,12 +195,22 @@ export function EditTeamMemberForm({ member, isSelf }: { member: StaffUserRow; i
     onSubmit: async ({ value }) => {
       setServerErrors({});
       setFormError(null);
-      const payload: { name?: string; email?: string; password?: string; role?: "admin" | "staff"; disabled?: boolean } = {};
+      const payload: {
+        name?: string;
+        email?: string;
+        password?: string;
+        role?: "admin" | "staff";
+        disabled?: boolean;
+        permissions?: Permission[];
+      } = {};
       if (value.name.trim() !== member.name) payload.name = value.name.trim();
       if (value.email.trim().toLowerCase() !== member.email) payload.email = value.email.trim().toLowerCase();
       if (value.password.length > 0) payload.password = value.password;
       if (!isSelf && value.role !== member.role) payload.role = value.role;
       if (!isSelf && disabled !== member.disabled) payload.disabled = disabled;
+      const permissionsChanged =
+        member.role !== "staff" || permissions.join(",") !== member.permissions.join(",");
+      if (!isSelf && value.role === "staff" && permissionsChanged) payload.permissions = permissions;
 
       if (Object.keys(payload).length === 0) {
         router.push("/admin/users");
@@ -212,7 +232,9 @@ export function EditTeamMemberForm({ member, isSelf }: { member: StaffUserRow; i
         description:
           !isSelf && (payload.email || payload.password)
             ? `${value.name.trim()} will need to sign in again with the updated details.`
-            : undefined,
+            : payload.permissions
+              ? "Their new access applies straight away."
+              : undefined,
       });
       router.push("/admin/users");
       router.refresh();
@@ -302,6 +324,18 @@ export function EditTeamMemberForm({ member, isSelf }: { member: StaffUserRow; i
           </FieldGroup>
         </CardContent>
       </Card>
+
+      <form.Subscribe selector={(s) => s.values.role}>
+        {(role) => (
+          <PermissionsCard
+            role={role}
+            value={permissions}
+            onChange={setPermissions}
+            firstName={member.name.split(" ")[0]}
+            readOnlyNote={isSelf ? "You have full access as an admin. Your own access can't be changed." : undefined}
+          />
+        )}
+      </form.Subscribe>
 
       <div className="sticky bottom-0 z-20 -mx-4 bg-card shadow-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:bottom-4 md:mx-0 md:rounded-xl">
         <div className="flex items-center justify-between gap-3">

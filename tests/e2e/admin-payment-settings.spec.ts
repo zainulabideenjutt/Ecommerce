@@ -76,7 +76,7 @@ test.describe("Admin Payment Settings (AES-256-GCM) & Global Delivery/Checkout R
       try {
         await page.goto("/admin/settings/payments");
         await page.waitForLoadState("networkidle");
-        await expect(page.getByRole("heading", { level: 1, name: "Payments & Coupons" })).toBeVisible();
+        await expect(page.getByRole("heading", { level: 2, name: "Payments & Coupons" })).toBeVisible();
         await expect(page.getByText(/AES-256-GCM/i).first()).toBeVisible();
         // D8 compliance: zero card/Stripe/bank transfer fields
         await expect(page.locator("body")).not.toContainText(/Stripe|Credit card|Bank transfer/i);

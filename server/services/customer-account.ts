@@ -1,14 +1,17 @@
-import { and, count, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, exists, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { t } from "@/i18n";
-import type {
-  AddressDTO,
-  AddressInput,
-  AddressUpdateInput,
-  ChangePasswordInput,
-  CustomerOrdersQuery,
-  CustomerOrdersResult,
-  CustomerProfileDTO,
-  UpdateProfileInput,
+import {
+  CUSTOMER_ORDER_GROUPS,
+  CUSTOMER_ORDER_GROUP_STATUSES,
+  type CustomerOrderPeriod,
+  type AddressDTO,
+  type AddressInput,
+  type AddressUpdateInput,
+  type ChangePasswordInput,
+  type CustomerOrdersQuery,
+  type CustomerOrdersResult,
+  type CustomerProfileDTO,
+  type UpdateProfileInput,
 } from "@/shared/account";
 import { CUSTOMER_CANCELLABLE } from "@/shared/orders";
 import { isPlaceholderEmail, visibleEmail } from "@/shared/placeholder-email";
@@ -269,29 +272,72 @@ export function deleteCustomerAddress(db: DB, userId: string, addressId: number)
   if (!deleted) throw notFound();
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Pakistan is UTC+5 all year. */
+const PKT_OFFSET_MS = 5 * 60 * 60 * 1000;
+
+function periodStart(period: CustomerOrderPeriod, now: number): number {
+  if (period === "30d") return now - 30 * DAY_MS;
+  if (period === "6m") return now - 183 * DAY_MS;
+  return Date.UTC(new Date(now + PKT_OFFSET_MS).getUTCFullYear(), 0, 1) - PKT_OFFSET_MS;
+}
+
+function orderSearchWhere(db: Conn, text: string) {
+  const pattern = `%${text.replace(/^#/, "").replace(/[%_\\]/g, (m) => `\\${m}`)}%`;
+  return or(
+    sql`${orders.orderNumber} like ${pattern} escape '\\'`,
+    exists(
+      db
+        .select({ one: sql`1` })
+        .from(orderItems)
+        .where(and(eq(orderItems.orderId, orders.id), sql`${orderItems.productName} like ${pattern} escape '\\'`)),
+    ),
+  );
+}
+
 export function listCustomerOrders(
   db: Conn,
   authUser: Pick<AuthenticatedUser, "id" | "phoneNumber" | "phoneNumberVerified">,
   query: CustomerOrdersQuery,
+  now = Date.now(),
 ): CustomerOrdersResult {
-  const where = customerOrderWhere(authUser.id, authUser.phoneNumber, authUser.phoneNumberVerified);
-  const total = db.select({ n: count() }).from(orders).where(where).get()?.n ?? 0;
-  if (total === 0) {
-    return { orders: [], total: 0, page: query.page, pageSize: query.pageSize };
+  const owner = customerOrderWhere(authUser.id, authUser.phoneNumber, authUser.phoneNumberVerified);
+  const allCount = db.select({ n: count() }).from(orders).where(owner).get()?.n ?? 0;
+  // Everything except the status tab, so each tab can show how many it would list.
+  const base = and(
+    owner,
+    query.q ? orderSearchWhere(db, query.q) : undefined,
+    query.period ? gte(orders.createdAt, periodStart(query.period, now)) : undefined,
+    query.payment ? eq(orders.paymentMethod, query.payment) : undefined,
+  );
+  const byStatus = new Map(
+    db
+      .select({ status: orders.status, n: count() })
+      .from(orders)
+      .where(base)
+      .groupBy(orders.status)
+      .all()
+      .map((r) => [r.status, r.n]),
+  );
+  const counts = { all: [...byStatus.values()].reduce((a, b) => a + b, 0) } as CustomerOrdersResult["counts"];
+  for (const group of CUSTOMER_ORDER_GROUPS) {
+    counts[group] = CUSTOMER_ORDER_GROUP_STATUSES[group].reduce((n, status) => n + (byStatus.get(status) ?? 0), 0);
   }
+  const total = query.status ? counts[query.status] : counts.all;
+  const meta = { total, page: query.page, pageSize: query.pageSize, allCount, counts };
+  if (total === 0) return { orders: [], ...meta };
 
+  const direction = query.sort === "oldest" ? asc : desc;
   const rows = db
     .select()
     .from(orders)
-    .where(where)
-    .orderBy(desc(orders.createdAt), desc(orders.id))
+    .where(and(base, query.status ? inArray(orders.status, [...CUSTOMER_ORDER_GROUP_STATUSES[query.status]]) : undefined))
+    .orderBy(direction(orders.createdAt), direction(orders.id))
     .limit(query.pageSize)
     .offset((query.page - 1) * query.pageSize)
     .all();
 
-  if (rows.length === 0) {
-    return { orders: [], total, page: query.page, pageSize: query.pageSize };
-  }
+  if (rows.length === 0) return { orders: [], ...meta };
 
   const items = db
     .select()
@@ -322,9 +368,7 @@ export function listCustomerOrders(
         createdAt: o.createdAt,
       };
     }),
-    total,
-    page: query.page,
-    pageSize: query.pageSize,
+    ...meta,
   };
 }
 
