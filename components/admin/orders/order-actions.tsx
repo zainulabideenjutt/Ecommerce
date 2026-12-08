@@ -301,9 +301,9 @@ export function BlacklistNumberButton({ phone }: { phone: string }) {
             </FormField>
             <Button
               type="submit"
-              variant="destructive"
+              variant="danger"
               disabled={busy}
-              className="w-full bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              className="w-full"
             >
               {busy ? <Spinner /> : null}
               {t("adminOrders.ui.blacklist.submit")}

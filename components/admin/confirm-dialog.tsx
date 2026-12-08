@@ -79,8 +79,7 @@ export function ConfirmDialog({
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>{cancelLabel}</AlertDialogCancel>
           <Button
-            variant={danger ? "destructive" : "default"}
-            className={danger ? "bg-destructive text-destructive-foreground hover:bg-destructive/90" : undefined}
+            variant={danger ? "danger" : "default"}
             disabled={pending}
             onClick={() => void confirm()}
           >

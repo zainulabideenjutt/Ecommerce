@@ -98,7 +98,7 @@ function RowActions({ guide }: { guide: SizeGuideSummary }) {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
-            <Button variant="destructive" disabled={busy} onClick={() => void confirmDelete()}>
+            <Button variant="danger" disabled={busy} onClick={() => void confirmDelete()}>
               {busy ? <Spinner /> : null}
               {busy ? "Deleting…" : "Delete size guide"}
             </Button>

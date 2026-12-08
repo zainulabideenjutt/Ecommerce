@@ -225,8 +225,7 @@ function ProductRowActions({ item }: { item: Item }) {
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
             <Button
-              variant="destructive"
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              variant="danger"
               disabled={busy}
               onClick={() => void confirmDelete()}
             >
