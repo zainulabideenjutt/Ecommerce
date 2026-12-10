@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/breadcrumb";
 import { t } from "@/i18n";
 import { getDb } from "@/server/db/client";
+import { shareMetadata } from "@/server/services/seo";
 import {
   getStorefrontFacets,
   listPublicCategories,
@@ -24,10 +25,11 @@ type ShopPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-export const metadata: Metadata = {
-  title: t("catalog.shop.title"),
-  description: t("catalog.shop.metaDescription"),
-};
+export function generateMetadata(): Metadata {
+  const title = t("catalog.shop.title");
+  const description = t("catalog.shop.metaDescription");
+  return { title, description, ...shareMetadata(getDb(), { title, description, path: "/shop" }) };
+}
 
 export default async function ShopPage({ searchParams }: ShopPageProps) {
   const rawSearchParams = await searchParams;

@@ -12,7 +12,9 @@ import {
 } from "@/components/ui/breadcrumb";
 import { t } from "@/i18n";
 import { getDb } from "@/server/db/client";
+import { largestImage, plainExcerpt, shareMetadata } from "@/server/services/seo";
 import { getRelatedProducts, getStorefrontProductDetail } from "@/server/services/storefront-catalog";
+import { paisaToRupees } from "@/shared/money";
 
 export const dynamic = "force-dynamic";
 
@@ -22,11 +24,29 @@ type ProductPageProps = {
 
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
   const { product: productSlug } = await params;
-  const product = getStorefrontProductDetail(getDb(), productSlug);
+  const db = getDb();
+  const product = getStorefrontProductDetail(db, productSlug);
   if (!product) notFound();
+  const title = product.metaTitle || product.name;
+  const description = product.metaDescription || plainExcerpt(product.descriptionHtml) || t("store.tagline");
+  const cover = product.images[0];
   return {
-    title: product.metaTitle || product.name,
-    description: product.metaDescription || t("store.tagline"),
+    title,
+    description,
+    // Canonical is the product's own category, whichever category URL was opened (NFR-10).
+    ...shareMetadata(db, {
+      title,
+      description,
+      path: `/${product.category.slug}/${product.slug}`,
+      image: largestImage(cover),
+      imageAlt: cover?.alt ?? product.name,
+    }),
+    // Facebook / WhatsApp product price tags.
+    other: {
+      "product:price:amount": paisaToRupees(product.effectivePrice).toFixed(2),
+      "product:price:currency": "PKR",
+      "product:availability": product.inStock ? "in stock" : "out of stock",
+    },
   };
 }
 

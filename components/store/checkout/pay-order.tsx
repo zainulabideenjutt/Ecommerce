@@ -10,6 +10,7 @@ import Lock from "lucide-react/icons/lock";
 import PackageX from "lucide-react/icons/package-x";
 import X from "lucide-react/icons/x";
 import { toast } from "sonner";
+import { trackPurchase } from "@/client/analytics";
 import { StoreApiError } from "@/client/orders-api";
 import { getOrderToken } from "@/client/orders-storage";
 import { ConfirmDialog } from "@/components/admin/confirm-dialog";
@@ -81,7 +82,10 @@ export function PayOrderPage({ orderNumber }: { orderNumber: string }) {
     setToken(saved);
     const controller = new AbortController();
     fetchPaymentPage(orderNumber, saved, controller.signal)
-      .then((data) => setState({ status: "ready", data }))
+      .then((data) => {
+        setState({ status: "ready", data });
+        trackPurchase(data.order); // NFR-11: only once paid (or switched to COD); once per order
+      })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         if (error instanceof StoreApiError && error.status === 404) setState({ status: "notFound" });

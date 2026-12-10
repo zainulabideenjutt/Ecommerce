@@ -5,19 +5,19 @@ import { StorePageShell } from "@/components/store/orders/order-parts";
 import { t } from "@/i18n";
 import { getDb } from "@/server/db/client";
 import { findPublicPage } from "@/server/services/pages";
+import { plainExcerpt, shareMetadata } from "@/server/services/seo";
 import { formatDate } from "@/shared/format";
 
 type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const page = findPublicPage(getDb(), (await params).slug);
+  const db = getDb();
+  const page = findPublicPage(db, (await params).slug);
   // notFound() here (before streaming starts) keeps a real 404 status despite loading.tsx.
   if (!page) notFound();
-  return {
-    title: page.metaTitle || page.title,
-    description: page.metaDescription || undefined,
-    alternates: { canonical: `/pages/${page.slug}` },
-  };
+  const title = page.metaTitle || page.title;
+  const description = page.metaDescription || plainExcerpt(page.bodyHtml) || undefined;
+  return { title, description, ...shareMetadata(db, { title, description, path: `/pages/${page.slug}` }) };
 }
 
 // FR-11.1: About us, policies and any other page written in admin.

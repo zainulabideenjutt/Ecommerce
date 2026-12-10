@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { AdminOrderRow } from "./admin-orders";
+import { ga4IdSchema, metaPixelIdSchema } from "./analytics";
 import { pkMobileSchema } from "./phone";
 
 // Phase 9 contract: dashboard, static pages, FAQs, contact messages, store + delivery settings.
@@ -142,6 +143,9 @@ export interface StoreSettings {
   tiktok: string | null;
   youtube: string | null;
   currencyFormat: CurrencyFormat;
+  /** NFR-11: Google Analytics 4 measurement ID (G-…) and Meta Pixel ID. */
+  ga4Id: string | null;
+  metaPixelId: string | null;
 }
 export const storeSettingsPatchSchema = z
   .object({
@@ -156,6 +160,8 @@ export const storeSettingsPatchSchema = z
     tiktok: z.url("Enter a full link starting with https://").nullable(),
     youtube: z.url("Enter a full link starting with https://").nullable(),
     currencyFormat: z.enum(CURRENCY_FORMATS),
+    ga4Id: ga4IdSchema.nullable(),
+    metaPixelId: metaPixelIdSchema.nullable(),
   })
   .partial();
 export type StoreSettingsPatch = z.input<typeof storeSettingsPatchSchema>;

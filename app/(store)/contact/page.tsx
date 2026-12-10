@@ -8,14 +8,15 @@ import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
 import { getDb } from "@/server/db/client";
+import { shareMetadata } from "@/server/services/seo";
 import { getPublicStoreConfig } from "@/server/services/store-config";
 import { displayPhone, telHref } from "@/shared/phone";
 
-export const metadata: Metadata = {
-  title: t("nav.contactUs"),
-  description: t("content.ui.store.contactDescription"),
-  alternates: { canonical: "/contact" },
-};
+export function generateMetadata(): Metadata {
+  const title = t("nav.contactUs");
+  const description = t("content.ui.store.contactDescription");
+  return { title, description, ...shareMetadata(getDb(), { title, description, path: "/contact" }) };
+}
 
 const rowClass = "flex min-h-11 items-center gap-3 text-sm underline-offset-4 hover:underline";
 

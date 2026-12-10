@@ -16,6 +16,7 @@ import ShoppingBag from "lucide-react/icons/shopping-bag";
 import Star from "lucide-react/icons/star";
 import Truck from "lucide-react/icons/truck";
 import { toast } from "sonner";
+import { trackViewItem } from "@/client/analytics";
 import { openCartDrawer } from "@/client/cart-drawer";
 import { addCartItem, getCartItemQuantity } from "@/client/cart-store";
 import { useWishlist } from "@/client/wishlist-store";
@@ -35,6 +36,7 @@ import { formatPKR } from "@/shared/money";
 import type {
   StorefrontProductCard,
   StorefrontProductDetail,
+  StorefrontProductVariant,
 } from "@/shared/storefront";
 import { ProductGallery } from "./product-gallery";
 import { SizeGuideSheet } from "./size-guide-sheet";
@@ -103,6 +105,11 @@ export function ProductDetail({ product, related }: ProductDetailProps) {
     }
   }, [product.slug]);
 
+  // NFR-11: one view_item / ViewContent per product opened.
+  React.useEffect(() => {
+    trackViewItem({ id: product.id, name: product.name, price: product.effectivePrice, category: product.category.name });
+  }, [product.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   React.useEffect(() => {
     const node = mainCtaRef.current;
     if (!node || typeof IntersectionObserver === "undefined") return;
@@ -119,6 +126,13 @@ export function ProductDetail({ product, related }: ProductDetailProps) {
   }, [product.variants, selectedVariantId, initialVariant]);
 
   const effectivePrice = selectedVariant ? selectedVariant.effectivePrice : product.effectivePrice;
+  const trackItem = (v: StorefrontProductVariant) => ({
+    id: product.id,
+    name: product.name,
+    price: v.effectivePrice,
+    category: product.category.name,
+    variant: v.options.map((o) => o.value).join(" / ") || undefined,
+  });
   const listPrice = selectedVariant ? selectedVariant.listPrice : product.listPrice;
   const onSale = selectedVariant ? selectedVariant.onSale : product.onSale;
   // Display only: the "Save N%" pill next to the struck price.
@@ -178,7 +192,7 @@ export function ProductDetail({ product, related }: ProductDetailProps) {
       toast.warning(t("cart.toast.maxInBag", { count: availableStock }));
       return;
     }
-    const result = addCartItem(selectedVariant.id, clampedQty, availableStock);
+    const result = addCartItem(selectedVariant.id, clampedQty, availableStock, trackItem(selectedVariant));
     if (result.addedQuantity === 0) {
       toast.warning(t("cart.toast.maxInBag", { count: availableStock }));
       return;
@@ -206,7 +220,7 @@ export function ProductDetail({ product, related }: ProductDetailProps) {
 
   const handleBuyNow = () => {
     if (outOfStock || !selectedVariant) return;
-    addCartItem(selectedVariant.id, clampedQty, availableStock);
+    addCartItem(selectedVariant.id, clampedQty, availableStock, trackItem(selectedVariant));
     router.push("/checkout"); // FR-4.4: Buy now skips the bag
   };
 

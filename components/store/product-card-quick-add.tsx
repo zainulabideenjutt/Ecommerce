@@ -10,6 +10,7 @@ import { ProductQuickView } from "@/components/store/product-quick-view";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
+import type { AnalyticsItem } from "@/shared/analytics";
 import type { StorefrontQuickAdd } from "@/shared/storefront";
 
 // Spec v2 quick add. Mouse/trackpad (pointer: fine): the bar slides up while the card is hovered.
@@ -21,10 +22,13 @@ export function ProductCardQuickAdd({
   productName,
   slug,
   quickAdd,
+  track,
 }: {
   productName: string;
   slug: string;
   quickAdd: StorefrontQuickAdd;
+  /** Display data for the add-to-cart analytics event (NFR-11). */
+  track?: Omit<AnalyticsItem, "quantity">;
 }) {
   const [open, setOpen] = React.useState(false);
   const [quickViewOpen, setQuickViewOpen] = React.useState(false);
@@ -48,7 +52,8 @@ export function ProductCardQuickAdd({
   }, [open]);
 
   const add = (variantId: number, stock: number) => {
-    const result = addCartItem(variantId, 1, stock);
+    const label = quickAdd.kind === "options" ? quickAdd.options.find((o) => o.variantId === variantId)?.label : undefined;
+    const result = addCartItem(variantId, 1, stock, track ? { ...track, variant: label } : undefined);
     setOpen(false);
     if (result.addedQuantity === 0) {
       toast.info(t("cart.toast.maxInBag", { count: stock }));

@@ -1,5 +1,7 @@
 "use client";
 
+import { trackAddToCart } from "@/client/analytics";
+import type { AnalyticsItem } from "@/shared/analytics";
 import * as React from "react";
 import { createCollection, localStorageCollectionOptions } from "@tanstack/db";
 import type { Parser, StorageApi } from "@tanstack/db";
@@ -272,10 +274,15 @@ export function getCartItemQuantity(variantId: number): number {
   return guestCartCollection.get(variantId)?.quantity ?? 0;
 }
 
+/**
+ * Adds to the bag. `track` (display data only) sends the add-to-cart analytics event
+ * for the quantity actually added (NFR-11).
+ */
 export function addCartItem(
   variantId: number,
   quantity: number,
   maxStock?: number,
+  track?: Omit<AnalyticsItem, "quantity">,
 ): AddCartItemResult {
   if (!Number.isInteger(variantId) || variantId <= 0) {
     return { addedQuantity: 0, newQuantity: 0, capped: false };
@@ -313,6 +320,7 @@ export function addCartItem(
   }
 
   if (target !== currentQty) pushToServer(variantId, target);
+  if (track && addedQuantity > 0) trackAddToCart({ ...track, quantity: addedQuantity });
 
   return {
     addedQuantity,

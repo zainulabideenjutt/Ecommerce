@@ -7,14 +7,15 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
 import { getDb } from "@/server/db/client";
+import { shareMetadata } from "@/server/services/seo";
 import { listPublicFaqs } from "@/server/services/faqs";
 import { getPublicStoreConfig } from "@/server/services/store-config";
 
-export const metadata: Metadata = {
-  title: t("content.ui.store.faqsTitle"),
-  description: t("content.ui.store.faqsDescription"),
-  alternates: { canonical: "/faqs" },
-};
+export function generateMetadata(): Metadata {
+  const title = t("content.ui.store.faqsTitle");
+  const description = t("content.ui.store.faqsDescription");
+  return { title, description, ...shareMetadata(getDb(), { title, description, path: "/faqs" }) };
+}
 
 // FR-11.1: active FAQs in the admin's order.
 export default function FaqsPage() {

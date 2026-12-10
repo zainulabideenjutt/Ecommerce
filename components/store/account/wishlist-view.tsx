@@ -33,7 +33,7 @@ export interface WishlistCardViewProps {
   selectedVariantId: number | null;
   onSelectVariant: (variantId: number) => void;
   onRemove: () => void;
-  onMoveToBag: (variantId: number, stock: number) => void;
+  onMoveToBag: (variantId: number, stock: number, productId: number) => void;
 }
 
 export function WishlistCardView({
@@ -176,7 +176,7 @@ export function WishlistCardView({
             <Button
               type="button"
               className="h-11 w-full lg:h-11"
-              onClick={() => onMoveToBag(selection.variantId, selection.stock)}
+              onClick={() => onMoveToBag(selection.variantId, selection.stock, product.id)}
             >
               {t("wishlist.moveToBag")}
             </Button>
@@ -230,8 +230,14 @@ export function WishlistView({ signedIn = false }: { signedIn?: boolean }) {
     }
   };
 
-  const handleMoveToBag = (variantId: number, stock: number) => {
-    const result = addCartItem(variantId, 1, stock);
+  // NFR-11: add-to-cart event data, display only.
+  const trackFor = (productId: number) => {
+    const p = hydratedItems.find((i) => i.productId === productId)?.product;
+    return p ? { id: p.id, name: p.name, price: p.effectivePrice, category: p.category.name } : undefined;
+  };
+
+  const handleMoveToBag = (variantId: number, stock: number, productId: number) => {
+    const result = addCartItem(variantId, 1, stock, trackFor(productId));
     if (result.addedQuantity === 0) {
       toast.info(t("cart.toast.maxInBag", { count: stock }));
       return;
@@ -244,7 +250,7 @@ export function WishlistView({ signedIn = false }: { signedIn?: boolean }) {
     let movedCount = 0;
     let lastVariantId: number | undefined;
     for (const entry of movableItems) {
-      const res = addCartItem(entry.variantId, 1, entry.stock);
+      const res = addCartItem(entry.variantId, 1, entry.stock, trackFor(entry.productId));
       if (res.addedQuantity > 0) {
         movedCount += 1;
         lastVariantId = entry.variantId;

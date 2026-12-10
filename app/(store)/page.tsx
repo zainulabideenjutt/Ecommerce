@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import ArrowDown from "lucide-react/icons/arrow-down";
 import ArrowRight from "lucide-react/icons/arrow-right";
@@ -15,7 +16,23 @@ import { Card, CardContent } from "@/components/ui/card";
 import { t } from "@/i18n";
 import { getDb } from "@/server/db/client";
 import { getStorefrontHome } from "@/server/services/home";
+import { largestImage, shareMetadata } from "@/server/services/seo";
+import { getSettings } from "@/server/services/settings";
 import { getPublicStoreConfig } from "@/server/services/store-config";
+
+// NFR-10: the home page's title is the store name itself (no "| store" suffix); the first
+// banner is the share picture, else the logo.
+export function generateMetadata(): Metadata {
+  const db = getDb();
+  const s = getSettings(db, ["store.name", "store.tagline"]);
+  const banner = getStorefrontHome(db).banners.find((b) => b.image);
+  const description = s["store.tagline"] || undefined;
+  return {
+    title: { absolute: s["store.name"] },
+    description,
+    ...shareMetadata(db, { title: s["store.name"], description, path: "/", image: largestImage(banner?.image), imageAlt: banner?.title }),
+  };
+}
 
 // Home page (FR-1.1, FR-1.2): admin banners & configurable sections above Pakistan trust signals.
 export default function Home() {

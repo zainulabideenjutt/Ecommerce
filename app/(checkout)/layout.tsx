@@ -1,6 +1,7 @@
 import Link from "next/link";
 import ArrowLeft from "lucide-react/icons/arrow-left";
 import Lock from "lucide-react/icons/lock";
+import { AnalyticsScripts } from "@/components/store/analytics/analytics-scripts";
 import { CartSync } from "@/components/store/cart/cart-sync";
 import { CurrencyFormatSync } from "@/components/store/content/currency-format";
 import { StoreLogo } from "@/components/store/content/store-logo";
@@ -21,6 +22,7 @@ export default function CheckoutLayout({ children }: Readonly<{ children: React.
     <div className="flex min-h-dvh flex-col bg-background">
       <CurrencyFormatSync format={config.store.currencyFormat} />
       <CartSync />
+      <AnalyticsScripts config={config.analytics} />
       <a
         href="#main"
         className="sr-only z-50 rounded-md bg-primary px-4 py-3 text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2"

@@ -53,6 +53,7 @@ export function getPublicStoreConfig(db: DB): PublicStoreConfig {
       tiktok: s["social.tiktok"],
       youtube: s["social.youtube"],
     },
+    analytics: { ga4Id: s["analytics.ga4_id"], metaPixelId: s["analytics.meta_pixel_id"] },
     delivery: { ...delivery, message: deliveryMessage(delivery) },
     openParcelText: s["policy.open_parcel_text"],
     // An online method shows only once its credentials are saved (FR-A6.4).

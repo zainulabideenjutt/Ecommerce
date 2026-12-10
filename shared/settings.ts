@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CURRENCY_FORMATS, type CurrencyFormat } from "./content";
+import { ga4IdSchema, metaPixelIdSchema } from "./analytics";
 import { pkMobileSchema } from "./phone";
 
 const optionalUrl = z.url().nullable();
@@ -21,6 +22,9 @@ export const settingDefinitions = {
   "social.instagram": { schema: optionalUrl, default: null },
   "social.tiktok": { schema: optionalUrl, default: null },
   "social.youtube": { schema: optionalUrl, default: null },
+  // NFR-11: tracking IDs (public by nature, they appear in the page source).
+  "analytics.ga4_id": { schema: ga4IdSchema.nullable(), default: null },
+  "analytics.meta_pixel_id": { schema: metaPixelIdSchema.nullable(), default: null },
   "delivery.charge_enabled": { schema: z.boolean(), default: false },
   "delivery.free_above_enabled": { schema: z.boolean(), default: false },
   "delivery.free_above_amount": { schema: z.number().int().nonnegative().nullable(), default: null },
@@ -64,6 +68,8 @@ export interface PublicStoreConfig {
     currencyFormat: CurrencyFormat;
   };
   social: { facebook: string | null; instagram: string | null; tiktok: string | null; youtube: string | null };
+  /** NFR-11: null = that tracker is off. */
+  analytics: { ga4Id: string | null; metaPixelId: string | null };
   delivery: {
     chargeEnabled: boolean;
     freeAboveEnabled: boolean;

@@ -162,7 +162,13 @@ export function ProductQuickView({
       toast.warning(t("cart.toast.maxInBag", { count: availableStock }));
       return;
     }
-    const result = addCartItem(selectedVariant.id, clampedQty, availableStock);
+    const result = addCartItem(selectedVariant.id, clampedQty, availableStock, {
+      id: product.id,
+      name: product.name,
+      price: selectedVariant.effectivePrice,
+      category: product.category.name,
+      variant: selectedVariant.options.map((o) => o.value).join(" / ") || undefined,
+    });
     if (result.addedQuantity === 0) {
       toast.warning(t("cart.toast.maxInBag", { count: availableStock }));
       return;

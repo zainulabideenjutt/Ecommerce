@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/breadcrumb";
 import { t } from "@/i18n";
 import { getDb } from "@/server/db/client";
+import { largestImage, shareMetadata } from "@/server/services/seo";
 import {
   getPublicCategoryBySlug,
   getStorefrontFacets,
@@ -33,11 +34,15 @@ export async function generateMetadata({
   params: Promise<{ category: string }>;
 }): Promise<Metadata> {
   const { category: categorySlug } = await params;
-  const category = getPublicCategoryBySlug(getDb(), categorySlug);
+  const db = getDb();
+  const category = getPublicCategoryBySlug(db, categorySlug);
   if (!category) notFound();
+  const title = category.metaTitle || category.name;
+  const description = category.metaDescription || t("store.tagline");
   return {
-    title: category.metaTitle || category.name,
-    description: category.metaDescription || t("store.tagline"),
+    title,
+    description,
+    ...shareMetadata(db, { title, description, path: `/${category.slug}`, image: largestImage(category.image), imageAlt: category.name }),
   };
 }
 

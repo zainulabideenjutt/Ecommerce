@@ -36,6 +36,8 @@ const STORE_KEYS = {
   tiktok: "social.tiktok",
   youtube: "social.youtube",
   currencyFormat: "store.currency_format",
+  ga4Id: "analytics.ga4_id",
+  metaPixelId: "analytics.meta_pixel_id",
 } as const satisfies Record<Exclude<keyof StoreSettings, "logoUrl">, SettingKey>;
 
 const DELIVERY_KEYS = {
@@ -75,6 +77,8 @@ export function getStoreSettings(conn: Conn): StoreSettings {
     tiktok: s["social.tiktok"],
     youtube: s["social.youtube"],
     currencyFormat: s["store.currency_format"],
+    ga4Id: s["analytics.ga4_id"],
+    metaPixelId: s["analytics.meta_pixel_id"],
   };
 }
 

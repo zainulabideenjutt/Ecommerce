@@ -10,6 +10,7 @@ import MapPin from "lucide-react/icons/map-pin";
 import Headset from "lucide-react/icons/headset";
 import PackageCheck from "lucide-react/icons/package-check";
 import Smartphone from "lucide-react/icons/smartphone";
+import { trackPurchase } from "@/client/analytics";
 import { getOrderToken } from "@/client/orders-storage";
 import { routes } from "@/components/store/links";
 import { MyOrdersLink } from "@/components/store/my-orders-link";
@@ -66,6 +67,7 @@ export function OrderReceived({ orderNumber }: { orderNumber: string }) {
       .then((res) => {
         setOrder(res);
         setState("ready");
+        trackPurchase(res); // NFR-11: once per order (cash on delivery, or paid online)
       })
       .catch(() => {
         if (!controller.signal.aborted) setState("none");

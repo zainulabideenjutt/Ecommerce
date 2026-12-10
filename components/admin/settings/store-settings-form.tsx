@@ -31,6 +31,8 @@ type Values = {
   tiktok: string;
   youtube: string;
   currencyFormat: CurrencyFormat;
+  ga4Id: string;
+  metaPixelId: string;
 };
 
 const blank = (v: string) => (v.trim() === "" ? null : v.trim());
@@ -55,6 +57,8 @@ function toPatch(v: Values) {
     tiktok: blank(v.tiktok),
     youtube: blank(v.youtube),
     currencyFormat: v.currencyFormat,
+    ga4Id: blank(v.ga4Id),
+    metaPixelId: blank(v.metaPixelId),
   };
 }
 const patchValidator = schemaValidator({ safeParse: (v: unknown) => storeSettingsPatchSchema.safeParse(toPatch(v as Values)) });
@@ -85,6 +89,8 @@ export function StoreSettingsForm({ settings }: { settings: StoreSettings }) {
       tiktok: settings.tiktok ?? "",
       youtube: settings.youtube ?? "",
       currencyFormat: settings.currencyFormat,
+      ga4Id: settings.ga4Id ?? "",
+      metaPixelId: settings.metaPixelId ?? "",
     } satisfies Values as Values,
     validators: { onSubmit: patchValidator },
     onSubmit: async ({ value }) => {
@@ -112,7 +118,7 @@ export function StoreSettingsForm({ settings }: { settings: StoreSettings }) {
     }
   }
 
-  const text = (name: Exclude<keyof Values, "currencyFormat">, id: string, label: string, opts: { hint?: string; type?: string; inputMode?: "tel" | "email" | "url"; placeholder?: string; autoComplete?: string } = {}) => (
+  const text = (name: Exclude<keyof Values, "currencyFormat">, id: string, label: string, opts: { hint?: string; type?: string; inputMode?: "tel" | "email" | "url" | "numeric"; placeholder?: string; autoComplete?: string } = {}) => (
     <form.Field name={name}>
       {(field) => (
         <FormField id={id} label={label} hint={opts.hint} errors={errors.errorsFor(name, field.state.meta.errors)}>
@@ -257,6 +263,21 @@ export function StoreSettingsForm({ settings }: { settings: StoreSettings }) {
               </FieldSet>
             )}
           </form.Field>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>{t("settings.ui.store.analyticsCard")}</h2>
+          </CardTitle>
+          <CardDescription>{t("settings.ui.store.analyticsHint")}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {text("ga4Id", "store-ga4", t("settings.ui.store.ga4Id"), { placeholder: "G-XXXXXXXXXX", hint: t("settings.ui.store.ga4IdHint") })}
+            {text("metaPixelId", "store-pixel", t("settings.ui.store.metaPixelId"), { inputMode: "numeric", placeholder: "123456789012345", hint: t("settings.ui.store.metaPixelIdHint") })}
+          </div>
         </CardContent>
       </Card>
 

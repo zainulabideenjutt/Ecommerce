@@ -37,11 +37,14 @@ export async function generateMetadata({ searchParams }: SearchPageProps): Promi
     return {
       title: t("search.resultsTitle", { query: query.q }),
       description: t("store.tagline"),
+      // Result pages are endless variations of the catalog: keep them out of the index (NFR-10).
+      robots: { index: false, follow: true },
     };
   }
   return {
     title: t("search.title"),
     description: t("search.empty.promptBody"),
+    robots: { index: false, follow: true },
   };
 }
 

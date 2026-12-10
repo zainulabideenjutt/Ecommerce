@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { trackBeginCheckout } from "@/client/analytics";
 import ArrowRight from "lucide-react/icons/arrow-right";
 import Check from "lucide-react/icons/check";
 import CheckCircle2 from "lucide-react/icons/check-circle-2";
@@ -244,6 +245,24 @@ export function CheckoutPage() {
 
   const data = quote.data;
   const options = data?.paymentOptions ?? [];
+
+  // NFR-11: begin_checkout / InitiateCheckout once, with the first quote of this visit.
+  const checkoutTrackedRef = React.useRef(false);
+  React.useEffect(() => {
+    if (checkoutTrackedRef.current || !data || data.quote.lines.length === 0) return;
+    checkoutTrackedRef.current = true;
+    trackBeginCheckout(
+      data.quote.lines.map((l) => ({
+        id: l.productId,
+        name: l.productName,
+        price: l.unitPrice,
+        quantity: l.quantity,
+        category: l.categoryName,
+        variant: l.variantLabel || undefined,
+      })),
+      data.quote.grandTotal,
+    );
+  }, [data]);
   const selectedOption = options.find((o) => o.method === paymentMethod) ?? null;
 
   // Keep the selection on an available method when options change.
