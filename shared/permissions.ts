@@ -68,6 +68,7 @@ export const PERMISSION_GROUPS = [
     items: [
       { key: "marketing.coupons", label: "Coupons", hint: "Create and manage discount codes", default: false },
       { key: "marketing.storefront", label: "Banners & home sections", hint: "Edit home page banners and featured rows", default: false },
+      { key: "marketing.reviews", label: "Product reviews", hint: "Approve, hide or delete customer reviews", default: false },
     ],
   },
   {

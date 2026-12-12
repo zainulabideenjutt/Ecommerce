@@ -8,6 +8,7 @@ import { isPlaceholderEmail, placeholderEmail } from "@/shared/placeholder-email
 import { getAuth } from "../auth";
 import { getDb } from "../db/client";
 import { user } from "../db/schema";
+import { withTrustedIp } from "../lib/client-ip";
 import { AppError, conflict, errorBody, forbidden, validationError } from "../lib/errors";
 import { consumeRateLimit, rateLimit } from "../lib/rate-limit";
 import { validate } from "../lib/validate";
@@ -51,11 +52,13 @@ function buildForwardedRequest(c: Context, targetPathname: string, payload: unkn
   const headers = new Headers(c.req.raw.headers);
   headers.delete("content-length");
   headers.set("content-type", "application/json");
-  return new Request(url.toString(), {
-    method: "POST",
-    headers,
-    body: JSON.stringify(payload),
-  });
+  return withTrustedIp(
+    new Request(url.toString(), {
+      method: "POST",
+      headers,
+      body: JSON.stringify(payload),
+    }),
+  );
 }
 
 function copyResponseWithBody(res: Response, bodyText: string): Response {

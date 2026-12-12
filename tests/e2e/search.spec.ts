@@ -247,7 +247,7 @@ test.describe("Phase 5 storefront search", () => {
 
       const searchbox = page
         .getByRole("banner")
-        .getByRole("searchbox", { name: "Search products" })
+        .getByRole("combobox", { name: "Search products" })
         .filter({ visible: true });
       await expect(searchbox).toHaveCount(1);
       await expect(searchbox).toBeVisible();
@@ -391,7 +391,7 @@ test.describe("Phase 5 storefront search", () => {
 
       const headerSearchbox = page
         .getByRole("banner")
-        .getByRole("searchbox", { name: "Search products" })
+        .getByRole("combobox", { name: "Search products" })
         .filter({ visible: true });
       await headerSearchbox.fill(groupToken);
       await headerSearchbox.press("Enter");

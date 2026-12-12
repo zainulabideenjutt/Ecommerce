@@ -33,7 +33,8 @@ import { AppError, conflict, notFound } from "../lib/errors";
 import { imagesByKey, statusLabel } from "./orders";
 import { cardColumns, hydrateProductCards, loadActiveCategories } from "./storefront-catalog";
 
-function customerOrderWhere(userId: string, phoneNumber: string | null, phoneNumberVerified: boolean) {
+/** Orders that belong to a customer: placed while signed in, or with their verified number. */
+export function customerOrderWhere(userId: string, phoneNumber: string | null, phoneNumberVerified: boolean) {
   if (phoneNumberVerified && phoneNumber) {
     return or(eq(orders.userId, userId), eq(orders.phone, phoneNumber));
   }

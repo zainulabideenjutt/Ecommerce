@@ -74,10 +74,15 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:e2e:quick": "playwright test --project=mobile-375 --project=tablet-768 --project=desktop-1280 --no-deps --reporter=line",
+    "test:e2e:browsers": "CROSS_BROWSER=1 playwright test cross-browser --project=iphone-safari --project=android-chrome --project=desktop-firefox --project=desktop-chrome --no-deps --reporter=line",
+    "screens": "node scripts/screens.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:seed": "tsx scripts/seed.ts",
     "worker": "tsx worker.ts",
+    "backup": "tsx scripts/backup.ts",
+    "backup:restore": "tsx scripts/backup.ts --restore",
     "dev:phone": "vite dev --host 0.0.0.0"
   },
   "engines": {

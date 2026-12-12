@@ -12,6 +12,12 @@ const schema = z.object({
   SMTP_URL: z.string().optional(),
   /** Sender shown on emails, e.g. "Zain Wear <orders@zainwear.pk>". */
   MAIL_FROM: z.string().optional(),
+  /** Header our proxy writes the visitor's address to, e.g. "cf-connecting-ip" behind Cloudflare. Empty = last X-Forwarded-For entry. */
+  CLIENT_IP_HEADER: z.string().optional(),
+  /** Where `npm run backup` keeps its recent copies (default DATA_DIR/backups). */
+  BACKUP_DIR: z.string().min(1).optional(),
+  /** Off-server copy (NFR-14): an rclone remote such as "r2:store-backups", or a folder on another disk. */
+  BACKUP_REMOTE: z.string().optional(),
 });
 
 export interface Env {
@@ -26,6 +32,9 @@ export interface Env {
   /** Nodemailer SMTP URL; undefined = console email driver. */
   smtpUrl: string | undefined;
   mailFrom: string | undefined;
+  clientIpHeader: string | undefined;
+  backupDir: string;
+  backupRemote: string | undefined;
 }
 
 let cached: Env | undefined;
@@ -47,6 +56,9 @@ export function env(): Env {
     encryptionKey: raw.APP_ENCRYPTION_KEY || undefined,
     smtpUrl: raw.SMTP_URL || undefined,
     mailFrom: raw.MAIL_FROM || undefined,
+    clientIpHeader: raw.CLIENT_IP_HEADER?.trim().toLowerCase() || undefined,
+    backupDir: path.resolve(raw.BACKUP_DIR ?? path.join(dataDir, "backups")),
+    backupRemote: raw.BACKUP_REMOTE?.trim() || undefined,
   };
   return cached;
 }

@@ -9,8 +9,9 @@ import {
   imageSources,
   type ImageTarget,
 } from "@/shared/images";
+import { REVIEW_PHOTO_SIZES } from "@/shared/reviews";
 import type { Conn, DB } from "../db/client";
-import { banners, brands, categories, productImages, products, returnRequests, sizeGuides } from "../db/schema";
+import { banners, brands, categories, productImages, products, returnRequests, reviews, sizeGuides } from "../db/schema";
 import { AppError, notFound, validationError } from "../lib/errors";
 import type { BannerImageSlot } from "@/shared/storefront";
 import { getQueue, type Queue } from "../queue";
@@ -39,6 +40,7 @@ interface Meta {
 export type ImageJobPayload =
   | { target: "product"; id: number }
   | { target: "returnPhoto"; id: number; originalKey: string; storageKey: string }
+  | { target: "reviewPhoto"; id: number; originalKey: string; storageKey: string }
   | { target: "category" | "brand" | "banner" | "bannerMobile" | "logo" | "sizeGuide"; id: number; originalKey: string; storageKey: string };
 
 const EXTENSIONS = ["jpg", "png", "webp", "avif"] as const;
@@ -437,6 +439,32 @@ export async function processImageJob(db: DB, payload: ImageJobPayload, deps: Im
       .returning({ id: returnRequests.id })
       .get();
     await removeFiles(storage, updated ? [payload.originalKey] : [key]);
+    return;
+  }
+
+  if (payload.target === "reviewPhoto") {
+    // FR-9.2: the WebP sizes replace the customer's original; all of it stays under private/ because
+    // the photo is public only while its review is approved.
+    const input = await storage.get(payload.originalKey);
+    if (!input) return;
+    const sizes = REVIEW_PHOTO_SIZES.map((w) => `${payload.storageKey}-${w}.webp`);
+    const setKey = (key: string | null) =>
+      db
+        .update(reviews)
+        .set({ photoStorageKey: key, updatedAt: Date.now() })
+        .where(and(eq(reviews.id, payload.id), eq(reviews.photoStorageKey, payload.originalKey)))
+        .returning({ id: reviews.id })
+        .get();
+    try {
+      await renderWebp(storage, input, payload.storageKey, REVIEW_PHOTO_SIZES);
+    } catch (error) {
+      if (!(error instanceof BadImageError)) throw error;
+      setKey(null); // unreadable photo: the review stays, without it
+      return void (await removeFiles(storage, [payload.originalKey, ...sizes]));
+    }
+    const updated = setKey(payload.storageKey);
+    // The review may have been deleted while the photo was being processed.
+    await removeFiles(storage, updated ? [payload.originalKey] : [payload.originalKey, ...sizes]);
     return;
   }
 

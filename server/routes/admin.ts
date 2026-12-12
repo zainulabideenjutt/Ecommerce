@@ -13,6 +13,7 @@ import { adminOrderRoutes } from "./admin-orders";
 import { adminPaymentRoutes } from "./admin-payments";
 import { adminReportRoutes } from "./admin-reports";
 import { adminReturnRoutes } from "./admin-returns";
+import { adminReviewRoutes } from "./admin-reviews";
 import { listActivity } from "../services/activity-log";
 import { rateLimit } from "../lib/rate-limit";
 import { changeOwnEmail, changeOwnPassword, getStaffProfile, updateOwnName } from "../services/staff-profile";
@@ -69,6 +70,7 @@ export const adminRoutes = new Hono<AdminEnv>()
   .route("/", adminPaymentRoutes)
   .route("/", adminNotificationRoutes)
   .route("/", adminReturnRoutes)
+  .route("/", adminReviewRoutes)
 
   // FR-A1.1/A1.2: sales figures only with "See sales figures" (FR-A8.3); null otherwise.
   .get("/dashboard", requirePermission("dashboard.view"), (c) => c.json(getDashboard(getDb(), c.get("staff")), 200))

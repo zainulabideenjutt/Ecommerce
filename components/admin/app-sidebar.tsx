@@ -15,6 +15,7 @@ import LayoutGrid from "lucide-react/icons/layout-grid";
 import LoaderCircle from "lucide-react/icons/loader-circle";
 import LogOut from "lucide-react/icons/log-out";
 import MessageSquare from "lucide-react/icons/message-square";
+import MessageSquareText from "lucide-react/icons/message-square-text";
 import Package from "lucide-react/icons/package";
 import PackageMinus from "lucide-react/icons/package-minus";
 import Ruler from "lucide-react/icons/ruler";
@@ -51,6 +52,7 @@ import {
 } from "@/components/ui/sidebar";
 import { adminContentApi } from "@/client/admin-content";
 import { adminOrdersApi } from "@/client/admin-orders";
+import { adminReviewsApi } from "@/client/admin-reviews";
 import { authClient } from "@/client/auth-client";
 import { t, type MessageKey } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -73,6 +75,7 @@ const ICONS: Record<string, ComponentType<{ className?: string }>> = {
   "/admin/coupons": Ticket,
   "/admin/banners": Image,
   "/admin/home-sections": LayoutGrid,
+  "/admin/reviews": MessageSquareText,
   "/admin/pages": FileText,
   "/admin/faqs": CircleHelp,
   "/admin/messages": MessageSquare,
@@ -125,10 +128,12 @@ export function AppSidebar({
   const visibleGroups = getVisibleNavGroups({ role, permissions });
   const canOrders = can({ role, permissions }, "orders.view");
   const canMessages = can({ role, permissions }, "content.messages");
+  const canReviews = can({ role, permissions }, "marketing.reviews");
 
   // Pending-confirmation count for the Orders badge; refreshed on every navigation.
   const [pending, setPending] = useState(0);
   const [unread, setUnread] = useState(0);
+  const [waitingReviews, setWaitingReviews] = useState(0);
   useEffect(() => {
     let live = true;
     if (canOrders) {
@@ -143,10 +148,16 @@ export function AppSidebar({
         .then((n) => live && setUnread(n))
         .catch(() => undefined);
     }
+    if (canReviews) {
+      adminReviewsApi
+        .pendingCount()
+        .then((n) => live && setWaitingReviews(n))
+        .catch(() => undefined);
+    }
     return () => {
       live = false;
     };
-  }, [pathname, canOrders, canMessages]);
+  }, [pathname, canOrders, canMessages, canReviews]);
 
   return (
     <Sidebar collapsible="icon">
@@ -224,6 +235,15 @@ export function AppSidebar({
                               >
                                 {unread}
                                 <span className="sr-only">{t("content.ui.nav.unreadSr")}</span>
+                              </SidebarMenuBadge>
+                            ) : null}
+                            {item.reviewBadge && waitingReviews > 0 ? (
+                              <SidebarMenuBadge
+                                data-testid="reviews-waiting-badge"
+                                className="-translate-y-1/2 bg-brand-soft text-brand-soft-foreground peer-data-[size=default]/menu-button:top-1/2 peer-hover/menu-button:text-brand-soft-foreground peer-data-active/menu-button:text-brand-soft-foreground"
+                              >
+                                {waitingReviews}
+                                <span className="sr-only">{t("reviews.admin.waitingSr")}</span>
                               </SidebarMenuBadge>
                             ) : null}
                           </SidebarMenuItem>

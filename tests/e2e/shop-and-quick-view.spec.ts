@@ -447,7 +447,7 @@ test.describe("Storefront home, /shop, ProductCard, Quick View, PDP & search (Ti
       await page.goto("/");
       await page.waitForLoadState("networkidle");
 
-      const searchBox = page.getByRole("searchbox", { name: "Search products" }).locator("visible=true").first();
+      const searchBox = page.getByRole("combobox", { name: "Search products" }).locator("visible=true").first();
       await searchBox.fill("z");
       await expect(page.getByRole("listbox", { name: "Search suggestions" })).toHaveCount(0);
 

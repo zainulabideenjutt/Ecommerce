@@ -87,6 +87,9 @@ const actionLabels: Record<string, string> = {
   "contact_message.read": "Marked a message read",
   "contact_message.unread": "Marked a message unread",
   "contact_message.delete": "Deleted a message",
+  "review.approve": "Approved a review",
+  "review.hide": "Hid a review",
+  "review.delete": "Deleted a review",
   "settings.store": "Changed store settings",
   "settings.store_logo_set": "Changed the store logo",
   "settings.store_logo_remove": "Removed the store logo",
@@ -127,6 +130,7 @@ function details(row: ActivityRow): string {
     return `#${row.entityId ?? ""}${typeof extra === "string" && extra ? ` (${extra})` : ""}`;
   }
   if (row.action.startsWith("blacklist.")) return `${m.phone ?? row.entityId ?? ""}${typeof m.reason === "string" && m.reason ? ` (${m.reason})` : ""}`;
+  if (row.action.startsWith("review.")) return `${m.product ?? ""} (${m.rating ?? "?"}★, ${m.customer ?? ""})`;
   if (row.action.startsWith("faq.") && typeof m.question === "string") return m.question;
   if (row.action === "settings.store" || row.action === "settings.delivery") {
     return Array.isArray(m.fields) ? m.fields.join(", ") : "";

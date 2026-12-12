@@ -326,7 +326,7 @@ Hosting is decided later (see the requirements doc). Either way:
 | **1. Catalog, cart, COD checkout, basic admin** | 0 Foundation · 1 Design and site shell · 2 Admin login and roles · 3 Products admin · 4 Storefront catalog · 5 Search · 6 Cart · 7 COD checkout · 8 Order management · 9 Dashboard, content, settings | Built (stage gate passed) |
 | **2. Accounts and marketing** | 10 Customer accounts (WhatsApp OTP) · 11 Notifications · 12 Coupons · 13 Delivery zones | 10–12 built; 13 next |
 | **3. Payments, courier, returns** | 14 JazzCash and Easypaisa · 15 Leopards Courier · 16 Returns, refunds, exchanges | 14 and 16 built; 15 next |
-| **4. Launch** | 17 Reviews · 18 Reports and CSV · 19 SEO and analytics · 20 Launch hardening | 18 built |
+| **4. Launch** | 17 Reviews · 18 Reports and CSV · 19 SEO and analytics · 20 Launch hardening | Built; go-live checklist in `docs/LAUNCH.md` |
 
 **Not in v1** (by design): multi-vendor, native apps, loyalty points and gift cards, chat bots, AI recommendations, multi-currency, full Urdu translation.
 

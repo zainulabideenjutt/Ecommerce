@@ -298,10 +298,10 @@ export function CustomerAuthView({
     <AuthShell title={title} subtitle={subtitle}>
       <Tabs value={tab} onValueChange={handleTabChange} className="gap-5">
         <TabsList className="grid h-auto! w-full grid-cols-2 rounded-xl bg-surface p-1">
-          <TabsTrigger value="signin" className="h-auto min-h-11 rounded-lg text-sm data-active:bg-card data-active:shadow-card lg:min-h-9">
+          <TabsTrigger value="signin" className="h-auto min-h-11 rounded-lg text-sm text-muted-foreground data-active:bg-card data-active:shadow-card lg:min-h-9">
             {t("auth.tab.signIn")}
           </TabsTrigger>
-          <TabsTrigger value="signup" className="h-auto min-h-11 rounded-lg text-sm data-active:bg-card data-active:shadow-card lg:min-h-9">
+          <TabsTrigger value="signup" className="h-auto min-h-11 rounded-lg text-sm text-muted-foreground data-active:bg-card data-active:shadow-card lg:min-h-9">
             {t("auth.tab.signUp")}
           </TabsTrigger>
         </TabsList>

@@ -388,6 +388,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
             width={activeImage.width ?? 800}
             height={activeImage.height ?? 1000}
             loading="eager"
+            fetchPriority="high"
             decoding="async"
             className="size-full object-cover"
           />

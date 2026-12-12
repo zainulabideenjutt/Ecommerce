@@ -36,7 +36,13 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <QueryProvider>
           <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
             <TooltipProvider>{children}</TooltipProvider>
-            <Toaster position="bottom-right" closeButton />
+            {/* Toasts sit above the phone tab bar / product buy bar (see globals.css). */}
+            <Toaster
+              position="bottom-right"
+              closeButton
+              offset={{ bottom: "calc(var(--bottom-bar-height, 0px) + 24px)" }}
+              mobileOffset={{ bottom: "calc(var(--bottom-bar-height, 0px) + 16px)" }}
+            />
           </ThemeProvider>
         </QueryProvider>
       </body>

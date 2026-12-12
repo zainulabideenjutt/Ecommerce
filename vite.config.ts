@@ -10,7 +10,9 @@ const clientModules = globSync("{app,components,client}/**/*.{ts,tsx}").filter((
 ).map((file) => `./${file}`);
 
 export default defineConfig({
-  plugins: [vinext()],
+  // Scripts and styles are compressed once at build time (.br, .gz), so phones download about a quarter
+  // of the bytes (NFR-2).
+  plugins: [vinext({ precompress: true })],
   // Same port as `vinext start` and APP_URL.
   server: { port: 3000, strictPort: true },
   // lucide-react's Icon is shared by server and client components; @vitejs/plugin-rsc

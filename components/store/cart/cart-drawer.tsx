@@ -124,7 +124,8 @@ export function CartDrawer() {
         side="right"
         showCloseButton={false}
         data-testid="cart-drawer"
-        className="flex h-full w-full flex-col gap-0 p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-[420px]"
+        onInteractOutside={keepOpenForTabBar}
+        className="flex h-full w-full flex-col gap-0 p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-[420px] max-lg:data-[side=right]:bottom-(--tab-bar-height) max-lg:data-[side=right]:h-auto"
       >
         <SheetHeader className="flex flex-row items-center justify-between gap-2 px-6 py-5">
           <div className="min-w-0">
@@ -219,6 +220,12 @@ export function CartDrawer() {
       </SheetContent>
     </Sheet>
   );
+}
+
+// On phones and tablets the drawer ends above the tab bar, which stays usable (see BottomNav): its
+// taps switch tabs or close the bag themselves, so they must not also count as "tap outside".
+function keepOpenForTabBar(event: Event) {
+  if ((event.target as Element | null)?.closest?.("[data-bottom-nav]")) event.preventDefault();
 }
 
 function FreeDeliveryProgress({ delivery }: { delivery: CartQuoteDelivery }) {

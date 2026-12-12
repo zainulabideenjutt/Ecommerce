@@ -73,6 +73,12 @@ export function useCloseOnBack(open: boolean, onClose: () => void): void {
       const href = inAppLinkTarget(event);
       if (href === null) return;
       event.preventDefault();
+      // A link to the page already open (e.g. that page's own tab in the tab bar) only closes the
+      // overlay; the cleanup below then takes the overlay's entry off history.
+      if (href === `${window.location.pathname}${window.location.search}${window.location.hash}`) {
+        onCloseRef.current();
+        return;
+      }
       entryGone = true;
       window.removeEventListener("popstate", onPopState);
       onCloseRef.current();

@@ -263,6 +263,7 @@ export function SearchAutocomplete({
             ref={inputRef}
             id={inputId}
             type="search"
+            role="combobox"
             name="q"
             value={value}
             onChange={(event) => handleChange(event.target.value)}

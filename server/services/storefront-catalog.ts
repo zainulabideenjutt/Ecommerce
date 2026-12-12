@@ -38,6 +38,9 @@ import { resolveProductSizeGuide } from "./size-guides";
 // Storefront read-only catalog queries (FR-2.1–2.5, FR-4.1–4.7, NFR-5).
 // All prices are integer paisa; time is unix ms UTC.
 
+/** products.rating_avg holds the average × 100; the API shows one decimal (FR-4.6). */
+export const ratingFromStored = (stored: number) => Math.round(stored / 10) / 10;
+
 export interface PriceWindowInput {
   price: number;
   salePrice: number | null;
@@ -238,7 +241,7 @@ export function hydrateProductCards(
       totalStock: row.totalStock,
       isFeatured: row.isFeatured,
       soldCount: row.soldCount,
-      ratingAvg: row.ratingAvg,
+      ratingAvg: ratingFromStored(row.ratingAvg),
       ratingCount: row.ratingCount,
       image: imageMap.get(row.id) ?? null,
       hoverImage: hoverImageMap.get(row.id) ?? null,
@@ -1161,7 +1164,7 @@ export function getStorefrontProductDetail(db: DB, productSlug: string, now = Da
     codDisabled: row.codDisabled,
     gstPercent: row.gstPercent,
     weightGrams: row.weightGrams,
-    ratingAvg: row.ratingAvg,
+    ratingAvg: ratingFromStored(row.ratingAvg),
     ratingCount: row.ratingCount,
     images,
     variants,

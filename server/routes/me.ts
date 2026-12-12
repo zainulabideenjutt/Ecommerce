@@ -29,6 +29,7 @@ import {
   updateCustomerAddress,
   updateCustomerProfile,
 } from "../services/customer-account";
+import { listMyReviews } from "../services/reviews";
 
 const idParam = validate("param", z.object({ id: z.coerce.number().int().positive() }));
 const productIdParam = validate("param", z.object({ productId: z.coerce.number().int().positive() }));
@@ -67,6 +68,8 @@ export const meRoutes = new Hono<AuthEnv>()
   .get("/orders", validate("query", customerOrdersQuerySchema), (c) =>
     c.json(listCustomerOrders(getDb(), c.get("user"), c.req.valid("query")), 200),
   )
+  // FR-9.2: delivered products waiting for a review, and the reviews already written.
+  .get("/reviews", (c) => c.json(listMyReviews(getDb(), c.get("user")), 200))
   .get("/wishlist", (c) => c.json({ items: listCustomerWishlist(getDb(), c.get("user").id) }, 200))
   .post("/wishlist", validate("json", wishlistAddSchema), (c) =>
     c.json({ items: addToCustomerWishlist(getDb(), c.get("user").id, c.req.valid("json")) }, 200),

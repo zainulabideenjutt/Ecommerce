@@ -125,6 +125,7 @@ export const products = sqliteTable(
     minPrice: integer("min_price").notNull().default(0),
     totalStock: integer("total_stock").notNull().default(0),
     soldCount: integer("sold_count").notNull().default(0),
+    /** Average of approved reviews × 100 (4.63 → 463); kept by services/reviews.ts. */
     ratingAvg: integer("rating_avg").notNull().default(0),
     ratingCount: integer("rating_count").notNull().default(0),
     deletedAt: integer("deleted_at"),

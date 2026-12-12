@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ProductDetail } from "@/components/store/catalog/product-detail";
+import { ProductReviews } from "@/components/store/reviews/product-reviews";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -12,6 +13,7 @@ import {
 } from "@/components/ui/breadcrumb";
 import { t } from "@/i18n";
 import { getDb } from "@/server/db/client";
+import { listProductReviews } from "@/server/services/reviews";
 import { largestImage, plainExcerpt, shareMetadata } from "@/server/services/seo";
 import { getRelatedProducts, getStorefrontProductDetail } from "@/server/services/storefront-catalog";
 import { paisaToRupees } from "@/shared/money";
@@ -68,7 +70,9 @@ export default async function ProductPage({ params }: ProductPageProps) {
   const related = getRelatedProducts(db, product.slug, 4);
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 sm:px-6 sm:pt-4 lg:px-12 lg:py-6">
+    // data-product-page switches the phone header to its product form (site-header.tsx). It sits at the
+    // start of the page so the header is right from the first paint and nothing jumps.
+    <div data-product-page="" className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 sm:px-6 sm:pt-4 lg:px-12 lg:py-6">
       <Breadcrumb aria-label={t("catalog.breadcrumbLabel")} className="hidden sm:block">
         <BreadcrumbList className="text-xs">
           <BreadcrumbItem>
@@ -101,7 +105,11 @@ export default async function ProductPage({ params }: ProductPageProps) {
         </BreadcrumbList>
       </Breadcrumb>
 
-      <ProductDetail product={product} related={related} />
+      <ProductDetail
+        product={product}
+        related={related}
+        reviews={<ProductReviews productId={product.id} slug={product.slug} initial={listProductReviews(db, product.id)} />}
+      />
     </div>
   );
 }

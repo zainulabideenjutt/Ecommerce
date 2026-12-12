@@ -208,9 +208,10 @@ Guest access: `X-Order-Token` header (token from localStorage) or token obtained
 | GET · POST · PATCH · DELETE `/me/addresses[/:id]` | C | Saved addresses | 7.4 | 2 |
 | GET · POST · DELETE `/me/wishlist[/:productId]` | C | Wishlist | 9.1 | 2 |
 | POST `/me/wishlist/:productId/move-to-cart` | C | Move to cart | 9.1 | 2 |
-| GET `/me/reviewable` | C | Delivered products not yet reviewed | 9.2 | 4 |
+| GET `/me/reviews` | C | Delivered products not yet reviewed, and own reviews with status | 9.2 | 4 |
 | POST `/products/:id/reviews` | C | Create review (only with delivered order), status pending | 9.2 | 4 |
 | GET `/products/:slug/reviews` | P | Approved reviews + rating summary | 4.6 | 4 |
+| GET `/reviews/:id/photo` | P | Review photo; before approval only for its author and staff | 9.2 | 4 |
 
 ### 2.7 Admin (`/api/admin`)
 
@@ -287,7 +288,7 @@ Guest access: `X-Order-Token` header (token from localStorage) or token obtained
 | `/account/orders` | My Orders | 8.1 | 2 |
 | `/account/addresses` | Saved addresses | 7.4 | 2 |
 | `/account/wishlist` | Wishlist | 9.1 | 2 |
-| `/account/reviews` | Products to review | 9.2 | 4 |
+| `/account/reviews`, `/account/reviews/[productId]` | Products to review and own reviews; write a review | 9.2 | 4 |
 | `/contact` | Form + WhatsApp + phone | 11.1 | 1 |
 | `/faqs` | FAQs | 11.1 | 1 |
 | `/pages/[slug]` | About, Shipping Policy, Return & Exchange, Privacy, Terms, size charts | 11.1, NFR-12 | 1 |

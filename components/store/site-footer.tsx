@@ -72,12 +72,6 @@ export function SiteFooter({ config, categories = [] }: { config: PublicStoreCon
     { href: routes.onSale, label: t("nav.onSale") },
   ];
 
-  const authLinks = [
-    { href: routes.page("privacy-policy"), label: t("nav.privacyPolicy") },
-    { href: routes.page("terms-and-conditions"), label: t("nav.termsConditions") },
-    { href: routes.faqs, label: t("nav.faqs") },
-  ];
-
   const contact = (
     <ul className="flex flex-col lg:gap-2.5">
       {store.whatsappUrl ? (
@@ -135,20 +129,8 @@ export function SiteFooter({ config, categories = [] }: { config: PublicStoreCon
   );
 
   return (
-    <footer className="mt-auto bg-surface pt-8 pb-6 group-has-data-auth-page/store:py-4 md:pt-16 md:pb-10 md:group-has-data-auth-page/store:py-6">
-      <div className="mx-auto hidden max-w-7xl flex-col items-center justify-between gap-2 px-4 text-xs text-muted-foreground group-has-data-auth-page/store:flex md:flex-row md:px-6 lg:px-12">
-        <p className="text-center">{t("footer.copyright", { year, name: store.name })}</p>
-        <ul className="flex flex-wrap justify-center gap-x-6">
-          {authLinks.map((link) => (
-            <li key={link.href}>
-              <Link href={link.href} className="inline-flex min-h-11 items-center hover:text-foreground lg:min-h-0">
-                {link.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div className="mx-auto max-w-7xl px-4 group-has-data-auth-page/store:hidden md:px-6 lg:px-12">
+    <footer className="mt-auto bg-surface pt-8 pb-6 md:pt-16 md:pb-10">
+      <div className="mx-auto max-w-7xl px-4 md:px-6 lg:px-12">
         <div className="flex flex-col gap-1 md:hidden">
           <Fold title={t("footer.supportTitle")}>
             <p className="text-sm text-muted-foreground">{t("footer.supportText")}</p>

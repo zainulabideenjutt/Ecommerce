@@ -11,6 +11,7 @@ import { RichTextEditor } from "@/components/admin/rich-text-editor";
 import { SortableGrid, SortableHandle } from "@/components/admin/sortable-grid";
 import { SearchForm } from "@/components/search-form";
 import { OrderStatusBadge } from "@/components/store/orders/order-parts";
+import { StarRating } from "@/components/star-rating";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Badge } from "@/components/ui/badge";
@@ -171,6 +172,12 @@ export function UiPreview() {
             </>
           )}
         </SortableGrid>
+      </Section>
+
+      <Section title="Star rating (Phase 17)">
+        <StarRating rating={5} />
+        <StarRating rating={4.6} />
+        <StarRating rating={2} starClassName="size-6" />
       </Section>
 
       <Section title="Order status and payment (Phase 7)">

@@ -1,8 +1,11 @@
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { csrf } from "hono/csrf";
 import { secureHeaders } from "hono/secure-headers";
+import { t } from "@/i18n";
 import { getAuth } from "./auth";
-import { handleError, handleNotFound } from "./lib/errors";
+import { withTrustedIp } from "./lib/client-ip";
+import { AppError, handleError, handleNotFound } from "./lib/errors";
 import { trustedOrigins } from "./lib/origins";
 import { adminRoutes } from "./routes/admin";
 import { authExtrasRoutes } from "./routes/auth-extras";
@@ -13,7 +16,15 @@ import { meRoutes } from "./routes/me";
 import { checkoutRoutes, orderRoutes } from "./routes/orders";
 import { storeRoutes } from "./routes/store";
 import { paymentRoutes } from "./routes/payments";
+import { reviewRoutes } from "./routes/reviews";
 import { storefrontRoutes } from "./routes/storefront";
+
+const jsonLimit = bodyLimit({
+  maxSize: 1024 * 1024,
+  onError: () => {
+    throw new AppError(413, "BODY_TOO_LARGE", t("errors.tooLarge"));
+  },
+});
 
 /**
  * The API. All business rules live behind these routes (NFR-15).
@@ -30,9 +41,12 @@ const app = new Hono()
   .use((c, next) =>
     c.req.path.startsWith("/api/payments/") ? next() : csrf({ origin: (origin) => trustedOrigins().includes(origin) })(c, next),
   )
+  // A huge JSON or form body would fill the server's memory. Photo and CSV uploads are multipart and
+  // have their own, larger limits on their routes.
+  .use((c, next) => (c.req.header("content-type")?.startsWith("multipart/form-data") ? next() : jsonLimit(c, next)))
   // Better Auth (www.better-auth.com/docs/integrations/hono): sign-in, sign-out, session.
   .route("/auth", authExtrasRoutes)
-  .all("/auth/*", (c) => getAuth().handler(c.req.raw))
+  .all("/auth/*", (c) => getAuth().handler(withTrustedIp(c.req.raw)))
   .route("/health", healthRoutes)
   .route("/me", meRoutes)
   .route("/store", storeRoutes)
@@ -42,6 +56,7 @@ const app = new Hono()
   .route("/payments", paymentRoutes)
   .route("/admin", adminRoutes)
   .route("/", contentRoutes)
+  .route("/", reviewRoutes)
   .route("/", storefrontRoutes);
 
 app.onError(handleError);

@@ -32,13 +32,10 @@ for (const theme of ["light", "dark"] as const) {
   test(`delete product confirmation button is readable in ${theme} mode`, async ({ page }) => {
     test.setTimeout(90_000);
     await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
-    await page.goto("/admin/products");
-    await page.waitForLoadState("networkidle");
-    const edit = await page.locator('main a[href^="/admin/products/"]').evaluateAll((links) =>
-      links.map((a) => a.getAttribute("href")!).find((href) => /\/admin\/products\/\d+$/.test(href)),
-    );
-    expect(edit, "a product to open").toBeTruthy();
-    await page.goto(edit!);
+    // The oldest product of the page: the newest ones belong to specs running in parallel, which delete them.
+    const { items } = (await (await page.request.get("/api/products?limit=24")).json()) as { items: Array<{ id: number }> };
+    expect(items.length, "a product to open").toBeGreaterThan(0);
+    await page.goto(`/admin/products/${Math.min(...items.map((p) => p.id))}`);
     await page.waitForLoadState("networkidle");
 
     await page.getByRole("button", { name: "Delete", exact: true }).click();

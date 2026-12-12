@@ -9,6 +9,7 @@ import ShieldCheck from "lucide-react/icons/shield-check";
 import LayoutDashboard from "lucide-react/icons/layout-dashboard";
 import LogOut from "lucide-react/icons/log-out";
 import MapPin from "lucide-react/icons/map-pin";
+import MessageSquareText from "lucide-react/icons/message-square-text";
 import Truck from "lucide-react/icons/truck";
 import UserRound from "lucide-react/icons/user-round";
 import { authClient } from "@/client/auth-client";
@@ -19,12 +20,13 @@ import type { StaffRole } from "@/server/auth/permissions";
 import { accountApi, accountKeys } from "./account-api";
 import { TeamAccountBanner } from "./team-account";
 
-export type AccountNavSection = "overview" | "orders" | "addresses" | "wishlist" | "profile";
+export type AccountNavSection = "overview" | "orders" | "addresses" | "wishlist" | "reviews" | "profile";
 
 function sectionFromPath(pathname: string): AccountNavSection {
   if (pathname.startsWith("/account/orders")) return "orders";
   if (pathname.startsWith("/account/addresses")) return "addresses";
   if (pathname.startsWith("/account/wishlist")) return "wishlist";
+  if (pathname.startsWith("/account/reviews")) return "reviews";
   if (pathname.startsWith("/account/profile")) return "profile";
   return "overview";
 }
@@ -118,6 +120,12 @@ export function AccountShell({ children, teamRole = null }: { children: React.Re
       icon: <Heart aria-hidden className="size-4 shrink-0" />,
       badge: wishlistReady && wishlistCount > 0 ? wishlistCount : null,
       brandBadge: true,
+    },
+    {
+      key: "reviews",
+      href: "/account/reviews",
+      label: t("account.nav.reviews"),
+      icon: <MessageSquareText aria-hidden className="size-4 shrink-0" />,
     },
     {
       key: "profile",

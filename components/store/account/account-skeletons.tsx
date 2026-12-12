@@ -2,7 +2,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export function AuthCardSkeleton() {
   return (
-    <div data-auth-page className="px-4 py-8 sm:px-6 sm:py-16" aria-hidden>
+    <div className="px-4 py-8 sm:px-6 sm:py-16" aria-hidden>
       <div className="mx-auto flex w-full max-w-[460px] flex-col gap-6">
         <Skeleton className="h-5 w-28" />
         <div className="flex flex-col items-center gap-2">
@@ -95,6 +95,35 @@ export function AddressesSkeleton() {
         ))}
       </div>
     </SectionSkeleton>
+  );
+}
+
+export function ReviewsSkeleton() {
+  return (
+    <SectionSkeleton>
+      <Skeleton className="h-8 w-44" />
+      <div className="flex flex-col gap-3">
+        <Skeleton className="mb-1 h-6 w-56" />
+        <Skeleton className="h-40 w-full rounded-xl sm:h-28" />
+        <Skeleton className="h-40 w-full rounded-xl sm:h-28" />
+      </div>
+      <div className="flex flex-col gap-3">
+        <Skeleton className="mb-1 h-6 w-36" />
+        <Skeleton className="h-44 w-full rounded-xl" />
+      </div>
+    </SectionSkeleton>
+  );
+}
+
+export function WriteReviewSkeleton() {
+  return (
+    <div className="flex w-full max-w-xl flex-col gap-5" aria-hidden>
+      <Skeleton className="h-11 w-40" />
+      <Skeleton className="h-8 w-56" />
+      <Skeleton className="h-28 w-full rounded-xl" />
+      <Skeleton className="h-[28rem] w-full rounded-xl" />
+      <Skeleton className="h-12 w-full rounded-lg" />
+    </div>
   );
 }
 

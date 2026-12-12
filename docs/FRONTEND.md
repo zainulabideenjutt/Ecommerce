@@ -31,6 +31,7 @@ If Stitch fails or times out, tell the user; don't design the screen by hand ins
 - **No form modals or side-drawer forms.** All admin add/edit flows (products, categories, brands, attributes, coupons, team) use dedicated pages (`/new`, `/[id]`) with a clear `BackBar` (`← Back to …`) and matching `loading.tsx` skeletons; small quick controls use inline inputs (quick attribute value add) or a `Popover` (stock adjust). Side sheets (`FormSheet`) are only for read-only panels like stock history. Centred dialogs in admin are only for destructive confirmations (`ConfirmDialog`); on the storefront, a lean Quick View dialog (`ProductQuickView`) is allowed from a product card's Quick View trigger.
 - Server components can render shadcn components but must not pass functions to them.
 - Icons: `import Menu from "lucide-react/icons/menu"`, never `from "lucide-react"` (lint blocks it; vinext can't optimize the barrel). `lucide-react` stays in `optimizeDeps.exclude`.
+- Ratings: `StarRating` (`components/star-rating.tsx`) for read-only stars in the store and admin.
 - `/dev/ui` previews shared parts (404 in production). Add new shared parts to it.
 
 ## Brand and colour
@@ -46,6 +47,8 @@ If Stitch fails or times out, tell the user; don't design the screen by hand ins
 - Product card & Quick View (3-tier purchase workflow): whole card is one link; desktop hover swaps to the second photo and shows an inline quick-add size row; touch shows a `+` button (`44×44px` hit area) for the same inline row. Inline quick-add is never a modal. Separately, a top-right Quick View icon trigger (`44×44px` hit area below `lg`) may open a lean `ProductQuickView` Dialog (`max-w-3xl`: 4:5 gallery, title/SKU/PKR price, swatches/sizes, stock status, quantity stepper, Add to Bag + Wishlist heart, COD/open-parcel note, and `"View full product details →"` link; no long description or review bloat).
 - Product page is always its own page. Desktop hover zoom follows the cursor, click opens the lightbox (pinch on touch). Sizes are buttons. Mobile sticky add-to-cart bar.
 - Add to cart opens the slide-out bag drawer (`client/cart-drawer.ts`, a Sheet; it is a mini-cart, not a form). `/cart` stays the full bag page.
+- Phone/tablet app shell (below `lg`): the tab bar (`BottomNav`: Home, Shop, Wishlist, Bag, Account) shows on every store page, sign-in and account pages included; only the product page swaps it for its buy bar, and checkout has its own focused layout without it. Sub-pages keep their tab lit (`bottom-nav-tabs.ts`). The Bag tab opens the bag drawer above the tab bar (the bar stays tappable; another tab closes the bag and opens that tab). Sign-in pages use the normal header and footer at every size.
+- Floating WhatsApp button (`WhatsAppButton`) bottom right on every store page when a WhatsApp number is set: opens `wa.me/<number>?text=Hi`. Fixed bottom elements read `--tab-bar-height` / `--bottom-bar-height` from `globals.css` to sit above the bars (bag drawer, WhatsApp button, toasts).
 - Checkout: own page, guest by default, one page with numbered sections, summary always visible.
 - Motion: transform/opacity only, 150–300 ms, off under `prefers-reduced-motion`.
 

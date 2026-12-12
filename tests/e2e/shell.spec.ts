@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
 test('header shows logo, search, account and bag (FR-1.3)', async ({ page }) => {
   const header = page.getByRole('banner');
   await expect(header.getByRole('link', { name: 'Zain Wear home' })).toBeVisible();
-  await expect(header.getByRole('searchbox', { name: 'Search products' })).toBeVisible();
+  await expect(header.getByRole('combobox', { name: 'Search products' })).toBeVisible();
   await expect(header.getByRole('link', { name: 'Your account' })).toBeVisible();
   await expect(header.getByRole('button', { name: 'Bag, empty' })).toBeVisible();
 });
@@ -49,7 +49,7 @@ test('hamburger menu opens, lists links and closes (NFR-1)', async ({ page, view
 });
 
 test('search submits to /search with the query', async ({ page }) => {
-  const box = page.getByRole('banner').getByRole('searchbox', { name: 'Search products' });
+  const box = page.getByRole('banner').getByRole('combobox', { name: 'Search products' });
   await box.fill('fleece tracksuit');
   await box.press('Enter');
   await expect(page).toHaveURL(/\/search\?q=fleece\+tracksuit$/);
@@ -66,13 +66,15 @@ test('tap targets in the header are at least 44px (NFR-1)', async ({ page }) => 
   }
 });
 
-test('no horizontal scroll and no console errors', async ({ page }) => {
+test('no horizontal scroll and no console errors', async ({ page, request }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (msg) => {
     if (msg.type() === 'error') errors.push(msg.text());
   });
-  for (const path of ['/', '/dev/ui']) {
+  // /dev/ui exists only on the dev server; a production build (npm run start) answers 404.
+  const devUi = (await request.get('/dev/ui')).ok();
+  for (const path of devUi ? ['/', '/dev/ui'] : ['/']) {
     await page.goto(path);
     await page.waitForLoadState('networkidle');
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

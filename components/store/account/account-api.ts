@@ -16,6 +16,7 @@ import type {
 } from "@/shared/account";
 import type { PaymentMethod } from "@/shared/settings";
 import type { CancelOrderResult, OrderDetail, StoreCitiesResult } from "@/shared/orders";
+import type { MyReview, ProductReviewsResult, ReviewInput } from "@/shared/reviews";
 import type { StorefrontProductCard, StorefrontProductListResult } from "@/shared/storefront";
 
 /** My orders search and filters (FR-8.1); leave a field out for "all". */
@@ -48,7 +49,7 @@ function normalizeFields(raw: Record<string, string[] | string> | undefined): Re
 
 async function request<T>(
   path: string,
-  init: { method?: "GET" | "POST" | "PATCH" | "DELETE"; json?: unknown; signal?: AbortSignal } = {},
+  init: { method?: "GET" | "POST" | "PATCH" | "DELETE"; json?: unknown; body?: FormData; signal?: AbortSignal } = {},
 ): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (init.json !== undefined) {
@@ -58,9 +59,9 @@ async function request<T>(
   let res: Response;
   try {
     res = await fetch(path, {
-      method: init.method ?? (init.json !== undefined ? "POST" : "GET"),
+      method: init.method ?? (init.json !== undefined || init.body ? "POST" : "GET"),
       headers,
-      body: init.json !== undefined ? JSON.stringify(init.json) : undefined,
+      body: init.body ?? (init.json !== undefined ? JSON.stringify(init.json) : undefined),
       signal: init.signal,
       credentials: "same-origin",
     });
@@ -129,6 +130,14 @@ export const accountApi = {
       method: "POST",
       json: { reason: reason ?? null },
     }),
+  getProductReviews: (slug: string, page: number) =>
+    request<ProductReviewsResult>(`/api/products/${encodeURIComponent(slug)}/reviews?page=${page}`),
+  createReview: (productId: number, input: ReviewInput, photo: File | null) => {
+    const body = new FormData();
+    body.set("data", JSON.stringify(input));
+    if (photo) body.set("photo", photo);
+    return request<{ review: MyReview }>(`/api/products/${productId}/reviews`, { body });
+  },
   listCities: (signal?: AbortSignal) => request<StoreCitiesResult>("/api/store/cities", { signal }),
 
   /**

@@ -26,6 +26,7 @@ export interface AdminNavItemMeta {
   anyOf?: readonly Permission[];
   pendingBadge?: boolean;
   unreadBadge?: boolean;
+  reviewBadge?: boolean;
 }
 
 export interface AdminNavGroupMeta {
@@ -68,6 +69,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroupMeta[] = [
     items: [
       { href: "/admin/coupons", labelKey: "admin.nav.coupons", anyOf: ["marketing.coupons"] },
       { href: "/admin/home-sections", labelKey: "admin.nav.homeSections", anyOf: ["marketing.storefront"] },
+      { href: "/admin/reviews", labelKey: "reviews.admin.nav", reviewBadge: true, anyOf: ["marketing.reviews"] },
     ],
   },
   {
@@ -134,6 +136,7 @@ const SECTION_MAP: Record<string, { group: string; groupHref?: string; label: st
   // Banners live inside Home sections (the slider card); their add/edit pages crumb back there.
   banners: { group: "Marketing", groupHref: "/admin/home-sections", label: "Home sections", baseHref: "/admin/home-sections" },
   "home-sections": { group: "Marketing", groupHref: "/admin/home-sections", label: "Home sections", baseHref: "/admin/home-sections" },
+  reviews: { group: "Marketing", groupHref: "/admin/reviews", label: "Reviews", baseHref: "/admin/reviews" },
   pages: { group: "Content", groupHref: "/admin/pages", label: "Pages", baseHref: "/admin/pages" },
   faqs: { group: "Content", groupHref: "/admin/faqs", label: "FAQs", baseHref: "/admin/faqs" },
   messages: { group: "Content", groupHref: "/admin/messages", label: "Messages", baseHref: "/admin/messages" },
@@ -269,6 +272,7 @@ const ALL_COMMAND_ROUTES: AdminCommandRoute[] = [
   { href: "/admin/coupons/new", label: "Add coupon", group: "Marketing", keywords: "new coupon create", anyOf: ["marketing.coupons"] },
   { href: "/admin/banners/new", label: "Add banner", group: "Marketing", keywords: "banners hero slider new", anyOf: ["marketing.storefront"] },
   { href: "/admin/home-sections", label: "Home sections", group: "Marketing", keywords: "home sections storefront banners hero slider featured", anyOf: ["marketing.storefront"] },
+  { href: "/admin/reviews", label: "Reviews", group: "Marketing", keywords: "reviews ratings stars approve moderate", anyOf: ["marketing.reviews"] },
   { href: "/admin/pages", label: "Pages", group: "Content", keywords: "pages policies", anyOf: ["content.pages"] },
   { href: "/admin/faqs", label: "FAQs", group: "Content", keywords: "faqs help", anyOf: ["content.pages"] },
   { href: "/admin/messages", label: "Messages", group: "Content", keywords: "messages inbox contact", anyOf: ["content.messages"] },

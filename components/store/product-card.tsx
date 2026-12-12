@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Package from "lucide-react/icons/package";
+import Star from "lucide-react/icons/star";
 import { ProductCardActions } from "@/components/store/product-card-actions";
 import {
   getProductCardDefaultVariantId,
@@ -45,6 +46,7 @@ export function ProductCard({ product, priority = false, className }: ProductCar
               width={640}
               height={800}
               loading={priority ? "eager" : "lazy"}
+              fetchPriority={priority ? "high" : undefined}
               decoding="async"
               className={cn(
                 "h-full w-full object-cover",
@@ -94,6 +96,16 @@ export function ProductCard({ product, priority = false, className }: ProductCar
           <h3 className="mt-1 line-clamp-2 text-sm leading-snug font-medium text-foreground underline-offset-4 pointer-fine:group-hover/card:underline lg:line-clamp-1 lg:font-semibold">
             {product.name}
           </h3>
+
+          {product.ratingCount > 0 ? (
+            <p className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
+              <Star aria-hidden className="size-3.5 shrink-0 fill-current text-highlight" />
+              <span className="sr-only">{t("reviews.cardSr", { rating: product.ratingAvg.toFixed(1), count: product.ratingCount })}</span>
+              <span aria-hidden>
+                {product.ratingAvg.toFixed(1)} ({product.ratingCount})
+              </span>
+            </p>
+          ) : null}
 
           <div className="mt-auto flex flex-wrap items-baseline gap-x-2 gap-y-0.5 pt-2 tabular-nums">
             {product.onSale ? (

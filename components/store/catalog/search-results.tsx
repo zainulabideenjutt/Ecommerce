@@ -761,6 +761,7 @@ export function SearchResults({
                 </Empty>
               ) : (
                 <div className="flex flex-col gap-8">
+                  <h2 className="sr-only">{t("catalog.productsHeading")}</h2>
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-5">
                     {result.items.map((product, index) => (
                       <ProductCard key={product.id} product={product} priority={index < 4} />

@@ -51,6 +51,8 @@ import {
 export interface ProductDetailProps {
   product: StorefrontProductDetail;
   related: StorefrontProductCard[];
+  /** The customer reviews section, rendered by the page (FR-4.6). */
+  reviews: React.ReactNode;
   /** Link to a published size page, or null when the store has none (then the link is omitted). */
 }
 
@@ -62,7 +64,7 @@ function FacebookIcon({ className }: { className?: string }) {
   );
 }
 
-export function ProductDetail({ product, related }: ProductDetailProps) {
+export function ProductDetail({ product, related, reviews }: ProductDetailProps) {
   const router = useRouter();
   const wishlist = useWishlist();
   const initialVariant = React.useMemo(
@@ -291,11 +293,15 @@ export function ProductDetail({ product, related }: ProductDetailProps) {
             <h1 className="font-heading text-xl font-semibold tracking-tight text-foreground lg:text-3xl">{product.name}</h1>
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
               {product.ratingCount > 0 ? (
-                <span className="inline-flex items-center gap-1 text-xs font-medium text-foreground tabular-nums">
+                <a
+                  href="#reviews"
+                  aria-label={t("product.reviews.jump", { rating: product.ratingAvg.toFixed(1), count: product.ratingCount })}
+                  className="relative inline-flex items-center gap-1 text-xs font-medium text-foreground tabular-nums underline-offset-4 after:absolute after:-inset-3 hover:underline"
+                >
                   <Star aria-hidden className="size-3.5 fill-current text-highlight" />
                   <span>{product.ratingAvg.toFixed(1)}</span>
                   <span className="text-muted-foreground">({product.ratingCount})</span>
-                </span>
+                </a>
               ) : (
                 <span />
               )}
@@ -610,16 +616,7 @@ export function ProductDetail({ product, related }: ProductDetailProps) {
         </div>
       </div>
 
-      {/* Reviews (FR-4.6): listing and writing reviews arrive with FR-9.2, so only the empty state exists. */}
-      <section aria-labelledby="reviews-heading" className="rounded-xl bg-surface p-5 lg:p-8">
-        <h2 id="reviews-heading" className="text-xs font-semibold tracking-widest text-brand uppercase">
-          {t("product.reviews.heading")}
-        </h2>
-        <div className="mt-3 flex flex-col gap-1">
-          <p className="text-base font-semibold">{t("product.reviews.emptyTitle")}</p>
-          <p className="text-sm text-muted-foreground">{t("product.reviews.emptyBody")}</p>
-        </div>
-      </section>
+      {reviews}
 
       {/* Related products (FR-4.6) */}
       {related.length > 0 ? (

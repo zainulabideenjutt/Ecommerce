@@ -66,6 +66,9 @@
   --color-highlight-soft: var(--highlight-soft);
   --color-highlight-soft-foreground: var(--highlight-soft-foreground);
   --color-brand-soft: var(--brand-soft);
+  --color-whatsapp: var(--whatsapp);
+  --color-whatsapp-hover: var(--whatsapp-hover);
+  --color-whatsapp-foreground: var(--whatsapp-foreground);
   --color-brand-soft-foreground: var(--brand-soft-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
@@ -133,6 +136,10 @@
 
   --brand-soft: #ddf6f3;
   --brand-soft-foreground: #00504a;
+  /* WhatsApp's own brand green, the same in both themes (floating chat button). */
+  --whatsapp: #25d366;
+  --whatsapp-hover: #1ebe5d;
+  --whatsapp-foreground: #ffffff;
   --destructive: #ba1a1a;
   --destructive-foreground: #ffffff;
   --destructive-soft: #ffdad6;
@@ -164,6 +171,30 @@
   --sidebar-accent-foreground: #006f67;
   --sidebar-border: #eae7ea;
   --sidebar-ring: #006a63;
+}
+
+/*
+  Bars fixed to the bottom of phone and tablet screens. The bag drawer, the WhatsApp button and
+  toasts use these heights to sit above the bars instead of under them.
+  --tab-bar-height: the store tab bar (BottomNav), where it shows; product pages swap it for a buy bar.
+  --bottom-bar-height: whichever bar is up: the tab bar, or the product page's buy bar while it shows.
+*/
+:root {
+  --tab-bar-height: 0px;
+  --bottom-bar-height: 0px;
+}
+@media (width < 64rem) {
+  :root:has([data-bottom-nav]) {
+    --tab-bar-height: calc(4rem + env(safe-area-inset-bottom));
+    --bottom-bar-height: var(--tab-bar-height);
+  }
+  :root:has([data-mobile-buybar]) {
+    --tab-bar-height: 0px;
+    --bottom-bar-height: 0px;
+  }
+  :root:has([data-mobile-buybar]:not([inert])) {
+    --bottom-bar-height: calc(3.5rem + max(0.75rem, env(safe-area-inset-bottom)));
+  }
 }
 
 /* Admin buttons use the softer ink from the Stitch admin screens. */

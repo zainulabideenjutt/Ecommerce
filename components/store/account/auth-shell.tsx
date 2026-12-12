@@ -1,8 +1,8 @@
 import * as React from "react";
 import { t } from "@/i18n";
 
-// The `data-auth-page` marker makes the store header, footer and tab bar switch to their
-// distraction-free variants (see SiteHeader / SiteFooter).
+// Sign-in, register and reset pages: the centred card inside the normal store shell, so the header,
+// footer and phone tab bar stay the same as on every other page.
 export function AuthShell({
   title,
   subtitle,
@@ -13,7 +13,7 @@ export function AuthShell({
   children: React.ReactNode;
 }) {
   return (
-    <div data-auth-page className="px-4 py-8 sm:px-6 sm:py-16">
+    <div className="px-4 py-8 sm:px-6 sm:py-16">
       <div className="mx-auto flex w-full max-w-[460px] flex-col gap-6">
         <div className="flex flex-col items-center gap-1.5 text-center">
           <p className="text-xs font-semibold tracking-[0.2em] text-brand uppercase">{t("auth.portalKicker")}</p>

@@ -1,0 +1,27 @@
+import { t } from "@/i18n";
+import { WhatsAppIcon } from "./whatsapp-icon";
+
+/**
+ * Floating WhatsApp chat button, bottom right on every store page (FR-1.4 / FR-11.1: reach the store
+ * on WhatsApp). Opens a chat with the store's number with "Hi" already typed, so the shopper only taps
+ * Send. On phones and tablets it floats above the tab bar, or above the product page's buy bar while
+ * that shows (--bottom-bar-height, see globals.css). Hidden when no WhatsApp number is set.
+ */
+export function WhatsAppButton({ whatsappUrl }: { whatsappUrl: string | null }) {
+  if (!whatsappUrl) return null;
+  const href = `${whatsappUrl}?text=${encodeURIComponent(t("whatsappFab.greeting"))}`;
+  return (
+    <div className="fixed right-4 bottom-4 z-30 -translate-y-(--bottom-bar-height) transition-transform duration-200 ease-out print:hidden lg:right-6 lg:bottom-6">
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={t("whatsappFab.label")}
+        data-testid="whatsapp-fab"
+        className="flex size-13 items-center justify-center rounded-full bg-whatsapp text-whatsapp-foreground shadow-[0_8px_24px_rgb(0_0_0/0.18)] transition-[translate,background-color] duration-200 ease-out hover:-translate-y-0.5 hover:bg-whatsapp-hover focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none lg:size-14"
+      >
+        <WhatsAppIcon className="size-6.5" />
+      </a>
+    </div>
+  );
+}

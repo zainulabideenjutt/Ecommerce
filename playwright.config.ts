@@ -11,6 +11,15 @@ const baseURL = `http://localhost:${PORT}`;
  */
 // Specs that change store-wide settings run last (see projects below): settings, payment settings, online payment.
 const SETTINGS_SPEC = /(settings|online-payment)\.spec\.ts/;
+// NFR-2: cross-browser.spec.ts runs one purchase on each engine, only with `npm run test:e2e:browsers`
+// (needs `npx playwright install firefox webkit`; WEBKIT_PATH points at another WebKit if needed).
+const CROSS_BROWSER_SPEC = /cross-browser\.spec\.ts/;
+const browsers = [
+  { name: 'iphone-safari', use: { ...devices['iPhone 15'], launchOptions: { executablePath: process.env.WEBKIT_PATH } } },
+  { name: 'android-chrome', use: { ...devices['Pixel 7'], channel: 'chrome' } },
+  { name: 'desktop-firefox', use: devices['Desktop Firefox'] },
+  { name: 'desktop-chrome', use: { ...devices['Desktop Chrome'], channel: 'chrome' } },
+];
 const viewports = [
   {
     name: 'mobile-375',
@@ -39,20 +48,20 @@ export default defineConfig({
     baseURL,
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
     trace: 'on-first-retry',
-    channel: 'chrome',
   },
 
   projects: [
     { name: 'setup', testMatch: /auth\.setup\.ts/, use: { ...devices['Desktop Chrome'], channel: 'chrome' } },
     // settings.spec.ts changes store-wide settings (name, currency format), so it runs only after
     // every other spec has finished, in its own "-settings" projects.
-    ...viewports.map((v) => ({ name: v.name, use: v.use, dependencies: ['setup'], testIgnore: SETTINGS_SPEC })),
+    ...viewports.map((v) => ({ name: v.name, use: v.use, dependencies: ['setup'], testIgnore: [SETTINGS_SPEC, CROSS_BROWSER_SPEC] })),
     ...viewports.map((v) => ({
       name: `${v.name}-settings`,
       use: v.use,
       testMatch: SETTINGS_SPEC,
       dependencies: viewports.map((d) => d.name),
     })),
+    ...(process.env.CROSS_BROWSER ? browsers.map((b) => ({ ...b, testMatch: CROSS_BROWSER_SPEC })) : []),
   ],
 
   /* Run your local dev server before starting the tests. See https://playwright.dev/docs/test-webserver */

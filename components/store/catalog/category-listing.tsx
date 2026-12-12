@@ -699,6 +699,7 @@ export function CategoryListing({
             </Empty>
           ) : (
             <div className="flex flex-col gap-8">
+              <h2 className="sr-only">{t("catalog.productsHeading")}</h2>
               <div className="grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-4 lg:gap-y-8">
                 {list.items.map((product, index) => (
                   <ProductCard key={product.id} product={product} priority={index < 4} />

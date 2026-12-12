@@ -3,6 +3,7 @@ import type { Context, MiddlewareHandler } from "hono";
 import { t } from "@/i18n";
 import { getDb, type DB } from "../db/client";
 import { rateLimits } from "../db/schema";
+import { clientIpFromHeaders, ipBucket } from "./client-ip";
 import { errorBody } from "./errors";
 
 export interface RateLimitResult {
@@ -40,10 +41,9 @@ export function consumeRateLimit(
   });
 }
 
-/** Best-effort client IP. Only trust these headers behind a proxy that sets them. */
+/** The visitor's address as our own proxy reports it (lib/client-ip.ts). */
 export function clientIp(c: Context): string {
-  const forwarded = c.req.header("x-forwarded-for")?.split(",")[0]?.trim();
-  return forwarded || c.req.header("x-real-ip") || "unknown";
+  return clientIpFromHeaders(c.req.raw.headers) ?? "unknown";
 }
 
 export interface RateLimitOptions {
@@ -58,7 +58,7 @@ export interface RateLimitOptions {
 /** Hono middleware: 429 with the standard error shape and Retry-After when over the limit. */
 export function rateLimit(options: RateLimitOptions): MiddlewareHandler {
   return async (c, next) => {
-    const id = options.key ? options.key(c) : clientIp(c);
+    const id = options.key ? options.key(c) : ipBucket(clientIp(c));
     const result = consumeRateLimit(getDb(), `${options.name}:${id}`, options.limit, options.windowMs);
     c.header("RateLimit-Limit", String(options.limit));
     c.header("RateLimit-Remaining", String(result.remaining));
