@@ -25,6 +25,9 @@ export function googleCredentials(): { clientId: string; clientSecret: string } 
   return clientId && clientSecret ? { clientId, clientSecret } : null;
 }
 
+/** Codes expire in 5 minutes: after the fourth try a retry would deliver a dead code. */
+const OTP_ATTEMPTS = 4;
+
 // Self-service account endpoints team accounts may not use (see hooks.before below).
 const TEAM_BLOCKED_PATHS = new Set(["/update-user", "/change-email", "/change-password", "/set-password", "/delete-user"]);
 
@@ -130,7 +133,7 @@ export function createAuth(db: DB) {
             template: "otp_verify",
             params: { code },
             body: `Your Zain Wear verification code is ${code}. It expires in 5 minutes.`,
-          });
+          }, { maxAttempts: OTP_ATTEMPTS });
           drainSoon();
         },
         sendPasswordResetOTP: async ({ phoneNumber: phone, code }) => {
@@ -142,7 +145,7 @@ export function createAuth(db: DB) {
             template: "otp_reset",
             params: { code },
             body: `Your Zain Wear password reset code is ${code}. It expires in 5 minutes.`,
-          });
+          }, { maxAttempts: OTP_ATTEMPTS });
           drainSoon();
         },
       }),

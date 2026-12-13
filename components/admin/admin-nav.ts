@@ -172,7 +172,15 @@ export function resolveAdminBreadcrumbs(pathname: string): AdminCrumb[] {
       return [
         { label: "Settings", href: "/admin/settings/store" },
         { label: tabLabel, href: "/admin/settings/notifications" },
-        { label: "Edit message" },
+        { label: tail === "whatsapp" ? "WhatsApp" : "Edit message" },
+      ];
+    }
+    if (sub === "delivery" && tail === "zones") {
+      const zoneId = parts[3];
+      return [
+        { label: "Settings", href: "/admin/settings/store" },
+        { label: tabLabel, href: "/admin/settings/delivery" },
+        { label: zoneId === "new" ? "Add zone" : "Edit zone" },
       ];
     }
     return [{ label: "Settings", href: "/admin/settings/store" }, { label: tabLabel }];
@@ -277,9 +285,10 @@ const ALL_COMMAND_ROUTES: AdminCommandRoute[] = [
   { href: "/admin/faqs", label: "FAQs", group: "Content", keywords: "faqs help", anyOf: ["content.pages"] },
   { href: "/admin/messages", label: "Messages", group: "Content", keywords: "messages inbox contact", anyOf: ["content.messages"] },
   { href: "/admin/settings/store", label: "Store settings", group: "Settings", keywords: "settings store name", adminOnly: true },
-  { href: "/admin/settings/delivery", label: "Delivery & cities", group: "Settings", keywords: "settings delivery cities shipping", adminOnly: true },
+  { href: "/admin/settings/delivery", label: "Delivery & cities", group: "Settings", keywords: "settings delivery cities shipping zones", adminOnly: true },
   { href: "/admin/settings/payments", label: "Payment settings", group: "Settings", keywords: "settings payments cod jazzcash easypaisa", adminOnly: true },
   { href: "/admin/settings/notifications", label: "Notifications", group: "Settings", keywords: "settings notifications whatsapp email messages templates", adminOnly: true },
+  { href: "/admin/settings/notifications/whatsapp", label: "Connect WhatsApp", group: "Settings", keywords: "whatsapp cloud api meta token templates otp", adminOnly: true },
   { href: "/admin/users", label: "Team", group: "Team", keywords: "team staff users", adminOnly: true },
   { href: "/admin/activity", label: "Activity log", group: "Team", keywords: "activity audit log", adminOnly: true },
   { href: "/admin/profile", label: "My profile", group: "Account", keywords: "my profile account password email name sign in" },

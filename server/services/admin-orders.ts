@@ -33,9 +33,9 @@ import {
 } from "../db/schema";
 import { AppError, conflict } from "../lib/errors";
 import { logActivity } from "./activity-log";
+import { cityDeliveryFee, loadDeliveryRule } from "./delivery";
 import { computeDeliveryQuote, computeLineTax } from "./pricing";
 import { adminOrderReturns } from "./returns";
-import { getSettings } from "./settings";
 import { changeStock, InsufficientStockError } from "./stock";
 import { computeEffectivePrice } from "./storefront-catalog";
 import { imagesByKey, orderDetail, orderNotFound, paymentMethodLabel, statusLabel, transition, type OrderActor } from "./orders";
@@ -496,19 +496,23 @@ export function editOrder(db: DB, actor: StaffUser, orderId: number, input: Edit
           .run();
       }
 
+      if (itemChanges.length) fields.push("items");
+    }
+
+    // A new city or new items change the totals; fixing a name or phone number never does. An order that
+    // is already paid keeps its delivery fee when only the city changes.
+    const cityChanged = fields.includes("cityId");
+    if (itemChanges.length || (cityChanged && order.paymentStatus !== "paid")) {
       // Totals from the stored lines (D6: free delivery uses the subtotal before coupon).
       const lines = tx.select({ lineTotal: orderItems.lineTotal, lineTax: orderItems.lineTax }).from(orderItems).where(eq(orderItems.orderId, order.id)).all();
       const subtotal = lines.reduce((a, l) => a + l.lineTotal, 0);
       const taxTotal = lines.reduce((a, l) => a + l.lineTax, 0);
-      const s = getSettings(tx, ["delivery.charge_enabled", "delivery.free_above_enabled", "delivery.free_above_amount"]);
-      const delivery = computeDeliveryQuote(subtotal, {
-        chargeEnabled: s["delivery.charge_enabled"],
-        freeAboveEnabled: s["delivery.free_above_enabled"],
-        freeAboveAmount: s["delivery.free_above_amount"],
-      });
-      const grandTotal = subtotal - order.discountTotal + delivery.fee + (order.pricesIncludeTax ? 0 : taxTotal);
-      Object.assign(patch, { subtotal, taxTotal, deliveryFee: delivery.fee, grandTotal });
-      if (itemChanges.length) fields.push("items");
+      // Replacement orders are always delivered free (D5).
+      const deliveryFee = order.replacementForOrderId
+        ? 0
+        : computeDeliveryQuote(subtotal, loadDeliveryRule(tx), cityDeliveryFee(tx, input.cityId ?? order.cityId)).fee;
+      const grandTotal = subtotal - order.discountTotal + deliveryFee + (order.pricesIncludeTax ? 0 : taxTotal);
+      Object.assign(patch, { subtotal, taxTotal, deliveryFee, grandTotal });
     }
 
     tx.update(orders).set(patch).where(eq(orders.id, order.id)).run();

@@ -1,4 +1,4 @@
-import { and, desc, gte, inArray, isNull, lt, notInArray, sql } from "drizzle-orm";
+import { and, desc, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { paisaToRupees } from "@/shared/money";
 import {
   periodLabel,
@@ -20,12 +20,13 @@ import { orderItems, orders, products } from "../db/schema";
 import { validationError } from "../lib/errors";
 import { toCsv, type Cell } from "../lib/csv";
 import { toXlsx } from "../lib/xlsx";
-import { karachiDay, karachiDayStart, NON_SALE_STATUSES } from "./dashboard";
+import { karachiDay, karachiDayStart } from "./dashboard";
 import { paymentMethodLabel } from "./orders";
+import { isSale, keptSubtotal, netSales as netSalesOf, soldQty } from "./sales";
 
 // Reports (FR-A7.1): sales by day/month, top products, sales by city and by payment method,
-// with CSV and Excel export. Uses the dashboard's rules: Asia/Karachi days, and cancelled,
-// returned and refunded orders are not sales. Admin only (FR-A8.1, checked in the route).
+// with CSV and Excel export. Uses the dashboard's rules: Asia/Karachi days, and sales are the money
+// kept after cancellations, returns and refunds (./sales). Admin only (FR-A8.1, checked in the route).
 
 const DAY_MS = 86_400_000;
 const KARACHI_OFFSET_MS = 5 * 3_600_000;
@@ -50,7 +51,7 @@ function saleOrdersIn(range: ReportRange) {
   return and(
     gte(orders.createdAt, karachiDayStart(range.from)),
     lt(orders.createdAt, karachiDayStart(range.to) + DAY_MS),
-    notInArray(orders.status, [...NON_SALE_STATUSES]),
+    isSale,
   );
 }
 
@@ -74,11 +75,11 @@ export function salesReport(db: DB, range: ReportRange, groupBy: ReportGroupBy):
     .select({
       period,
       orders: sql<number>`count(*)`.mapWith(Number),
-      items: sql<number>`coalesce(sum((select sum(${orderItems.qty}) from ${orderItems} where ${orderItems.orderId} = ${orders.id})), 0)`.mapWith(Number),
-      subtotal: sql<number>`coalesce(sum(${orders.subtotal}), 0)`.mapWith(Number),
+      items: sql<number>`coalesce(sum((select sum(${soldQty}) from order_items where order_items.order_id = orders.id)), 0)`.mapWith(Number),
+      subtotal: sql<number>`coalesce(sum(${keptSubtotal}), 0)`.mapWith(Number),
       discounts: sql<number>`coalesce(sum(${orders.discountTotal}), 0)`.mapWith(Number),
       delivery: sql<number>`coalesce(sum(${orders.deliveryFee}), 0)`.mapWith(Number),
-      netSales: sql<number>`coalesce(sum(${orders.grandTotal}), 0)`.mapWith(Number),
+      netSales: sql<number>`coalesce(sum(${netSalesOf}), 0)`.mapWith(Number),
     })
     .from(orders)
     .where(saleOrdersIn(range))
@@ -117,8 +118,8 @@ export function topProductsReport(db: DB, range: ReportRange, limit = TOP_PRODUC
   // Order lines keep a snapshot of the name and SKU; group by product so renamed or
   // deleted products still add up. Lines without a product id group by their SKU.
   const key = sql<string>`coalesce('p' || ${orderItems.productId}, 's' || ${orderItems.sku})`;
-  const units = sql<number>`sum(${orderItems.qty})`.mapWith(Number);
-  const revenue = sql<number>`sum(${orderItems.lineTotal})`.mapWith(Number);
+  const units = sql<number>`sum(${soldQty})`.mapWith(Number);
+  const revenue = sql<number>`sum(${orderItems.unitPrice} * ${soldQty})`.mapWith(Number);
   const rows = db
     .select({
       key,
@@ -133,7 +134,7 @@ export function topProductsReport(db: DB, range: ReportRange, limit = TOP_PRODUC
     })
     .from(orderItems)
     .innerJoin(orders, sql`${orders.id} = ${orderItems.orderId}`)
-    .where(saleOrdersIn(range))
+    .where(and(saleOrdersIn(range), sql`${soldQty} > 0`))
     .groupBy(key)
     .orderBy(desc(revenue), desc(units))
     .all();
@@ -165,7 +166,7 @@ export function topProductsReport(db: DB, range: ReportRange, limit = TOP_PRODUC
 }
 
 export function cityReport(db: DB, range: ReportRange): CityReport {
-  const netSales = sql<number>`sum(${orders.grandTotal})`.mapWith(Number);
+  const netSales = sql<number>`sum(${netSalesOf})`.mapWith(Number);
   const rows = db
     .select({
       city: orders.cityName,
@@ -187,7 +188,7 @@ export function paymentMethodReport(db: DB, range: ReportRange): PaymentMethodRe
     .select({
       method: orders.paymentMethod,
       orders: sql<number>`count(*)`.mapWith(Number),
-      netSales: sql<number>`sum(${orders.grandTotal})`.mapWith(Number),
+      netSales: sql<number>`sum(${netSalesOf})`.mapWith(Number),
     })
     .from(orders)
     .where(saleOrdersIn(range))

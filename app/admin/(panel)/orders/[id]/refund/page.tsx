@@ -16,7 +16,7 @@ import type { RefundMethod } from "@/shared/returns";
 
 export const metadata: Metadata = { title: "Refund order" };
 
-// FR-R.3, FR-A3.5: refund a returned, paid order (Stitch "Admin Refund Order (#10234)").
+// FR-R.3, FR-A3.5: refund a paid order that came back or was cancelled (Stitch "Admin Refund Order (#10234)").
 export default async function RefundOrderPage({ params }: { params: Promise<{ id: string }> }) {
   const staff = await requireStaffPage();
   if (!can(staff, "returns.refund")) return <NoAccess />;
@@ -25,6 +25,7 @@ export default async function RefundOrderPage({ params }: { params: Promise<{ id
   const defaultMethod: RefundMethod = order.paymentMethod === "cod" ? "cash" : order.paymentMethod;
   const meta = [
     order.returns.returnedAt ? t("returns.ui.refund.receivedOn", { time: shortDateTime(order.returns.returnedAt) }) : null,
+    order.cancelledAt ? t("returns.ui.refund.cancelledOn", { time: shortDateTime(order.cancelledAt) }) : null,
     order.paymentMethodLabel,
     t("returns.ui.refund.paid", { amount: formatPKR(order.returns.amountPaid) }),
   ].filter(Boolean);
@@ -42,7 +43,7 @@ export default async function RefundOrderPage({ params }: { params: Promise<{ id
 
       <Card className="mb-6">
         <CardContent className="pt-6">
-          <RefundForm orderId={order.id} refundable={order.returns.refundable} defaultMethod={defaultMethod} />
+          <RefundForm orderId={order.id} refundable={order.returns.refundable} suggested={order.returns.suggestedRefund} defaultMethod={defaultMethod} />
         </CardContent>
       </Card>
 

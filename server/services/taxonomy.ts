@@ -16,7 +16,7 @@ import {
 } from "@/shared/catalog";
 import type { Conn, DB } from "../db/client";
 import { attributes, attributeValues, brands, categories, products, productTags, productVariants, tags, variantOptionValues } from "../db/schema";
-import { AppError, conflict, notFound } from "../lib/errors";
+import { AppError, conflict, notFound, validationError } from "../lib/errors";
 import { logActivity, type Actor } from "./activity-log";
 import { syncBrandProductsFts, syncCategoryProductsFts, syncTagProductsFts } from "./search";
 import { checkSizeGuideId } from "./size-guides";
@@ -253,6 +253,17 @@ export function listBrandsWithCounts(db: Conn) {
 }
 export type BrandWithCount = ReturnType<typeof listBrandsWithCounts>[number];
 
+/** Two brands (or tags) called "Winter" can't be told apart in pickers, filters or a CSV import. */
+function assertNameFree(tx: Conn, table: typeof brands | typeof tags, name: string, message: string, excludeId?: number) {
+  const wanted = name.trim().replace(/\s+/g, " ").toLowerCase();
+  const taken = tx
+    .select({ id: table.id, name: table.name })
+    .from(table)
+    .all()
+    .some((r) => r.id !== excludeId && r.name.trim().replace(/\s+/g, " ").toLowerCase() === wanted);
+  if (taken) throw validationError({ name: [message] });
+}
+
 function getBrand(db: Conn, id: number) {
   const row = db.select().from(brands).where(eq(brands.id, id)).get();
   if (!row) throw notFound("That brand doesn't exist.");
@@ -262,6 +273,7 @@ function getBrand(db: Conn, id: number) {
 export function createBrand(db: DB, actor: Actor, input: In<typeof brandInputSchema>, meta: Meta = {}) {
   return db.transaction((tx) => {
     const now = Date.now();
+    assertNameFree(tx, brands, input.name, "A brand with this name already exists.");
     const slug = resolveSlug(tx, brands, { explicit: input.slug, name: input.name, fallback: "brand" });
     const row = tx.insert(brands).values({ name: input.name, slug, createdAt: now, updatedAt: now }).returning().get();
     logActivity(tx, actor, { action: "brand.create", entityType: "brand", entityId: String(row.id), meta: { name: row.name }, ipAddress: meta.ipAddress });
@@ -272,6 +284,7 @@ export function createBrand(db: DB, actor: Actor, input: In<typeof brandInputSch
 export function updateBrand(db: DB, actor: Actor, id: number, input: In<typeof brandUpdateSchema>, meta: Meta = {}) {
   return db.transaction((tx) => {
     const current = getBrand(tx, id);
+    if (input.name !== undefined) assertNameFree(tx, brands, input.name, "A brand with this name already exists.", id);
     const slug =
       input.slug !== undefined && input.slug !== current.slug
         ? resolveSlug(tx, brands, { explicit: input.slug, name: current.name, excludeId: id })
@@ -334,6 +347,7 @@ function getTag(db: Conn, id: number) {
 export function createTag(db: DB, actor: Actor, input: In<typeof tagInputSchema>, meta: Meta = {}) {
   return db.transaction((tx) => {
     const now = Date.now();
+    assertNameFree(tx, tags, input.name, "A tag with this name already exists.");
     const slug = resolveSlug(tx, tags, { explicit: input.slug, name: input.name, fallback: "tag" });
     const row = tx.insert(tags).values({ name: input.name, slug, createdAt: now, updatedAt: now }).returning().get();
     logActivity(tx, actor, { action: "tag.create", entityType: "tag", entityId: String(row.id), meta: { name: row.name }, ipAddress: meta.ipAddress });
@@ -344,6 +358,7 @@ export function createTag(db: DB, actor: Actor, input: In<typeof tagInputSchema>
 export function updateTag(db: DB, actor: Actor, id: number, input: In<typeof tagUpdateSchema>, meta: Meta = {}) {
   return db.transaction((tx) => {
     const current = getTag(tx, id);
+    if (input.name !== undefined) assertNameFree(tx, tags, input.name, "A tag with this name already exists.", id);
     const slug =
       input.slug !== undefined && input.slug !== current.slug
         ? resolveSlug(tx, tags, { explicit: input.slug, name: current.name, excludeId: id })

@@ -2,9 +2,21 @@ import { z } from "zod";
 import { CURRENCY_FORMATS, type CurrencyFormat } from "./content";
 import { ga4IdSchema, metaPixelIdSchema } from "./analytics";
 import { pkMobileSchema } from "./phone";
+import { WHATSAPP_MESSAGES } from "./whatsapp";
 
 const optionalUrl = z.url().nullable();
 const optionalText = z.string().trim().min(1).nullable();
+
+/** One message template on WhatsApp (server/services/whatsapp-settings.ts). */
+const whatsappTemplateState = z.object({
+  name: z.string(),
+  body: z.string(),
+  /** Meta's own word (APPROVED, PENDING, REJECTED…), or FAILED when it could not be created. */
+  status: z.string(),
+  reason: z.string().nullable(),
+  /** The approved version customers get. */
+  live: z.object({ name: z.string(), body: z.string() }).nullable(),
+});
 
 // Every non-secret setting, its validation and its default. Secrets (gateway keys,
 // courier credentials) are added in later phases with is_secret = true.
@@ -28,6 +40,8 @@ export const settingDefinitions = {
   "delivery.charge_enabled": { schema: z.boolean(), default: false },
   "delivery.free_above_enabled": { schema: z.boolean(), default: false },
   "delivery.free_above_amount": { schema: z.number().int().nonnegative().nullable(), default: null },
+  // FR-S.1: the zone for cities that aren't in any other zone.
+  "delivery.default_zone_id": { schema: z.number().int().positive().nullable(), default: null },
   "cod.max_order_value": { schema: z.number().int().positive().nullable(), default: null },
   "policy.open_parcel_text": {
     schema: z.string().trim().min(1).max(300),
@@ -38,6 +52,15 @@ export const settingDefinitions = {
   "payments.cod.enabled": { schema: z.boolean(), default: true },
   "payments.jazzcash.enabled": { schema: z.boolean(), default: false },
   "payments.easypaisa.enabled": { schema: z.boolean(), default: false },
+  // FR-10.1: WhatsApp Cloud API. The access token is a secret row, read only by whatsapp-settings.ts.
+  "whatsapp.enabled": { schema: z.boolean(), default: false },
+  "whatsapp.phone_number_id": { schema: z.string(), default: "" },
+  "whatsapp.business_account_id": { schema: z.string(), default: "" },
+  "whatsapp.connection": {
+    schema: z.object({ displayPhone: z.string(), verifiedName: z.string().nullable(), checkedAt: z.number() }).nullable(),
+    default: null,
+  },
+  "whatsapp.templates": { schema: z.partialRecord(z.enum(WHATSAPP_MESSAGES), whatsappTemplateState), default: {} },
   "tax.prices_include_tax": { schema: z.boolean(), default: true },
   // FR-A2.4: a variant at or below this stock shows as low stock.
   "inventory.low_stock_threshold": { schema: z.number().int().min(0).max(10000), default: 5 },

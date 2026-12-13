@@ -1,8 +1,8 @@
 "use client";
 
 import { useForm } from "@tanstack/react-form";
-import Info from "lucide-react/icons/info";
 import { useRouter } from "next/navigation";
+import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { parseRupees, rupeesText } from "@/client/admin-api";
 import { adminContentApi } from "@/client/admin-content";
@@ -57,9 +57,14 @@ function toPatch(v: Values) {
   };
 }
 
-// FR-A6.3 (partial): delivery charge on/off, free-delivery threshold, COD rules and the
-// open-parcel line. Per-zone rates arrive in Phase 13.
-export function DeliverySettingsForm({ settings }: { settings: DeliverySettings }) {
+// FR-A6.3: delivery charge on/off, free-delivery threshold, COD rules and the open-parcel line.
+export function DeliverySettingsForm({
+  settings,
+  zonesCard,
+}: {
+  settings: DeliverySettings;
+  zonesCard?: ReactNode;
+}) {
   const router = useRouter();
   const errors = useFormErrors();
   const form = useForm({
@@ -132,20 +137,26 @@ export function DeliverySettingsForm({ settings }: { settings: DeliverySettings 
         </CardHeader>
         <CardContent>
           <FieldGroup>
-            <p className="flex items-start gap-2 rounded-lg bg-info-soft px-3 py-2 text-sm text-info-soft-foreground">
-              <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
-              <span>{t("settings.ui.delivery.zonesNote")}</span>
-            </p>
             <form.Field name="chargeEnabled">
-              {(field) => (
-                <SwitchField
-                  id="delivery-charge"
-                  label={t("settings.ui.delivery.charge")}
-                  hint={t("settings.ui.delivery.chargeFieldHint")}
-                  checked={field.state.value}
-                  onCheckedChange={field.handleChange}
-                />
-              )}
+              {(field) => {
+                const errs = errors.errorsFor("chargeEnabled", field.state.meta.errors);
+                return (
+                  <div className="flex flex-col gap-1.5">
+                    <SwitchField
+                      id="delivery-charge"
+                      label={t("settings.ui.delivery.charge")}
+                      hint={t("settings.ui.delivery.chargeFieldHint")}
+                      checked={field.state.value}
+                      onCheckedChange={field.handleChange}
+                    />
+                    {errs.length > 0 ? (
+                      <p role="alert" className="text-xs font-medium text-destructive">
+                        {typeof errs[0] === "string" ? errs[0] : errs[0]?.message}
+                      </p>
+                    ) : null}
+                  </div>
+                );
+              }}
             </form.Field>
             <form.Subscribe selector={(s) => [s.values.chargeEnabled, s.values.freeAboveEnabled] as const}>
               {([chargeEnabled, freeAboveEnabled]) => (
@@ -169,6 +180,8 @@ export function DeliverySettingsForm({ settings }: { settings: DeliverySettings 
           </FieldGroup>
         </CardContent>
       </Card>
+
+      {zonesCard}
 
       <Card>
         <CardHeader>

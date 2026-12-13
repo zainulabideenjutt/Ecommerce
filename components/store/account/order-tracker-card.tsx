@@ -12,14 +12,14 @@ import Home from "lucide-react/icons/home";
 import PackageX from "lucide-react/icons/package-x";
 import Truck from "lucide-react/icons/truck";
 import { toast } from "sonner";
-import { OrderStatusBadge, paymentStatusLabel } from "@/components/store/orders/order-parts";
+import { cancelText, OrderStatusBadge, paymentStatusLabel } from "@/components/store/orders/order-parts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { formatDateTime } from "@/shared/format";
 import { formatPKR } from "@/shared/money";
-import type { OrderDetail } from "@/shared/orders";
+import { isRefundDue, type OrderDetail } from "@/shared/orders";
 import { accountApi } from "./account-api";
 import { buildOrderTimeline, type OrderProgressStepStatus } from "./account-helpers";
 import { ConfirmDialog } from "./confirm-dialog";
@@ -196,8 +196,8 @@ export function OrderTrackerCard({
   onCancelled: () => Promise<void> | void;
 }) {
   const handleCancel = async () => {
-    await accountApi.cancelOrder(order.orderNumber, null);
-    toast.success(t("orders.ui.cancel.done"));
+    const res = await accountApi.cancelOrder(order.orderNumber, null);
+    toast.success(t(isRefundDue(res.order) ? "orders.ui.cancel.donePaid" : "orders.ui.cancel.done"));
     await onCancelled();
   };
 
@@ -219,7 +219,7 @@ export function OrderTrackerCard({
               </Button>
             }
             title={t("orders.ui.cancel.title", { number: order.orderNumber })}
-            description={t("orders.ui.cancel.body")}
+            description={cancelText(order)}
             confirmLabel={t("orders.ui.cancel.confirm")}
             pendingLabel={t("orders.ui.cancel.pending")}
             cancelLabel={t("orders.ui.cancel.keep")}

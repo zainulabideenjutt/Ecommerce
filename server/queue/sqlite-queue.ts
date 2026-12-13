@@ -10,6 +10,7 @@ import type {
   ProcessResult,
   Queue,
 } from "./types";
+import { PermanentJobError } from "./types";
 
 export interface SqliteQueueOptions {
   /** Clock, injectable for tests. */
@@ -66,7 +67,7 @@ export class SqliteQueue implements Queue {
         result.succeeded++;
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        const final = !handler || job.attempt >= job.maxAttempts;
+        const final = !handler || error instanceof PermanentJobError || job.attempt >= job.maxAttempts;
         this.fail(job, message, final);
         if (final) result.failed++;
         else result.retried++;

@@ -51,7 +51,6 @@ interface PaymentSettingsSnapshot {
 
 interface DeliverySettingsSnapshot {
   chargeEnabled: boolean;
-  standardFee: number;
   freeAboveEnabled: boolean;
   freeAboveAmount: number | null;
   codEnabled: boolean;
@@ -185,15 +184,29 @@ test.describe("Admin Payment Settings (AES-256-GCM) & Global Delivery/Checkout R
         "/api/admin/settings/delivery",
       );
 
+      const { zones: origZones } = await apiJson<{ zones: Array<{ id: number }> }>(
+        admin,
+        "GET",
+        "/api/admin/delivery-zones",
+      );
+      let tempZoneId: number | null = null;
+
       const guestCtx = await browser.newContext({ ...testInfo.project.use, storageState: undefined });
       const guestPage = await guestCtx.newPage();
       const errors = attachErrorCollectors(guestPage);
 
       try {
+        if (origZones.length === 0) {
+          const created = await apiJson<{ id: number }>(admin, "POST", "/api/admin/delivery-zones", {
+            name: "Rest of Pakistan QA",
+            fee: 25_000,
+            isDefault: true,
+          });
+          tempZoneId = created.id;
+        }
         // Configure COD max = Rs. 4,000; free delivery >= Rs. 5,000; enable JazzCash & Easypaisa
         await apiJson(admin, "PATCH", "/api/admin/settings/delivery", {
           chargeEnabled: true,
-          standardFee: 25_000, // Rs. 250
           freeAboveEnabled: true,
           freeAboveAmount: 500_000, // Rs. 5,000
           codEnabled: true,
@@ -292,13 +305,17 @@ test.describe("Admin Payment Settings (AES-256-GCM) & Global Delivery/Checkout R
         try {
           await apiJson(freshAdmin, "PATCH", "/api/admin/settings/delivery", {
             chargeEnabled: origDelivery.chargeEnabled,
-            standardFee: origDelivery.standardFee,
             freeAboveEnabled: origDelivery.freeAboveEnabled,
             freeAboveAmount: origDelivery.freeAboveAmount,
             codEnabled: origDelivery.codEnabled,
             codMaxOrderValue: origDelivery.codMaxOrderValue,
             openParcelText: origDelivery.openParcelText,
           });
+          if (tempZoneId !== null) {
+            await freshAdmin.delete(`/api/admin/delivery-zones/${tempZoneId}`, {
+              headers: { Origin: "http://localhost:3000" },
+            });
+          }
           await apiJson(freshAdmin, "PUT", "/api/admin/settings/payments", {
             cod: {
               enabled: origPay.cod.enabled,

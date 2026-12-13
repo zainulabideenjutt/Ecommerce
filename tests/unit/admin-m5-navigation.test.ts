@@ -87,7 +87,10 @@ describe("M5 Admin Navigation & Role Scoping (FR-A8.1)", () => {
       ["/admin/coupons/7", ["Marketing", "Coupons", "Edit"]],
       ["/admin/settings/store", ["Settings", "Store"]],
       ["/admin/settings/delivery", ["Settings", "Delivery"]],
+      ["/admin/settings/delivery/zones/new", ["Settings", "Delivery", "Add zone"]],
+      ["/admin/settings/delivery/zones/3", ["Settings", "Delivery", "Edit zone"]],
       ["/admin/settings/payments", ["Settings", "Payments"]],
+      ["/admin/settings/notifications/whatsapp", ["Settings", "Notifications", "WhatsApp"]],
       ["/admin/users", ["Team"]],
       ["/admin/activity", ["Team", "Activity log"]],
     ])("maps %s to %j", (pathname, expectedLabels) => {

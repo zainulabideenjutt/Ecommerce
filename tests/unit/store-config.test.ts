@@ -23,6 +23,15 @@ describe("deliveryMessage (FR-S.3)", () => {
       "Delivery all over Pakistan",
     );
   });
+
+  it("shows the zone fees, as a range when cities pay different amounts (FR-S.1)", () => {
+    const rule = { chargeEnabled: true, freeAboveEnabled: true, freeAboveAmount: 600000 };
+    const off = { ...rule, freeAboveEnabled: false };
+    expect(deliveryMessage({ ...rule, fees: { min: 15000, max: 35000 } })).toBe("Delivery Rs. 150 to Rs. 350, free over Rs. 6,000");
+    expect(deliveryMessage({ ...rule, fees: { min: 20000, max: 20000 } })).toBe("Delivery Rs. 200, free over Rs. 6,000");
+    expect(deliveryMessage({ ...off, fees: { min: 0, max: 35000 } })).toBe("Delivery up to Rs. 350 all over Pakistan");
+    expect(deliveryMessage({ ...off, fees: { min: 0, max: 0 } })).toBe("Free delivery all over Pakistan");
+  });
 });
 
 describe("contact helpers", () => {

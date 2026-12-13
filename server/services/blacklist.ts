@@ -10,7 +10,8 @@ import { logActivity, type Actor } from "./activity-log";
 
 // FR-C.2, FR-A4.2, D2: phones that may not use COD. Staff/Admin add; only Admin removes (route).
 
-const refused = sql<number>`(select count(*) from ${orders} where ${orders.phone} = ${phoneBlacklist.phone} and ${orders.status} in ('cancelled', 'returned', 'refunded'))`;
+// Parcels sent out and refused at the door. A cancelled order, or one returned after delivery, isn't a refusal.
+const refused = sql<number>`(select count(*) from ${orders} where ${orders.phone} = ${phoneBlacklist.phone} and ${orders.status} in ('returned', 'refunded') and ${orders.deliveredAt} is null)`;
 const total = sql<number>`(select count(*) from ${orders} where ${orders.phone} = ${phoneBlacklist.phone})`;
 
 function entries(db: Conn, phone?: string, q?: string): BlacklistEntry[] {

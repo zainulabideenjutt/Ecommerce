@@ -235,7 +235,7 @@ Guest access: `X-Order-Token` header (token from localStorage) or token obtained
 | POST `/orders/:id/shipment` · POST `/shipments/bulk` | S | Book Leopards (single/bulk), tracking auto-filled | S.4, A3.3 | 3 |
 | GET `/orders/:id/airway-bill` | S | Airway bill PDF/link from Leopards | A3.3 | 3 |
 | POST `/orders/:id/received-back` | S | Mark parcel received → Returned, restore stock | R.2, A3.5 | 3 |
-| POST `/orders/:id/refunds` | S | Amount, method, reference → Refunded, notify | R.3, A3.5 | 3 |
+| POST `/orders/:id/refunds` | S | Amount, method, reference → Refunded, notify. A cancelled order that was paid keeps the status Cancelled and only its payment becomes Refunded | R.3, A3.5 | 3 |
 | GET `/returns` · GET `/returns/:id` · GET `/returns/:id/photo` · POST `/returns/:id/approve` · POST `/returns/:id/reject` | S | Return requests (tabs, search), detail, private photo, decision with note | R.4, R.5 | 3 |
 | POST `/returns/:id/replacement-order` | S | For an approved exchange: create a Rs. 0 replacement order with chosen items (decision D5) | R.4, R.5 | 3 |
 | GET `/customers` · GET `/customers/:id` | A | List with orders count + total spent; history | A4.1 | 2 |
@@ -249,6 +249,7 @@ Guest access: `X-Order-Token` header (token from localStorage) or token obtained
 | GET · PATCH `/settings/delivery` · CRUD `/delivery-zones` · PATCH `/cities/:id` | A | Delivery toggle, zones, free-above, COD limits, open-parcel text, city zone/COD | A6.3, S.0–S.2 | 1 (toggle/COD), 2 (zones) |
 | GET · PATCH `/settings/payments` | A | Gateway keys (write-only, encrypted), enable/disable | A6.4 | 1 (COD), 3 |
 | GET · PATCH `/notification-templates` | A | Email/WhatsApp templates | A6.5 | 2 |
+| GET · PATCH `/whatsapp` · PUT `/whatsapp/connection` · POST `/whatsapp/templates` (`/refresh`) · POST `/whatsapp/test` · GET `/whatsapp/test/:id` | A | WhatsApp Cloud API connection (token write-only), on/off, message templates and their approval, test message | 10.1, D7 | 2 |
 | GET · PATCH `/settings/courier` · POST `/settings/courier/test` | A | Leopards credentials, origin, default weight | A6.6 | 3 |
 | GET `/reports/:report` (`sales`, `top-products`, `by-city`, `by-payment-method`) `?from&to&groupBy&format=json\|csv\|xlsx` | A | Reports + export | A7.1 | 4 |
 | GET · POST · PATCH `/users[/:id]` | A | Admin/Staff users | A8.1 | 1 |
@@ -337,7 +338,7 @@ Staff see only what their permissions allow (FR-A8.3, `shared/permissions.ts`). 
 - **D5 Exchanges:** once an exchange request is approved, staff create a replacement order from the return request page (`/admin/returns/[id]/replacement`). It copies the customer and address, staff pick the replacement items, and it is priced at Rs. 0 (no delivery fee, no COD amount). It links back to the original order and still reserves stock and goes through the normal confirm → ship flow.
 
 - **D6 Free-delivery threshold:** compared against the **original subtotal, before** the coupon discount.
-- **D7 WhatsApp instead of SMS:** OTP (FR-7.2, FR-7.3) and order notifications (FR-10.1/10.2) go out over **WhatsApp** (plus email where an address is given). There is no SMS channel. A `WhatsAppProvider` interface with a console/dev driver comes first; the real WhatsApp Business API driver is added once an account exists. Better Auth's phone-number plugin `sendOTP` hook calls the WhatsApp provider.
+- **D7 WhatsApp instead of SMS:** OTP (FR-7.2, FR-7.3) and order notifications (FR-10.1/10.2) go out over **WhatsApp** (plus email where an address is given). There is no SMS channel. A `WhatsAppProvider` interface has two drivers: the WhatsApp Cloud API driver (`server/notify/whatsapp-cloud.ts`), used once an Admin has connected the account and switched it on, and a console driver that only logs. WhatsApp delivers only approved templates, so each message has one: named `zw_<event>_<hash of its text>` for order events and `zw_login_code` for codes. New wording is sent for approval automatically and the approved version stays in use until then. Better Auth's phone-number plugin `sendOTP` hook calls the WhatsApp provider.
 - **D8 Payment methods:** Cash on Delivery + **JazzCash** + **Easypaisa** only. No card gateway (Safepay, PayFast, bank). Bank transfer (a "nice to have" in the doc) is also left out; it can be added later as one more `PaymentGateway` class.
 - **D9 UI library:** shadcn/ui (Radix, `radix-nova` style), set up with the official `shadcn` CLI; `radix-ui` 1.8.1 and `shadcn` 4.23.1 pinned; all styling in Tailwind CSS. Replaced UI SDK on 2026-12-02 at the owner's request (Phase 3).
 - **D10 GST:** prices GST-inclusive by default; setting `tax.prices_include_tax` (default `true`) allows exclusive pricing; invoices show a per-product GST breakdown.

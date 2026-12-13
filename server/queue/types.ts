@@ -23,6 +23,14 @@ export interface Job<P = unknown> {
 
 export type JobHandler<P = unknown> = (payload: P, job: Job<P>) => void | Promise<void>;
 
+/** Thrown by a handler when trying again can't help: the job is marked failed at once. */
+export class PermanentJobError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "PermanentJobError";
+  }
+}
+
 /** Job type → handler. Each job type is registered once, in server/queue/handlers.ts. */
 export type JobHandlers = Record<string, JobHandler<never>>;
 

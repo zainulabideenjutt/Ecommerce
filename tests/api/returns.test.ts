@@ -12,7 +12,9 @@ import { createProduct } from "@/server/services/products";
 import { createCategory } from "@/server/services/taxonomy";
 import type { AdminOrderActionResult } from "@/shared/admin-orders";
 import { productInputSchema } from "@/shared/catalog";
-import { ORDER_TOKEN_HEADER, type OrderDetail, type PlaceOrderResult } from "@/shared/orders";
+import type { DashboardResult } from "@/shared/content";
+import { isRefundDue, ORDER_TOKEN_HEADER, type OrderDetail, type PlaceOrderResult } from "@/shared/orders";
+import type { CityReport, PaymentMethodReport, SalesReport, TopProductsReport } from "@/shared/reports";
 import type { AdminReturnDetail, AdminReturnListResult, ReplacementOrderResult } from "@/shared/returns";
 import { authed, createUser, ORIGIN, signIn } from "../setup/auth";
 import { makeActor } from "../setup/catalog";
@@ -296,6 +298,140 @@ describe("exchange (D5)", () => {
     const exchange = await json<AdminReturnDetail>(await admin(`/returns/${req.id}`, undefined, "GET"), 200);
     expect(exchange).toMatchObject({ status: "completed", replacementOrder: { id: replacement.id, orderNumber: created.orderNumber } });
     expect((await admin(`/orders/${order.id}/refunds`, { amount: 100, method: "cash", referenceNumber: "REF-9" })).status).toBe(409);
+  });
+});
+
+describe("refund of a cancelled paid order (FR-8.3, FR-P.1)", () => {
+  it("customer cancels after paying → refund due, staff refund it once, order stays Cancelled", async () => {
+    const order = await placeCod([{ variantId: variantA, quantity: 2 }]);
+    const db = getDb();
+    db.update(orders).set({ paymentMethod: "jazzcash", paymentStatus: "paid" }).where(eq(orders.id, order.id)).run();
+    db.update(payments).set({ gateway: "jazzcash", status: "paid", gatewayRef: "T9" }).where(eq(payments.orderId, order.id)).run();
+
+    const cancelled = await json<{ order: OrderDetail }>(
+      await app.request(`/api/orders/${order.orderNumber}/cancel`, {
+        method: "POST",
+        headers: { origin: ORIGIN, "content-type": "application/json", [ORDER_TOKEN_HEADER]: order.token, "x-forwarded-for": "10.16.2.1" },
+        body: JSON.stringify({ reason: "Changed my mind" }),
+      }),
+      200,
+    );
+    expect(cancelled.order).toMatchObject({ status: "cancelled", paymentStatus: "paid", refund: null });
+    expect(isRefundDue(cancelled.order)).toBe(true);
+    expect(stock(variantA)).toBe(10);
+
+    const detail = await json<AdminOrderActionResult["order"]>(await admin(`/orders/${order.id}`, undefined, "GET"), 200);
+    expect(detail.returns).toMatchObject({ canRefund: true, amountPaid: 600_000, refundable: 600_000, suggestedRefund: 600_000 });
+
+    const queued = db.select().from(jobs).all().length;
+    const refunded = await json<AdminOrderActionResult>(
+      await admin(`/orders/${order.id}/refunds`, { amount: 600_000, method: "jazzcash", referenceNumber: "REV-778899" }),
+      201,
+    );
+    expect(refunded.order).toMatchObject({ status: "cancelled", paymentStatus: "refunded" });
+    expect(refunded.order.returns).toMatchObject({ canRefund: false, refundable: 0 });
+    expect(refunded.order.returns.refunds).toHaveLength(1);
+    expect(isRefundDue(refunded.order)).toBe(false);
+    expect(db.select().from(payments).where(eq(payments.orderId, order.id)).get()!.status).toBe("refunded");
+    expect(stock(variantA)).toBe(10); // the cancel already put the stock back
+    const notify = db.select().from(jobs).all().slice(queued).filter((j) => j.type === "notify.send");
+    expect(JSON.stringify(notify.map((j) => j.payload))).toContain("refund_processed");
+    const customerView = await json<OrderDetail>(
+      await app.request(`/api/orders/${order.orderNumber}`, { headers: { [ORDER_TOKEN_HEADER]: order.token, "x-forwarded-for": "10.16.2.2" } }),
+      200,
+    );
+    expect(customerView.refund).toMatchObject({ amount: 600_000 });
+
+    expect((await admin(`/orders/${order.id}/refunds`, { amount: 100, method: "cash", referenceNumber: "REF-3" })).status).toBe(409);
+  });
+
+  it("an unpaid cancelled order has nothing to refund", async () => {
+    const order = await placeCod([{ variantId: variantA, quantity: 1 }]);
+    await json(await admin(`/orders/${order.id}/cancel`, { reason: "Customer changed their mind" }), 200);
+    const detail = await json<AdminOrderActionResult["order"]>(await admin(`/orders/${order.id}`, undefined, "GET"), 200);
+    expect(isRefundDue(detail)).toBe(false);
+    expect(detail.returns.canRefund).toBe(false);
+    expect((await admin(`/orders/${order.id}/refunds`, { amount: 100, method: "cash", referenceNumber: "REF-3" })).status).toBe(409);
+  });
+});
+
+describe("sales after a return (FR-A1.1, FR-A7.1)", () => {
+  const sales = async () => {
+    const get = async <T>(path: string) => json<T>(await admin(path, undefined, "GET"), 200);
+    const [report, top, city, method, dashboard] = await Promise.all([
+      get<SalesReport>("/reports/sales"),
+      get<TopProductsReport>("/reports/top-products"),
+      get<CityReport>("/reports/by-city"),
+      get<PaymentMethodReport>("/reports/by-payment-method"),
+      get<DashboardResult>("/dashboard"),
+    ]);
+    // Every report must agree on the same money.
+    expect(city.totals).toEqual({ orders: report.totals.orders, netSales: report.totals.netSales });
+    expect(method.totals).toEqual(city.totals);
+    expect(dashboard.sales!.today).toBe(report.totals.netSales);
+    const t = report.totals;
+    expect(t.subtotal - t.discounts + t.delivery).toBe(t.netSales);
+    return { totals: t, top };
+  };
+
+  async function returnOne(order: Awaited<ReturnType<typeof placeCod>>, type: "return" | "exchange") {
+    await moveTo(order.id, "confirmed", "shipped", "delivered");
+    const item = (await firstItem(order.id))!;
+    await json(await requestReturn(order, { type, items: [{ orderItemId: item.id, quantity: 1 }], reason: "wrong_size" }), 201);
+    const req = getDb().select().from(returnRequests).where(eq(returnRequests.orderId, order.id)).get()!;
+    await json(await admin(`/returns/${req.id}/approve`, {}), 200);
+    return { req, back: await json<AdminOrderActionResult>(await admin(`/orders/${order.id}/received-back`, {}), 200) };
+  }
+
+  it("a partial return takes off only the returned piece, then the amount really refunded", async () => {
+    const order = await placeCod([
+      { variantId: variantA, quantity: 2 },
+      { variantId: variantB, quantity: 1 },
+    ]);
+    const { back } = await returnOne(order, "return");
+    // Received back, refund not sent yet: one of three Rs. 3,000 pieces is off.
+    expect(back.order.returns).toMatchObject({ refundable: 900_000, suggestedRefund: 300_000 });
+    expect((await sales()).totals).toMatchObject({ orders: 1, items: 2, netSales: 600_000, averageOrder: 600_000 });
+
+    // The store keeps Rs. 200 for delivery costs.
+    await json(await admin(`/orders/${order.id}/refunds`, { amount: 280_000, method: "easypaisa", referenceNumber: "EP-1" }), 201);
+    const after = await sales();
+    expect(after.totals).toMatchObject({ orders: 1, items: 2, netSales: 620_000 });
+    expect(after.top.rows.map((r) => [r.sku, r.units, r.revenue])).toEqual(
+      expect.arrayContaining([
+        ["RET-M", 1, 300_000],
+        ["RET-L", 1, 300_000],
+      ]),
+    );
+  });
+
+  it("a full return and refund isn't a sale", async () => {
+    const order = await placeCod([{ variantId: variantA, quantity: 1 }]);
+    const { back } = await returnOne(order, "return");
+    expect(back.order.returns.suggestedRefund).toBe(300_000);
+    expect((await sales()).totals).toMatchObject({ orders: 0, items: 0, netSales: 0 });
+    await json(await admin(`/orders/${order.id}/refunds`, { amount: 300_000, method: "cash", referenceNumber: "CASH-1" }), 201);
+    expect((await sales()).totals).toMatchObject({ orders: 0, netSales: 0 });
+  });
+
+  it("an exchange keeps the whole sale, and its Rs. 0 replacement isn't a second order", async () => {
+    const order = await placeCod([{ variantId: variantA, quantity: 3 }]);
+    const { req } = await returnOne(order, "exchange");
+    await json(await admin(`/returns/${req.id}/replacement-order`, { items: [{ variantId: variantB, quantity: 1 }] }), 201);
+    const { totals, top } = await sales();
+    expect(totals).toMatchObject({ orders: 1, items: 3, netSales: 900_000, averageOrder: 900_000 });
+    expect(top.totals).toEqual({ units: 3, revenue: 900_000 });
+  });
+
+  it("takes the coupon share off the returned piece", async () => {
+    const order = await placeCod([
+      { variantId: variantA, quantity: 1 },
+      { variantId: variantB, quantity: 1 },
+    ]);
+    getDb().update(orders).set({ discountTotal: 60_000, grandTotal: 540_000 }).where(eq(orders.id, order.id)).run();
+    const { back } = await returnOne(order, "return");
+    expect(back.order.returns.suggestedRefund).toBe(270_000); // Rs. 3,000 − 10%
+    expect((await sales()).totals).toMatchObject({ orders: 1, netSales: 270_000 });
   });
 });
 

@@ -18,8 +18,9 @@ const chunked = (text: string) => new Blob([text]).stream();
 describe("plainRequest", () => {
   it("makes a request that can be copied, with the same method, address and headers", () => {
     const request = wrapped(URL_, { method: "DELETE", headers: { cookie: "a=b" } });
-    expect(() => new Request(request)).toThrow();
+    // Older Node 22 builds (< 22.24) throw "Cannot read private member #state" on `new Request(proxy)`.
     const plain = plainRequest(request);
+    expect(plain).toBeInstanceOf(Request);
     expect(() => new Request(plain, { headers: plain.headers })).not.toThrow();
     expect([plain.method, plain.url, plain.headers.get("cookie"), plain.body]).toEqual(["DELETE", URL_, "a=b", null]);
   });

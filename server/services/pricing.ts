@@ -9,6 +9,7 @@ import {
 } from "@/shared/cart";
 import type { AppliedCoupon } from "@/shared/coupons";
 import { imageSources } from "@/shared/images";
+import { formatPKR } from "@/shared/money";
 import type { StorefrontProductImage } from "@/shared/storefront";
 import type { Conn } from "../db/client";
 import {
@@ -20,18 +21,13 @@ import {
   variantOptionValues,
 } from "../db/schema";
 import { validateAndComputeCoupon } from "./coupons";
+import { cityDeliveryFee, loadDeliveryRule } from "./delivery";
 import { getSettings } from "./settings";
-import { deliveryMessage } from "./store-config";
+import { deliveryMessage, type DeliveryRule } from "./store-config";
 import { computeEffectivePrice, loadActiveCategories } from "./storefront-catalog";
 
 // Server-side cart pricing and quote engine (FR-5.1, FR-5.2, FR-5.4, FR-S.3, FR-T.1, D6, D10, NFR-15).
 // All totals, sale prices, stock caps, delivery rules, and GST are computed strictly on the server.
-
-export interface DeliveryRuleSettings {
-  chargeEnabled: boolean;
-  freeAboveEnabled: boolean;
-  freeAboveAmount: number | null;
-}
 
 /**
  * FR-T.1 / D10: Computes integer-paisa GST for a line total.
@@ -51,69 +47,43 @@ export function computeLineTax(
 }
 
 /**
- * FR-S.3 / D6: Computes delivery quote from the store's delivery settings.
- * Free-delivery threshold is always compared against `subtotalBeforeCoupon` (before any coupon discount).
- * Per-city zone fees arrive in Phase 13; when charges are enabled and free delivery isn't met,
- * fee stays 0 with `pendingCity: true`.
+ * FR-S.0–S.3, D6: what delivery costs for this bag. The free-delivery threshold is compared with the
+ * subtotal before any coupon. `cityFee` is the fee of the chosen city's zone (delivery.ts); without a
+ * city the fee is known only when every city pays the same, otherwise `pendingCity` is true and fee is 0.
  */
 export function computeDeliveryQuote(
   subtotalBeforeCoupon: number,
-  settings: DeliveryRuleSettings,
+  rule: DeliveryRule,
+  cityFee: number | null = null,
 ): CartQuoteDelivery {
-  const message = deliveryMessage(settings);
+  const { chargeEnabled, freeAboveEnabled, freeAboveAmount, fees } = rule;
+  const base = { chargeEnabled, message: deliveryMessage(rule), freeAboveEnabled, freeAboveAmount };
+  const free = (freeDeliveryRemaining: number | null): CartQuoteDelivery => ({
+    ...base,
+    isFree: true,
+    fee: 0,
+    pendingCity: false,
+    label: "Free",
+    freeDeliveryRemaining,
+  });
 
-  if (!settings.chargeEnabled) {
-    return {
-      chargeEnabled: false,
-      isFree: true,
-      fee: 0,
-      pendingCity: false,
-      label: "Free",
-      message,
-      freeAboveEnabled: settings.freeAboveEnabled,
-      freeAboveAmount: settings.freeAboveAmount,
-      freeDeliveryRemaining: null,
-    };
+  if (!chargeEnabled) return free(null);
+  const threshold = freeAboveEnabled ? freeAboveAmount : null;
+  if (threshold !== null && subtotalBeforeCoupon >= threshold) return free(0);
+
+  const fee = cityFee ?? (fees && fees.min === fees.max ? fees.min : null);
+  if (fee === 0) return free(null);
+  const freeDeliveryRemaining = threshold !== null ? threshold - subtotalBeforeCoupon : null;
+  if (fee !== null) {
+    return { ...base, isFree: false, fee, pendingCity: false, label: formatPKR(fee), freeDeliveryRemaining };
   }
-
-  if (settings.freeAboveEnabled && settings.freeAboveAmount !== null) {
-    if (subtotalBeforeCoupon >= settings.freeAboveAmount) {
-      return {
-        chargeEnabled: true,
-        isFree: true,
-        fee: 0,
-        pendingCity: false,
-        label: "Free",
-        message,
-        freeAboveEnabled: true,
-        freeAboveAmount: settings.freeAboveAmount,
-        freeDeliveryRemaining: 0,
-      };
-    }
-
-    return {
-      chargeEnabled: true,
-      isFree: false,
-      fee: 0,
-      pendingCity: true,
-      label: "Calculated at checkout",
-      message,
-      freeAboveEnabled: true,
-      freeAboveAmount: settings.freeAboveAmount,
-      freeDeliveryRemaining: settings.freeAboveAmount - subtotalBeforeCoupon,
-    };
-  }
-
   return {
-    chargeEnabled: true,
+    ...base,
     isFree: false,
     fee: 0,
     pendingCity: true,
-    label: "Calculated at checkout",
-    message,
-    freeAboveEnabled: settings.freeAboveEnabled,
-    freeAboveAmount: settings.freeAboveAmount,
-    freeDeliveryRemaining: null,
+    label: fees && fees.min > 0 ? `From ${formatPKR(fees.min)}` : "Calculated at checkout",
+    freeDeliveryRemaining,
   };
 }
 
@@ -129,19 +99,13 @@ export function quoteCart(
   ctx: { userId?: string | null; phone?: string | null } = {},
 ): CartQuoteResult {
   const s = getSettings(db, [
-    "delivery.charge_enabled",
-    "delivery.free_above_enabled",
-    "delivery.free_above_amount",
     "tax.prices_include_tax",
     "inventory.low_stock_threshold",
     "policy.open_parcel_text",
   ]);
 
-  const deliveryRule: DeliveryRuleSettings = {
-    chargeEnabled: s["delivery.charge_enabled"],
-    freeAboveEnabled: s["delivery.free_above_enabled"],
-    freeAboveAmount: s["delivery.free_above_amount"],
-  };
+  const deliveryRule = loadDeliveryRule(db);
+  const cityFee = deliveryRule.chargeEnabled ? cityDeliveryFee(db, input.cityId) : null;
   const pricesIncludeTax = s["tax.prices_include_tax"];
   const lowStockThreshold = s["inventory.low_stock_threshold"];
   const openParcelText = s["policy.open_parcel_text"];
@@ -160,7 +124,7 @@ export function quoteCart(
   }
 
   if (requestedOrder.length === 0) {
-    const delivery = computeDeliveryQuote(0, deliveryRule);
+    const delivery = computeDeliveryQuote(0, deliveryRule, cityFee);
     return {
       lines: [],
       warnings: [],
@@ -170,11 +134,11 @@ export function quoteCart(
       discountTotal: 0,
       appliedCoupon: null,
       couponError: null,
-      deliveryFee: delivery.fee,
+      deliveryFee: 0,
       delivery,
       pricesIncludeTax,
       taxTotal: 0,
-      grandTotal: delivery.fee,
+      grandTotal: 0,
       hasCodDisabledItem: false,
       canCheckout: false,
       lowStockThreshold,
@@ -417,8 +381,8 @@ export function quoteCart(
   }
 
   // D6: Free-delivery threshold is always evaluated against subtotal BEFORE coupon discount.
-  const delivery = computeDeliveryQuote(subtotal, deliveryRule);
-  const deliveryFee = delivery.fee;
+  const delivery = computeDeliveryQuote(subtotal, deliveryRule, cityFee);
+  const deliveryFee = itemCount > 0 ? delivery.fee : 0;
   const discountedSubtotal = Math.max(0, subtotal - discountTotal);
   const effectiveTaxTotal =
     discountTotal > 0 && subtotal > 0 ? Math.round((taxTotal * discountedSubtotal) / subtotal) : taxTotal;

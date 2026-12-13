@@ -16,6 +16,7 @@ import { AppError, forbidden, notFound } from "../lib/errors";
 import { logActivity } from "./activity-log";
 import { listCustomerAddresses } from "./customer-account";
 import { imagesByKey, statusLabel } from "./orders";
+import { netSales } from "./sales";
 
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
@@ -48,10 +49,9 @@ const orderCountSql = sql<number>`(
 )`.mapWith(Number);
 
 const totalSpentSql = sql<number>`(
-  select coalesce(sum(${orders.grandTotal}), 0) from ${orders}
-  where (${orders.userId} = ${user.id}
-     or (${user.phoneNumberVerified} = 1 and ${user.phoneNumber} is not null and ${orders.phone} = ${user.phoneNumber}))
-    and ${orders.status} not in ('cancelled', 'returned', 'refunded')
+  select coalesce(sum(${netSales}), 0) from ${orders}
+  where ${orders.userId} = ${user.id}
+     or (${user.phoneNumberVerified} = 1 and ${user.phoneNumber} is not null and ${orders.phone} = ${user.phoneNumber})
 )`.mapWith(Number);
 
 const returnedCountSql = sql<number>`(
@@ -190,14 +190,11 @@ export function getAdminCustomerDetail(db: Conn, customerId: string): AdminCusto
 
   let deliveredOrders = 0;
   let returnedOrders = 0;
-  let totalSpentPaisa = 0;
   for (const o of customerOrders) {
     if (o.status === "delivered") deliveredOrders++;
     if (o.status === "returned" || o.status === "refunded") returnedOrders++;
-    if (o.status !== "cancelled" && o.status !== "returned" && o.status !== "refunded") {
-      totalSpentPaisa += o.grandTotal;
-    }
   }
+  const totalSpentPaisa = db.select({ n: sql<number>`coalesce(sum(${netSales}), 0)`.mapWith(Number) }).from(orders).where(orderMatch).get()?.n ?? 0;
 
   const savedAddresses = listCustomerAddresses(db, row.id);
 

@@ -43,6 +43,10 @@ export const ORDER_TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
 /** Customer / guest may cancel only before shipping (FR-8.3). */
 export const CUSTOMER_CANCELLABLE: readonly OrderStatus[] = ["pending_confirmation", "confirmed", "packed"];
 
+/** Paid online, then cancelled: the customer's money has to go back (FR-P.1). Rs. 0 orders owe nothing. */
+export const isRefundDue = (o: { status: OrderStatus; paymentStatus: PaymentStatus; grandTotal: number }): boolean =>
+  o.status === "cancelled" && o.paymentStatus === "paid" && o.grandTotal > 0;
+
 /** Header carrying the guest order-access token (FR-6.3). Invoice links may use ?token= instead. */
 export const ORDER_TOKEN_HEADER = "X-Order-Token";
 
@@ -279,6 +283,8 @@ export interface OrderDetail {
   createdAt: number;
   cancelledAt: number | null;
   cancelReason: string | null;
+  /** The refund already sent for this order, if any. Whether one is still owed: isRefundDue(). */
+  refund: { amount: number; sentAt: number } | null;
   deliveredAt: number | null;
   /** FR-R.4: return/exchange window and the newest request. */
   returns: OrderReturnInfo;

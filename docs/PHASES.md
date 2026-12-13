@@ -104,7 +104,8 @@ Your check:  the "You check" steps below
 ### Phase 11 — Notifications
 - **Build:** email (Nodemailer) and WhatsApp senders via the queue; templates per event and channel with admin editor; sends on order received, confirmed, shipped, delivered, refund processed.
 - **Covers:** FR-10.1, FR-10.2, FR-A6.5, FR-A3.2 (notification part), D7
-- **Tests:** each status change enqueues exactly one notification per channel; template variables render; failed sends retry.
+- **Added 2026-12-12:** the WhatsApp Cloud API driver and its settings page (connect, message templates, test message, recent problems).
+- **Tests:** each status change enqueues exactly one notification per channel; template variables render; failed sends retry; the WhatsApp driver against a fake Meta API.
 - **You check:** place and confirm an order; read the messages in the dev log / test inbox.
 
 ### Phase 12 — Coupons

@@ -12,7 +12,6 @@ export const CUSTOMER_COPY = {
   codReasonLabel: "COD block reason (optional)",
   codReasonPlaceholder: "e.g. Refused 2 COD parcels",
   banReasonPlaceholder: "e.g. Abusive returns or policy violation",
-  banHint: "Blocks sign-in and prevents placing new orders on this account.",
   noAddresses: "No saved addresses on file.",
   defaultAddress: "Default",
   codRestrictedAddress: "COD unavailable",

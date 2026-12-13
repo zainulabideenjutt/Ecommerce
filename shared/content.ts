@@ -9,7 +9,7 @@ import { pkMobileSchema } from "./phone";
 
 // ── Dashboard: GET /api/admin/dashboard (Staff + Admin) ────────────────────
 /**
- * "Sales" = sum of grand_total of orders whose status is NOT cancelled/returned/refunded,
+ * "Sales" = the money orders keep after cancellations, returns and refunds (server/services/sales.ts),
  * by created_at day in Asia/Karachi. Staff gets `sales: null` and `chart[].sales: null`
  * (the server never sends sales figures to Staff, FR-A8.1).
  */
@@ -166,7 +166,7 @@ export const storeSettingsPatchSchema = z
   .partial();
 export type StoreSettingsPatch = z.input<typeof storeSettingsPatchSchema>;
 
-/** GET · PATCH /api/admin/settings/delivery (Admin only). Zones arrive in Phase 13. */
+/** GET · PATCH /api/admin/settings/delivery (Admin only). Zone fees: shared/delivery.ts. */
 export interface DeliverySettings {
   chargeEnabled: boolean;
   freeAboveEnabled: boolean;
@@ -191,15 +191,17 @@ export const deliverySettingsPatchSchema = z
 export type DeliverySettingsPatch = z.input<typeof deliverySettingsPatchSchema>;
 
 /** COD per city (FR "disable COD per city"): GET /api/admin/cities → { cities: AdminCity[] };
- *  PATCH /api/admin/cities/:id { codEnabled?, isActive? } → AdminCity. Admin only. */
+ *  PATCH /api/admin/cities/:id { codEnabled?, isActive?, zoneId? } → AdminCity. Admin only. */
 export interface AdminCity {
   id: number;
   name: string;
   province: string;
   codEnabled: boolean;
   isActive: boolean;
+  /** Delivery zone; null = the default zone ("All other cities"). */
+  zoneId: number | null;
 }
 export const cityPatchSchema = z
-  .object({ codEnabled: z.boolean(), isActive: z.boolean() })
+  .object({ codEnabled: z.boolean(), isActive: z.boolean(), zoneId: z.number().int().positive().nullable() })
   .partial()
-  .refine((v) => v.codEnabled !== undefined || v.isActive !== undefined, "Nothing to update");
+  .refine((v) => v.codEnabled !== undefined || v.isActive !== undefined || v.zoneId !== undefined, "Nothing to update");

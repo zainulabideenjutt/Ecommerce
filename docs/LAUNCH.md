@@ -5,11 +5,10 @@ The Stage 4 gate in `docs/PHASES.md`: the store goes live when every box in sect
 ## 1. Decisions only you can make
 
 - [ ] **Hosting.** `docs/DEPLOYMENT.md` describes Cloudflare plus a free Oracle server. Approve it or choose another host.
-- [ ] **WhatsApp.** No real WhatsApp provider is connected, so sign-in codes and order messages are only written to the server log. Connect one, or hide phone verification and open with email only.
-- [ ] **Delivery charges (Phase 13).** Delivery zones aren't built. Until then every city uses the same charge from Settings.
+- [ ] **WhatsApp.** Connect your WhatsApp Business account in **Admin → Settings → Notifications → WhatsApp**: enter the two IDs and the access token from Meta, create the message templates, wait for Meta to approve them, send a test, then switch it on. Until then sign-in codes and order messages are only written to the server log. Meta charges a small fee per message.
+- [ ] **Delivery charges.** Delivery is free until you change it. To charge, add your zones in **Settings → Delivery & cities** (for example "Same city" and "Rest of Pakistan"), then turn on the delivery charge.
 - [ ] **Courier (Phase 15).** Leopards isn't connected. Staff book parcels by hand.
 - [ ] **Online payments.** Test JazzCash and Easypaisa with your own sandbox accounts, then add the live keys. Or switch them off and open with cash on delivery only.
-- [ ] **Cancelled orders that were paid online.** The policy promises a full refund, but the refund button exists only for returned parcels. Decide how staff should record these refunds.
 
 ## 2. Content
 
@@ -28,7 +27,7 @@ The Stage 4 gate in `docs/PHASES.md`: the store goes live when every box in sect
 - [ ] `npm run backup -- --drill` ends with `OK`, and the backup is visible in the off-server storage
 - [ ] The backup and worker lines are in `crontab -l`
 - [ ] A cash on delivery order from your own phone arrives in admin, and its email arrives
-- [ ] One small real payment per online method becomes **Paid**, and is then refunded
+- [ ] One small real payment per online method becomes **Paid**. Cancel that order, send the money back, and record it with the **Refund** button on the order
 - [ ] The site comes back by itself after `sudo reboot`
 - [ ] `https://pagespeed.web.dev` shows 80 or more for mobile on the home page and one product page
 

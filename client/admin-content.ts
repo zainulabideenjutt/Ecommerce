@@ -13,6 +13,7 @@ import type {
   StoreSettings,
   StoreSettingsPatch,
 } from "@/shared/content";
+import type { DeliveryZoneDetail, DeliveryZoneInput, DeliveryZoneUpdateInput } from "@/shared/delivery";
 
 // Phase 9 admin endpoints (shared/content.ts). Errors surface as ApiError from adminFetch.
 
@@ -50,5 +51,10 @@ export const adminContentApi = {
   removeLogo: () => adminFetch<StoreSettings>("/settings/store/logo", { method: "DELETE" }),
 
   updateDeliverySettings: (patch: DeliverySettingsPatch) => adminFetch<DeliverySettings>("/settings/delivery", { method: "PATCH", json: patch }),
-  updateCity: (id: number, patch: { codEnabled?: boolean; isActive?: boolean }) => adminFetch<AdminCity>(`/cities/${id}`, { method: "PATCH", json: patch }),
+  // FR-S.1: delivery zones.
+  createZone: (input: DeliveryZoneInput) => adminFetch<DeliveryZoneDetail>("/delivery-zones", { method: "POST", json: input }),
+  updateZone: (id: number, input: DeliveryZoneUpdateInput) =>
+    adminFetch<DeliveryZoneDetail>(`/delivery-zones/${id}`, { method: "PATCH", json: input }),
+  deleteZone: (id: number) => adminFetch<void>(`/delivery-zones/${id}`, { method: "DELETE" }),
+  updateCity: (id: number, patch: { codEnabled?: boolean; isActive?: boolean; zoneId?: number | null }) => adminFetch<AdminCity>(`/cities/${id}`, { method: "PATCH", json: patch }),
 };

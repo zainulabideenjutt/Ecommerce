@@ -1,6 +1,8 @@
 import type { NotificationEvent } from "@/shared/notifications";
+import { getDb } from "../db/client";
 import { env } from "../lib/env";
 import { SmtpEmailProvider } from "../notify/smtp";
+import { cloudWhatsAppProvider } from "./whatsapp-settings";
 
 // D7: Store notifications are strictly WhatsApp + Email (no SMS).
 // Swappable providers allow local dev/testing without paid external gateways.
@@ -50,11 +52,15 @@ export class ConsoleEmailProvider implements EmailProvider {
 }
 
 let whatsappProvider: WhatsAppProvider | undefined;
+let consoleWhatsApp: ConsoleWhatsAppProvider | undefined;
 let emailProvider: EmailProvider | undefined;
 
-export function getWhatsAppProvider(): WhatsAppProvider {
-  whatsappProvider ??= new ConsoleWhatsAppProvider();
-  return whatsappProvider;
+/**
+ * WhatsApp Cloud API when the admin has connected it and switched it on, else the console driver that only logs.
+ * Read for every message, so a change in Settings applies at once. A test message doesn't wait for the switch.
+ */
+export function getWhatsAppProvider({ test = false } = {}): WhatsAppProvider {
+  return whatsappProvider ?? cloudWhatsAppProvider(getDb(), { ignoreSwitch: test }) ?? (consoleWhatsApp ??= new ConsoleWhatsAppProvider());
 }
 
 export function setWhatsAppProvider(provider: WhatsAppProvider | undefined): void {
@@ -110,7 +116,7 @@ export function clearDevResetTokens(): void {
 export type NotifyChannel = "whatsapp" | "email";
 
 /** Account messages (OTP, password reset) plus the order events in shared/notifications.ts. */
-export type NotifyEvent = "otp" | "password_reset_otp" | "password_reset" | "email_changed" | NotificationEvent;
+export type NotifyEvent = "otp" | "password_reset_otp" | "password_reset" | "email_changed" | "test" | NotificationEvent;
 
 export interface NotifySendPayload {
   channel: NotifyChannel;
@@ -125,7 +131,7 @@ export interface NotifySendPayload {
 
 export async function processNotifySendJob(payload: NotifySendPayload): Promise<void> {
   if (payload.channel === "whatsapp") {
-    await getWhatsAppProvider().sendMessage({
+    await getWhatsAppProvider({ test: payload.event === "test" }).sendMessage({
       to: payload.to,
       body: payload.body,
       template: payload.template,

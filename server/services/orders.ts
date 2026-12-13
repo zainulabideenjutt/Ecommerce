@@ -1,5 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { and, asc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lt, or, sql, sum } from "drizzle-orm";
 import { t } from "@/i18n";
 import type { CartQuoteResult } from "@/shared/cart";
 import { imageSources } from "@/shared/images";
@@ -37,6 +37,7 @@ import {
   phoneBlacklist,
   productImages,
   products,
+  refunds,
   user,
 } from "../db/schema";
 import { parseEncryptionKey } from "../lib/crypto";
@@ -654,6 +655,12 @@ export function recentOrders(db: Conn, refs: { number: string; token: string }[]
   return { orders: summaries };
 }
 
+function refundSent(db: Conn, order: Order): OrderDetail["refund"] {
+  if (!order.refundedAt) return null;
+  const amount = Number(db.select({ n: sum(refunds.amount) }).from(refunds).where(eq(refunds.orderId, order.id)).get()?.n ?? 0);
+  return amount > 0 ? { amount, sentAt: order.refundedAt } : null;
+}
+
 export function orderDetail(db: Conn, order: Order): OrderDetail {
   const items = db.select().from(orderItems).where(eq(orderItems.orderId, order.id)).orderBy(asc(orderItems.id)).all();
   const images = imagesByKey(db, items.flatMap((i) => (i.imageKey ? [i.imageKey] : [])));
@@ -716,6 +723,7 @@ export function orderDetail(db: Conn, order: Order): OrderDetail {
     createdAt: order.createdAt,
     cancelledAt: order.cancelledAt,
     cancelReason: order.cancelReason,
+    refund: refundSent(db, order),
     deliveredAt: order.deliveredAt,
     returns: orderReturnInfo(db, order),
     invoiceUrl: `/api/orders/${encodeURIComponent(order.orderNumber)}/invoice.pdf?token=${encodeURIComponent(tokenFor(order))}`,

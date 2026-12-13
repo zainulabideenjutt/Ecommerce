@@ -2,10 +2,10 @@ import { can, type PermissionHolder } from "@/shared/permissions";
 import { count, gte, sql } from "drizzle-orm";
 import { adminOrderListQuerySchema } from "@/shared/admin-orders";
 import type { DashboardResult } from "@/shared/content";
-import type { OrderStatus } from "@/shared/orders";
 import type { DB } from "../db/client";
 import { orders } from "../db/schema";
 import { listAdminOrders, pendingOrderCount } from "./admin-orders";
+import { netSales } from "./sales";
 import { listLowStock } from "./stock";
 
 // Admin dashboard (FR-A1.1, FR-A1.2). Days are Asia/Karachi calendar days (UTC+5, no DST).
@@ -13,8 +13,6 @@ import { listLowStock } from "./stock";
 
 const KARACHI_OFFSET_MS = 5 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** Orders that don't count as sales. */
-export const NON_SALE_STATUSES: readonly OrderStatus[] = ["cancelled", "returned", "refunded"];
 
 /** "YYYY-MM-DD" of a unix ms time in Asia/Karachi. */
 export function karachiDay(ms: number): string {
@@ -41,13 +39,12 @@ export function getDashboard(db: DB, staff: PermissionHolder, now = Date.now()):
   const month = today.slice(0, 7);
   const from = Math.min(karachiDayStart(days[0]!), karachiDayStart(`${month}-01`));
 
-  const nonSale = sql.join(NON_SALE_STATUSES.map((s) => sql`${s}`), sql`, `);
   const dayExpr = sql<string>`strftime('%Y-%m-%d', (${orders.createdAt} + ${KARACHI_OFFSET_MS}) / 1000, 'unixepoch')`;
   const rows = db
     .select({
       day: dayExpr,
       orders: count(),
-      sales: sql<number>`coalesce(sum(case when ${orders.status} in (${nonSale}) then 0 else ${orders.grandTotal} end), 0)`.mapWith(Number),
+      sales: sql<number>`coalesce(sum(${netSales}), 0)`.mapWith(Number),
     })
     .from(orders)
     .where(gte(orders.createdAt, from))

@@ -12,10 +12,17 @@ import {
 } from "@/components/ui/breadcrumb";
 import { Skeleton } from "@/components/ui/skeleton";
 import { t, type MessageKey } from "@/i18n";
+import { formatPKR } from "@/shared/money";
 import type { OrderStatus, PaymentStatus } from "@/shared/orders";
 import type { StorefrontProductImage } from "@/shared/storefront";
 
 // Small presentational parts shared by checkout and the guest order pages.
+
+/** What the cancel dialog promises: a refund when the order is already paid. */
+export const cancelText = (order: { paymentStatus: PaymentStatus; grandTotal: number }): string =>
+  order.paymentStatus === "paid" && order.grandTotal > 0
+    ? t("orders.ui.cancel.bodyPaid", { amount: formatPKR(order.grandTotal) })
+    : t("orders.ui.cancel.body");
 
 export function StorePageShell({
   crumbs,

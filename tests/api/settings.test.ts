@@ -98,6 +98,7 @@ describe("store settings", () => {
 
   it("the storefront config reflects name, WhatsApp and currency format; formatPKR follows it", async () => {
     await expectJson(await api("PATCH", "/api/admin/settings/store", { name: "ZW Test", whatsapp: "03211234567", currencyFormat: "PKR" }), 200);
+    await expectJson(await api("POST", "/api/admin/delivery-zones", { name: "Rest of Pakistan", fee: 25_000 }), 201);
     await expectJson(await api("PATCH", "/api/admin/settings/delivery", { chargeEnabled: true, freeAboveEnabled: true, freeAboveAmount: 500_000 }), 200);
     const c = await config();
     expect(c.store).toMatchObject({ name: "ZW Test", whatsapp: "+923211234567", currencyFormat: "PKR", logoUrl: null });
@@ -181,6 +182,7 @@ describe("delivery settings and cities", () => {
       openParcelText: "Open your parcel and check it before you pay the rider.",
       returnWindowDays: 7,
     });
+    await expectJson(await api("POST", "/api/admin/delivery-zones", { name: "Rest of Pakistan", fee: 25_000 }), 201);
     const saved = await expectJson<DeliverySettings>(
       await api("PATCH", "/api/admin/settings/delivery", { chargeEnabled: true, openParcelText: "Check the parcel before paying." }),
       200,
@@ -216,7 +218,7 @@ describe("delivery settings and cities", () => {
   it("lists all cities (inactive too), toggles COD and Active per city, and checkout follows", async () => {
     const { cities: list } = await expectJson<{ cities: AdminCity[] }>(await api("GET", "/api/admin/cities"), 200);
     expect(list.length).toBeGreaterThan(50);
-    expect(list.find((c) => c.id === karachi)).toEqual({ id: karachi, name: "Karachi", province: "Sindh", codEnabled: true, isActive: true });
+    expect(list.find((c) => c.id === karachi)).toEqual({ id: karachi, name: "Karachi", province: "Sindh", codEnabled: true, isActive: true, zoneId: null });
 
     const off = await expectJson<AdminCity>(await api("PATCH", `/api/admin/cities/${karachi}`, { codEnabled: false }), 200);
     expect(off).toMatchObject({ codEnabled: false, isActive: true });

@@ -16,6 +16,7 @@ import { ConfirmDialog } from "@/components/admin/confirm-dialog";
 import { routes } from "@/components/store/links";
 import { useMyOrdersHref } from "@/components/store/my-orders-link";
 import {
+  cancelText,
   ItemThumb,
   OrderStatusBadge,
   paymentStatusLabel,
@@ -30,7 +31,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { t } from "@/i18n";
 import { formatDateTime } from "@/shared/format";
 import { formatPKR } from "@/shared/money";
-import type { OrderDetail } from "@/shared/orders";
+import { isRefundDue, type OrderDetail } from "@/shared/orders";
 import { formatPkMobile } from "@/shared/phone";
 
 // FR-8.2 (status, no tracking yet), FR-8.3 (cancel before shipping), FR-T.2 (invoice),
@@ -122,7 +123,7 @@ export function OrderDetailView({ orderNumber }: { orderNumber: string }) {
     try {
       const res = await cancelOrder(order.orderNumber, token, null);
       setState({ status: "ready", order: res.order });
-      toast.success(t("orders.ui.cancel.done"));
+      toast.success(t(isRefundDue(res.order) ? "orders.ui.cancel.donePaid" : "orders.ui.cancel.done"));
     } catch (error) {
       if (error instanceof StoreApiError && error.code === "ORDER_NOT_CANCELLABLE") setRetry((n) => n + 1);
       throw error instanceof Error ? error : new Error(t("orders.ui.error.generic"));
@@ -191,7 +192,7 @@ export function OrderDetailView({ orderNumber }: { orderNumber: string }) {
                 </Button>
               }
               title={t("orders.ui.cancel.title", { number: order.orderNumber })}
-              description={t("orders.ui.cancel.body")}
+              description={cancelText(order)}
               confirmLabel={t("orders.ui.cancel.confirm")}
               pendingLabel={t("orders.ui.cancel.pending")}
               cancelLabel={t("orders.ui.cancel.keep")}
@@ -230,6 +231,13 @@ export function OrderDetailView({ orderNumber }: { orderNumber: string }) {
             ? t("orders.ui.detail.cancelledOn", { date: formatDateTime(order.cancelledAt) })
             : t("orders.ui.detail.cancelled")}
           {order.cancelReason ? ` ${t("orders.ui.detail.reason", { reason: order.cancelReason })}` : null}
+        </p>
+      ) : null}
+      {order.status === "cancelled" && (isRefundDue(order) || order.refund) ? (
+        <p role="status" className="rounded-xl bg-surface px-4 py-3 text-sm" data-testid="refund-status">
+          {order.refund
+            ? t("orders.ui.detail.refundSent", { amount: formatPKR(order.refund.amount), date: formatDateTime(order.refund.sentAt) })
+            : t("orders.ui.detail.refundDue", { amount: formatPKR(order.grandTotal) })}
         </p>
       ) : null}
 

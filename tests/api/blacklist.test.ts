@@ -129,7 +129,7 @@ describe("POST /api/admin/blacklist", () => {
 });
 
 describe("GET /api/admin/blacklist", () => {
-  it("lists entries with refused (cancelled/returned) and total order counts, searchable by phone", async () => {
+  it("counts only parcels refused at the door as refused (not cancelled orders), searchable by phone", async () => {
     const refused = ["cancelled", "returned", "delivered", "pending_confirmation"] as const;
     for (const s of refused) {
       const o = await placeOrder("03001234567");
@@ -141,7 +141,7 @@ describe("GET /api/admin/blacklist", () => {
 
     const all = await list();
     expect(all.entries).toHaveLength(2);
-    expect(all.entries.find((e) => e.phone === "+923001234567")).toMatchObject({ reason: "Refused two parcels", refusedOrders: 2, totalOrders: 4 });
+    expect(all.entries.find((e) => e.phone === "+923001234567")).toMatchObject({ reason: "Refused two parcels", refusedOrders: 1, totalOrders: 4 });
     expect(all.entries.find((e) => e.phone === "+923217654321")).toMatchObject({ refusedOrders: 0, totalOrders: 1 });
 
     expect((await list("0321 7654321")).entries.map((e) => e.phone)).toEqual(["+923217654321"]);

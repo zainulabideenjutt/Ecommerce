@@ -25,11 +25,21 @@ const toInput = (v: Values) => ({ amount: parseRupees(v.amount), method: v.metho
 
 // FR-R.3, FR-A3.5: record the refund that was sent; the server checks the order is back and paid,
 // caps the amount, moves it to Refunded and messages the customer.
-export function RefundForm({ orderId, refundable, defaultMethod }: { orderId: number; refundable: number; defaultMethod: RefundMethod }) {
+export function RefundForm({
+  orderId,
+  refundable,
+  suggested,
+  defaultMethod,
+}: {
+  orderId: number;
+  refundable: number;
+  suggested: number;
+  defaultMethod: RefundMethod;
+}) {
   const router = useRouter();
   const errors = useFormErrors();
   const form = useForm({
-    defaultValues: { amount: rupeesText(refundable), method: defaultMethod, referenceNumber: "", note: "" } as Values,
+    defaultValues: { amount: rupeesText(suggested), method: defaultMethod, referenceNumber: "", note: "" } as Values,
     validators: {
       onSubmit: ({ value }) => {
         const fields: Record<string, string> = {};

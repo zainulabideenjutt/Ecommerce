@@ -143,6 +143,17 @@ describe("brands and tags", () => {
     expect(tx.listBrands(db).map((b) => b.name)).toEqual(["ZW"]);
   });
 
+  it("refuses a second brand or tag with the same name, in any case or spacing", () => {
+    const winter = tx.createTag(db, actor, { name: "Winter Sale" });
+    expect(err(() => tx.createTag(db, actor, { name: " winter  sale " })).fields).toHaveProperty("name");
+    const summer = tx.createTag(db, actor, { name: "Summer" });
+    expect(err(() => tx.updateTag(db, actor, summer.id, { name: "WINTER SALE" })).fields).toHaveProperty("name");
+    // Saving a tag under its own name is fine.
+    expect(tx.updateTag(db, actor, winter.id, { name: "Winter sale" }).name).toBe("Winter sale");
+    tx.createBrand(db, actor, { name: "Zain Wear" });
+    expect(err(() => tx.createBrand(db, actor, { name: "zain wear" })).fields).toHaveProperty("name");
+  });
+
   it("deleting a tag removes it from products", () => {
     const cat = tx.createCategory(db, actor, { name: "Men" });
     const winter = tx.createTag(db, actor, { name: "Winter" });

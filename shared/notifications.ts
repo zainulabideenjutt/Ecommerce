@@ -36,7 +36,7 @@ export const NOTIFICATION_VARIABLES = [
 export type NotificationVariable = (typeof NOTIFICATION_VARIABLES)[number];
 export type NotificationVars = Record<NotificationVariable, string>;
 
-const VARIABLE_PATTERN = /\{\{\s*([a-z_]+)\s*\}\}/g;
+export const VARIABLE_PATTERN = /\{\{\s*([a-z_]+)\s*\}\}/g;
 
 /** Names inside {{…}} that are not known variables, for save-time validation. */
 export function unknownVariables(text: string): string[] {

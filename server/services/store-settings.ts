@@ -14,11 +14,13 @@ import type { Conn, DB } from "../db/client";
 import { cities } from "../db/schema";
 import { notFound, validationError } from "../lib/errors";
 import { logActivity, type Actor } from "./activity-log";
+import { getDeliveryZone, hasDefaultZone } from "./delivery";
 import { deleteStoreLogoFiles, uploadStoreLogo, type ImageDeps, type UploadFile } from "./images";
-import { getSettings, setSettings } from "./settings";
+import { queueWhatsAppTemplates } from "./notifications";
+import { getSetting, getSettings, setSettings } from "./settings";
 import { logoUrl } from "./store-config";
 
-// Store and delivery settings, COD per city (FR-A6.2, FR-A6.3 without zones: Phase 13). Admin only.
+// Store and delivery settings, COD and zone per city (FR-A6.2, FR-A6.3; zones: ./delivery). Admin only.
 
 interface Meta {
   ipAddress?: string | null;
@@ -90,7 +92,10 @@ export function updateStoreSettings(
 ): StoreSettings {
   const values = toSettingValues(STORE_KEYS, patch);
   db.transaction((tx) => {
+    const previousName = getSetting(tx, "store.name");
     setSettings(tx, values, { updatedBy: actor.id });
+    // The store name is written into the WhatsApp messages, so they need approval again (FR-10.1).
+    if (getSetting(tx, "store.name") !== previousName) queueWhatsAppTemplates(tx);
     logActivity(tx, actor, {
       action: "settings.store",
       entityType: "settings",
@@ -143,6 +148,8 @@ export function updateDeliverySettings(
   if (next.freeAboveEnabled && next.freeAboveAmount === null) {
     throw validationError({ freeAboveAmount: [t("content.server.freeAboveAmountRequired")] });
   }
+  // Charging without a zone would let customers order with no delivery fee (FR-S.1).
+  if (patch.chargeEnabled && !hasDefaultZone(db)) throw validationError({ chargeEnabled: [t("delivery.server.zoneRequired")] });
   const values = toSettingValues(DELIVERY_KEYS, patch);
   db.transaction((tx) => {
     setSettings(tx, values, { updatedBy: actor.id });
@@ -164,6 +171,7 @@ const citySelect = {
   province: cities.province,
   codEnabled: cities.codEnabled,
   isActive: cities.isActive,
+  zoneId: cities.zoneId,
 };
 
 export function listAdminCities(conn: Conn): AdminCity[] {
@@ -172,6 +180,7 @@ export function listAdminCities(conn: Conn): AdminCity[] {
 
 export function updateCity(db: DB, actor: Actor, id: number, patch: z.output<typeof cityPatchSchema>, meta: Meta = {}): AdminCity {
   return db.transaction((tx) => {
+    if (patch.zoneId) getDeliveryZone(tx, patch.zoneId); // 404 for a zone that was just deleted
     const row = tx
       .update(cities)
       .set({ ...patch, updatedAt: Date.now() })

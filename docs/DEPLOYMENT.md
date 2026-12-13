@@ -33,7 +33,7 @@ It stays possible later as its own project, on the $5/month plan.
 ## Step 1. Finish the project changes
 
 - [x] **Real visitor IP.** The limits on sign-in, codes and checkout use the address from `CLIENT_IP_HEADER` (Step 6), which visitors can't fake.
-- [ ] **WhatsApp.** Only a logging stand-in exists (`ConsoleWhatsAppProvider` in `server/services/whatsapp.ts`), so no customer receives an OTP or order message. Either connect the WhatsApp Business API or hide phone verification for launch and rely on email.
+- [ ] **WhatsApp.** The server sends through Meta's WhatsApp Cloud API once the account is connected in **Settings → Notifications → WhatsApp** (no extra package or `.env` value; the token is encrypted with `APP_ENCRYPTION_KEY`). The server must be able to reach `https://graph.facebook.com`. Until it is connected, messages are only logged and no customer receives an OTP.
 - [x] **Phase 20:** security headers, speed, browsers, backups. Results are in `docs/LAUNCH.md`.
 - [ ] **Legal pages:** a lawyer reviews them (`docs/LEGAL-REVIEW.md`).
 - [ ] **Commit and push.** The server downloads the code from GitHub, so anything not pushed won't go live.

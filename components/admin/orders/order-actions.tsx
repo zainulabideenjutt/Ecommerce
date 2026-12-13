@@ -19,6 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { t, type MessageKey } from "@/i18n";
 import type { AdminStatusTarget } from "@/shared/admin-orders";
+import { formatPKR } from "@/shared/money";
 
 // Order actions shared by the orders list, pending queue and detail page (FR-A3.2, FR-C.1).
 // Each one calls the API, shows a toast and refreshes the server-rendered page.
@@ -191,11 +192,14 @@ export function StatusButtons({
 export function CancelOrderButton({
   orderId,
   orderNumber,
+  paidAmount = 0,
   size,
   className,
 }: {
   orderId: number;
   orderNumber: string;
+  /** Paisa already paid online; the dialog then reminds staff to refund it. */
+  paidAmount?: number;
   size?: "sm";
   className?: string;
 }) {
@@ -211,7 +215,11 @@ export function CancelOrderButton({
         </Button>
       }
       title={t("adminOrders.ui.cancel.title")}
-      description={t("adminOrders.ui.cancel.description", { number: orderNumber })}
+      description={
+        paidAmount > 0
+          ? t("adminOrders.ui.cancel.descriptionPaid", { number: orderNumber, amount: formatPKR(paidAmount) })
+          : t("adminOrders.ui.cancel.description", { number: orderNumber })
+      }
       confirmLabel={t("adminOrders.ui.cancel.button")}
       pendingLabel={t("adminOrders.ui.cancel.pending")}
       cancelLabel={t("adminOrders.ui.cancel.keep")}

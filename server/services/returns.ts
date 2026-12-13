@@ -43,6 +43,7 @@ import {
   transition,
 } from "./orders";
 import { notifyOrderStatus } from "./notifications";
+import { suggestedRefund } from "./sales";
 import { getSetting } from "./settings";
 import { changeStock, InsufficientStockError } from "./stock";
 
@@ -436,8 +437,12 @@ function isExchangeReturn(conn: Conn, orderId: number): boolean {
     .get();
 }
 
+/**
+ * Why this order can't be refunded, or null. Money goes back once a paid parcel is received back
+ * (FR-R.3), or straight away when a paid order was cancelled before it shipped (FR-8.3, FR-P.1).
+ */
 function refundBlock(conn: Conn, order: Order): string | null {
-  if (order.status !== "returned") return t("returns.server.refundBeforeReceived");
+  if (order.status !== "returned" && order.status !== "cancelled") return t("returns.server.refundBeforeReceived");
   if (order.paymentStatus !== "paid") return t("returns.server.refundUnpaid");
   if (isExchangeReturn(conn, order.id)) return t("returns.server.refundExchange");
   if (order.grandTotal - refundedSoFar(conn, order.id) <= 0) return t("returns.server.refundNothing");
@@ -475,6 +480,24 @@ export function createRefund(db: DB, actor: StaffUser, orderId: number, input: z
         .set({ status: "completed", updatedAt: now })
         .where(and(eq(returnRequests.orderId, orderId), eq(returnRequests.type, "return"), eq(returnRequests.status, "received")))
         .run();
+      if (order.status === "cancelled") {
+        // Nothing was sent, so the order stays Cancelled; only its payment becomes Refunded.
+        const updated = tx
+          .update(orders)
+          .set({ paymentStatus: "refunded", refundedAt: now, updatedAt: now })
+          .where(and(eq(orders.id, orderId), eq(orders.paymentStatus, "paid")))
+          .returning()
+          .get();
+        if (!updated) throw conflict("REFUND_NOT_ALLOWED", t("returns.server.refundNothing"));
+        logActivity(
+          tx,
+          actor,
+          { action: "order.refunded", entityType: "order", entityId: order.orderNumber, meta: { amount: input.amount, method: input.method, reference: input.referenceNumber }, ipAddress: meta.ipAddress },
+          now,
+        );
+        notifyOrderStatus(tx, updated, "refunded");
+        return;
+      }
       // Refunded + paymentStatus refunded + the customer's refund_processed message.
       transition(tx, {
         orderId,
@@ -629,6 +652,7 @@ export function adminOrderReturns(conn: Conn, order: Order): AdminOrderReturns {
     ? (conn.select({ id: orders.id, orderNumber: orders.orderNumber }).from(orders).where(eq(orders.id, order.replacementForOrderId)).get() ?? null)
     : null;
   const receiveBlocked = receiveBackBlock(conn, order);
+  const refundable = Math.max(0, amountPaid - refunded);
   return {
     returnedAt: order.returnedAt,
     refundedAt: order.refundedAt,
@@ -637,7 +661,8 @@ export function adminOrderReturns(conn: Conn, order: Order): AdminOrderReturns {
     receiveBackBlockedReason: order.status === "delivered" ? receiveBlocked : null,
     canRefund: refundBlock(conn, order) === null,
     amountPaid,
-    refundable: Math.max(0, amountPaid - refunded),
+    refundable,
+    suggestedRefund: suggestedRefund(conn, order.id, refundable),
     refunds: refundRows.map((r) => ({
       id: r.id,
       amount: r.amount,

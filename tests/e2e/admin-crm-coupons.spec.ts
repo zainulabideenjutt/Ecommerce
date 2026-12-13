@@ -233,8 +233,8 @@ test.describe("Admin Dashboard, Products, Orders, Customers CRM, Coupons & Staff
         if ((await codSwitch.getAttribute("aria-checked")) !== "true") await codSwitch.click();
         await expect(codSwitch).toHaveAttribute("aria-checked", "true", { timeout: 1000 });
       }).toPass();
-      await page.getByRole("button", { name: "Save controls" }).click();
-      await expect(page.getByText("Customer controls updated.")).toBeVisible();
+      await page.getByRole("button", { name: "Save COD setting" }).click();
+      await expect(page.getByText("COD setting saved.")).toBeVisible();
 
       await page.goto("/admin/blacklist");
       await page.waitForLoadState("networkidle");
@@ -243,9 +243,9 @@ test.describe("Admin Dashboard, Products, Orders, Customers CRM, Coupons & Staff
       // Ban customer account -> customer login blocked
       await page.goto(`/admin/customers/${userId}`);
       await page.waitForLoadState("networkidle");
-      await page.getByRole("switch", { name: /Block customer account/i }).click();
-      await page.getByRole("button", { name: "Save controls" }).click();
-      await expect(page.getByText("Customer controls updated.")).toBeVisible();
+      await page.getByRole("button", { name: "Block customer account" }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Block account" }).click();
+      await expect(page.getByTestId("customer-banned")).toBeVisible();
 
       const freshGuest = await playwright.request.newContext({ baseURL: testInfo.project.use.baseURL });
       try {

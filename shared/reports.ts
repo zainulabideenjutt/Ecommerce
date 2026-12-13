@@ -2,7 +2,8 @@ import { z } from "zod";
 import type { PaymentMethod } from "./settings";
 
 // Admin reports (FR-A7.1). Days are Asia/Karachi calendar days ("YYYY-MM-DD"), both ends
-// inclusive. Money is integer paisa. Sales leave out cancelled, returned and refunded orders.
+// inclusive. Money is integer paisa. Sales are the money kept: cancelled orders don't
+// count, and returned or refunded amounts are taken off (server/services/sales.ts).
 
 export const REPORT_KINDS = ["sales", "top-products", "by-city", "by-payment-method"] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];

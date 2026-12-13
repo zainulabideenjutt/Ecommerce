@@ -19,6 +19,8 @@ import * as faqs from "../services/faqs";
 import type { UploadFile } from "../services/images";
 import * as pages from "../services/pages";
 import * as settings from "../services/store-settings";
+import * as delivery from "../services/delivery";
+import { deliveryZoneSchema, deliveryZoneUpdateSchema } from "@/shared/delivery";
 
 // /api/admin content and settings (FR-11.1, FR-A6.1–A6.3). Mounted inside adminRoutes; Admin only.
 const idParam = validate("param", z.object({ id: z.coerce.number().int().positive() }));
@@ -120,6 +122,19 @@ export const adminContentRoutes = new Hono<AdminEnv>()
   .patch("/settings/delivery", requireAdmin, validate("json", deliverySettingsPatchSchema), (c) =>
     c.json(settings.updateDeliverySettings(getDb(), c.get("staff"), c.req.valid("json"), { ipAddress: requestIp(c) }), 200),
   )
+  // Delivery zones (FR-S.1, FR-A6.3)
+  .get("/delivery-zones", requireAdmin, (c) => c.json({ zones: delivery.listDeliveryZones(getDb()) }, 200))
+  .get("/delivery-zones/:id", requireAdmin, idParam, (c) => c.json(delivery.getDeliveryZone(getDb(), c.req.valid("param").id), 200))
+  .post("/delivery-zones", requireAdmin, validate("json", deliveryZoneSchema), (c) =>
+    c.json(delivery.createDeliveryZone(getDb(), c.get("staff"), c.req.valid("json"), { ipAddress: requestIp(c) }), 201),
+  )
+  .patch("/delivery-zones/:id", requireAdmin, idParam, validate("json", deliveryZoneUpdateSchema), (c) =>
+    c.json(delivery.updateDeliveryZone(getDb(), c.get("staff"), c.req.valid("param").id, c.req.valid("json"), { ipAddress: requestIp(c) }), 200),
+  )
+  .delete("/delivery-zones/:id", requireAdmin, idParam, (c) => {
+    delivery.deleteDeliveryZone(getDb(), c.get("staff"), c.req.valid("param").id, { ipAddress: requestIp(c) });
+    return c.body(null, 204);
+  })
   .get("/cities", requireAdmin, (c) => c.json({ cities: settings.listAdminCities(getDb()) }, 200))
   .patch("/cities/:id", requireAdmin, idParam, validate("json", cityPatchSchema), (c) =>
     c.json(settings.updateCity(getDb(), c.get("staff"), c.req.valid("param").id, c.req.valid("json"), { ipAddress: requestIp(c) }), 200),

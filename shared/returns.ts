@@ -165,8 +165,9 @@ export const receivedBackSchema = z.object({
 export type ReceivedBackInput = z.input<typeof receivedBackSchema>;
 
 /**
- * POST /api/admin/orders/:id/refunds (FR-R.3, FR-A3.5): only once the order is Returned and paid.
- * Amount 1…refundable. → Refunded + customer notified. 409 REFUND_NOT_ALLOWED otherwise.
+ * POST /api/admin/orders/:id/refunds (FR-R.3, FR-A3.5): a paid order that is Returned, or was cancelled
+ * before it shipped. Amount 1…refundable. Returned → Refunded; a cancelled order stays Cancelled and its
+ * payment becomes Refunded. The customer is notified either way. 409 REFUND_NOT_ALLOWED otherwise.
  */
 export const refundSchema = z.object({
   amount: z.number({ message: "Enter the refund amount." }).int().positive("Enter the refund amount."),
@@ -199,6 +200,8 @@ export interface AdminOrderReturns {
   canRefund: boolean;
   amountPaid: number;
   refundable: number;
+  /** Amount that matches the returned pieces; the refund form starts with it. */
+  suggestedRefund: number;
   refunds: AdminRefund[];
   requests: Array<{ id: number; type: ReturnType; status: ReturnStatus; statusLabel: string; typeLabel: string }>;
   replacementOrders: Array<{ id: number; orderNumber: string }>;

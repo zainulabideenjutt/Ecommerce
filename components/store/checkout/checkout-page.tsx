@@ -943,6 +943,17 @@ function CheckoutSummary({
         <span className="font-semibold tabular-nums">{formatPKR(quote.grandTotal)}</span>
       </button>
 
+      {/* On phones the coupon field sits in the closed summary: say here why a code was not accepted. */}
+      {quote.couponError && !open ? (
+        <p
+          role="alert"
+          data-testid="checkout-coupon-error-closed"
+          className="border-t px-4 py-3 text-xs font-medium text-destructive lg:hidden"
+        >
+          {quote.couponError}
+        </p>
+      ) : null}
+
       <div
         id="checkout-summary-body"
         className={`${open ? "flex border-t" : "hidden"} flex-col gap-4 p-5 sm:p-6 lg:flex lg:border-t-0`}

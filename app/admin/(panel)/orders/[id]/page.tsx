@@ -34,6 +34,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { t } from "@/i18n";
 import { requireStaffPage } from "@/server/auth/page";
 import { formatDateTime } from "@/shared/format";
+import { formatPKR } from "@/shared/money";
+import { isRefundDue } from "@/shared/orders";
 import { displayPhone } from "@/shared/phone";
 
 export const metadata: Metadata = { title: "Order" };
@@ -105,7 +107,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
                 </Link>
               </Button>
             ) : null}
-            {caps.canCancel ? <CancelOrderButton orderId={order.id} orderNumber={order.orderNumber} /> : null}
+            {caps.canCancel ? <CancelOrderButton orderId={order.id} orderNumber={order.orderNumber} paidAmount={order.returns.amountPaid} /> : null}
           </>
         }
       />
@@ -115,6 +117,26 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
           <ShieldX aria-hidden />
           <AlertTitle>{t("adminOrders.ui.detail.blacklistedTitle")}</AlertTitle>
           <AlertDescription>{order.blacklistReason ?? t("adminOrders.ui.detail.blacklistedBody")}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      {isRefundDue(order) ? (
+        <Alert className="mb-6 border-transparent bg-warning-soft text-warning-soft-foreground" data-testid="refund-due">
+          <Banknote aria-hidden />
+          <AlertTitle>{t("returns.ui.card.refundDueTitle", { amount: formatPKR(order.returns.refundable) })}</AlertTitle>
+          <AlertDescription className="flex flex-col items-start gap-3 text-warning-soft-foreground">
+            <span>
+              {t(order.returns.canRefund ? "returns.ui.card.refundDueBody" : "returns.ui.card.refundDueNoAccess", { method: order.paymentMethodLabel })}
+            </span>
+            {order.returns.canRefund ? (
+              <Button asChild className="h-11 lg:h-10">
+                <Link href={`/admin/orders/${order.id}/refund`}>
+                  <Banknote aria-hidden />
+                  {t("returns.ui.card.refundButton")}
+                </Link>
+              </Button>
+            ) : null}
+          </AlertDescription>
         </Alert>
       ) : null}
 

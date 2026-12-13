@@ -144,7 +144,7 @@ export function OrderShipmentReturnCard({ order }: { order: AdminOrderDetail }) 
 export function OrderReturnRefundCard({ order }: { order: AdminOrderDetail }) {
   const r = order.returns;
   const inFlow = ["shipped", "delivered", "returned", "refunded"].includes(order.status);
-  if (!inFlow && r.requests.length === 0 && !r.replacementFor) return null;
+  if (!inFlow && r.requests.length === 0 && !r.replacementFor && r.refunds.length === 0) return null;
   const events = [
     ...(r.returnedAt
       ? [{ key: "returned", text: t("returns.ui.card.returned", { name: r.receivedBackBy ?? t("adminOrders.server.system"), time: formatDateTime(r.returnedAt) }), active: true }]

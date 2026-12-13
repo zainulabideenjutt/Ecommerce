@@ -118,18 +118,26 @@ export function updateNotificationTemplate(
       },
       now,
     );
+    if (!isEmail) queueWhatsAppTemplates(tx);
     return toDTO(updated);
   });
 }
 
 /** The saved template, or the default when its row is missing (e.g. an unseeded database). */
-function resolveTemplate(conn: Conn, event: NotificationEvent, channel: NotificationChannel) {
+export function resolveTemplate(conn: Conn, event: NotificationEvent, channel: NotificationChannel) {
   const row = conn
     .select()
     .from(notificationTemplates)
     .where(and(eq(notificationTemplates.event, event), eq(notificationTemplates.channel, channel)))
     .get();
   return row ? { subject: row.subject, body: row.body, isActive: row.isActive } : { ...DEFAULT_TEMPLATES[event][channel], isActive: true };
+}
+
+/** New wording has to be approved by WhatsApp before it can be used, so it is sent there at once. */
+export function queueWhatsAppTemplates(conn: Conn): void {
+  if (!getSetting(conn, "whatsapp.enabled")) return;
+  void getQueue().enqueue("whatsapp.create_templates", {}).catch(() => {});
+  drainSoon();
 }
 
 export interface NotifiableOrder {
@@ -174,7 +182,7 @@ export function notifyOrderStatus(conn: Conn, order: NotifiableOrder, status: Or
       body: renderTemplate(template.body, vars),
       ...(channel === "email" ? { subject: renderTemplate(template.subject, vars).replace(/[\r\n]+/g, " ").trim() } : {}),
       template: event,
-      params: { orderNumber: order.orderNumber, status },
+      params: vars,
     };
     // SqliteQueue.enqueue inserts synchronously, so the row belongs to the caller's transaction.
     void queue.enqueue<NotifySendPayload>("notify.send", payload).catch(() => {});

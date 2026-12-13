@@ -92,6 +92,28 @@ describe("computeDeliveryQuote (FR-S.0–S.3, D6)", () => {
     const d = computeDeliveryQuote(900_000, { chargeEnabled: true, freeAboveEnabled: false, freeAboveAmount: null });
     expect(d).toMatchObject({ isFree: false, pendingCity: true, label: "Calculated at checkout", freeDeliveryRemaining: null });
   });
+
+  it("charges the chosen city's fee; without a city it shows the lowest one", () => {
+    const rule = { chargeEnabled: true, freeAboveEnabled: true, freeAboveAmount: 300_000, fees: { min: 15_000, max: 35_000 } };
+    expect(computeDeliveryQuote(250_000, rule)).toMatchObject({ pendingCity: true, fee: 0, label: "From Rs. 150" });
+    expect(computeDeliveryQuote(250_000, rule, 35_000)).toMatchObject({
+      pendingCity: false,
+      isFree: false,
+      fee: 35_000,
+      label: "Rs. 350",
+      freeDeliveryRemaining: 50_000,
+    });
+    // One paisa below the threshold still pays; at the threshold it's free in every city.
+    expect(computeDeliveryQuote(299_999, rule, 35_000)).toMatchObject({ fee: 35_000, freeDeliveryRemaining: 1 });
+    expect(computeDeliveryQuote(300_000, rule, 35_000)).toMatchObject({ isFree: true, fee: 0, freeDeliveryRemaining: 0 });
+    // A city whose zone is free has nothing left to unlock.
+    expect(computeDeliveryQuote(100_000, rule, 0)).toMatchObject({ isFree: true, fee: 0, freeDeliveryRemaining: null });
+  });
+
+  it("knows the fee before a city is chosen when every city pays the same", () => {
+    const rule = { chargeEnabled: true, freeAboveEnabled: false, freeAboveAmount: null, fees: { min: 20_000, max: 20_000 } };
+    expect(computeDeliveryQuote(100_000, rule)).toMatchObject({ pendingCity: false, fee: 20_000, label: "Rs. 200" });
+  });
 });
 
 describe("quoteCart", () => {

@@ -33,6 +33,7 @@ import { logActivity } from "./activity-log";
 import { customerOrderWhere } from "./customer-account";
 import { detectImageType, type ImageJobPayload, type UploadFile } from "./images";
 import { imagesByKey } from "./orders";
+import { keptQty } from "./sales";
 import { getStorefrontProductDetail, ratingFromStored } from "./storefront-catalog";
 
 // Product reviews (FR-4.6, FR-9.2, FR-A5.3): only customers with a delivered order for the product can
@@ -169,7 +170,10 @@ export function productReviewsBySlug(db: DB, slug: string, page = 1): ProductRev
 
 const onSale = and(eq(products.status, "published"), isNull(products.deletedAt));
 
-/** Delivered order lines of this customer whose product is on sale and not reviewed yet, newest first. */
+/**
+ * Delivered order lines of this customer whose product is on sale and not reviewed yet, newest first.
+ * After a return or exchange, the pieces the customer kept can still be reviewed.
+ */
 function reviewableLines(db: Conn, customer: Reviewer, productId?: number) {
   return db
     .select({
@@ -190,8 +194,9 @@ function reviewableLines(db: Conn, customer: Reviewer, productId?: number) {
     .where(
       and(
         customerOrderWhere(customer.id, customer.phoneNumber, customer.phoneNumberVerified),
-        eq(orders.status, "delivered"),
+        inArray(orders.status, ["delivered", "returned", "refunded"]),
         isNotNull(orders.deliveredAt),
+        sql`${keptQty} > 0`,
         onSale,
         productId === undefined ? undefined : eq(products.id, productId),
         notExists(

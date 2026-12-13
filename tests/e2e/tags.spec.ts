@@ -23,10 +23,15 @@ test("admin adds, renames and deletes a tag", async ({ page }, testInfo) => {
 
   // Fill and press Add until the tag shows (the first click can land before hydration in dev).
   await expect(async () => {
-    await page.getByLabel("New tag name").fill(name);
-    await page.getByRole("button", { name: "Add tag" }).click();
+    if (await page.getByText("A tag with this name already exists.").isVisible()) {
+      await page.reload();
+      await page.waitForLoadState("networkidle");
+    } else {
+      await page.getByLabel("New tag name").fill(name);
+      await page.getByRole("button", { name: "Add tag" }).click();
+    }
     await page.getByRole("searchbox", { name: "Search tags" }).fill(code, { timeout: 3000 });
-    await expect(rows).toBeVisible({ timeout: 3000 });
+    await expect(rows).toBeVisible({ timeout: 5000 });
   }).toPass({ timeout: 20_000 });
   await expect(rows).toContainText("0 products");
 

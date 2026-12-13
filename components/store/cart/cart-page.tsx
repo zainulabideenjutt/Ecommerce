@@ -596,7 +596,7 @@ function OrderSummary({
             {delivery.isFree ? (
               <span className="text-success">{t("cart.summary.deliveryFree")}</span>
             ) : delivery.pendingCity ? (
-              <span className="text-muted-foreground">{t("cart.summary.deliveryAtCheckout")}</span>
+              <span className="text-muted-foreground">{delivery.label}</span>
             ) : (
               formatPKR(delivery.fee)
             )}
@@ -615,6 +615,9 @@ function OrderSummary({
                   ? t("cart.summary.includesGst", { amount: formatPKR(quote.taxTotal) })
                   : t("cart.summary.pricesIncludeGst")}
               </p>
+            ) : null}
+            {delivery.pendingCity ? (
+              <p className="text-[11px] text-muted-foreground">{t("cart.summary.plusDelivery")}</p>
             ) : null}
           </div>
           <span className="font-heading text-xl font-bold tabular-nums" data-testid="cart-total">

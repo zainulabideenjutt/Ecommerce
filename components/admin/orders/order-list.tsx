@@ -22,6 +22,7 @@ import type { AdminOrderRow } from "@/shared/admin-orders";
 import { formatDateTime } from "@/shared/format";
 import { formatPKR } from "@/shared/money";
 import { displayPhone, telHref } from "@/shared/phone";
+import { isRefundDue } from "@/shared/orders";
 import type { PaymentMethod } from "@/shared/settings";
 import { ConfirmOrderButton, StatusButtons } from "./order-actions";
 import { getOrderDetailCapabilities, getOrderListRowActions, STAGE3_COURIER_UNAVAILABLE_REASON } from "./order-gating";
@@ -122,9 +123,13 @@ export function OrderList({
         return (
           <span className="text-xs whitespace-nowrap text-muted-foreground">
             <span className="font-medium text-foreground">{shortPaymentMethod[info.getValue()]}</span> ·{" "}
-            <span className={o.paymentStatus === "paid" ? "font-medium text-brand" : undefined}>
-              {paymentStatusLabel(o.paymentStatus)}
-            </span>
+            {isRefundDue(o) ? (
+              <span className="font-medium text-warning-soft-foreground">{t("adminOrders.ui.refundDue")}</span>
+            ) : (
+              <span className={o.paymentStatus === "paid" ? "font-medium text-brand" : undefined}>
+                {paymentStatusLabel(o.paymentStatus)}
+              </span>
+            )}
           </span>
         );
       },
@@ -343,7 +348,7 @@ export function OrderList({
                   <p className="text-sm text-muted-foreground">
                     {o.paymentMethod === "cod" && o.paymentStatus !== "paid"
                       ? `${t(o.itemCount === 1 ? "adminOrders.ui.itemsOne" : "adminOrders.ui.items", { count: o.itemCount })} · ${paymentMethodText("cod")}`
-                      : `${shortPaymentMethod[o.paymentMethod]} · ${paymentStatusLabel(o.paymentStatus)}`}
+                      : `${shortPaymentMethod[o.paymentMethod]} · ${isRefundDue(o) ? t("adminOrders.ui.refundDue") : paymentStatusLabel(o.paymentStatus)}`}
                   </p>
                 </div>
                 <p className="shrink-0 text-base font-semibold tabular-nums">{formatPKR(o.grandTotal)}</p>

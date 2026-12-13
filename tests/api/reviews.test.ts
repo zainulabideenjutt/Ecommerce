@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { app } from "@/server/app";
 import { getDb } from "@/server/db/client";
-import { activityLog, cities, orders, products, reviews, user } from "@/server/db/schema";
+import { activityLog, cities, orderItems, orders, products, returnRequestItems, returnRequests, reviews, user } from "@/server/db/schema";
 import { seedCities } from "@/server/db/seed/cities";
 import { seedSettings } from "@/server/db/seed/settings";
 import { setQueue } from "@/server/queue";
@@ -78,7 +78,7 @@ async function customer(name: string) {
   return signIn(email);
 }
 
-async function buy(cookie: string | null, status: "shipped" | "delivered" | "returned") {
+async function buy(cookie: string | null, status: "shipped" | "delivered" | "returned", quantity = 1) {
   ip += 1;
   const placed = await json<PlaceOrderResult>(
     await app.request("/api/checkout/orders", {
@@ -86,7 +86,7 @@ async function buy(cookie: string | null, status: "shipped" | "delivered" | "ret
       headers: { "content-type": "application/json", origin: ORIGIN, "x-forwarded-for": `10.17.0.${ip}`, ...(cookie ? { cookie } : {}) },
       body: JSON.stringify({
         idempotencyKey: crypto.randomUUID(),
-        items: [{ variantId, quantity: 1 }],
+        items: [{ variantId, quantity }],
         customerName: "Ayesha Khan",
         phone: "03001234567",
         cityId,
@@ -143,6 +143,25 @@ describe("who can review (FR-9.2)", () => {
 
     const { review: created } = await json<{ review: MyReview }>(await review(cookie, GOOD), 201);
     expect(created).toMatchObject({ rating: 5, status: "pending", statusLabel: "Waiting for approval", photo: null });
+  });
+
+  it("after a partial return, the pieces the customer kept can still be reviewed", async () => {
+    const cookie = await customer("Hamza Ali");
+    const order = await buy(cookie, "delivered", 2);
+    const db = getDb();
+    const item = db.select().from(orderItems).where(eq(orderItems.orderId, order.id)).get()!;
+    const giveBack = (qty: number) => {
+      db.delete(returnRequests).run();
+      const req = db.insert(returnRequests).values({ orderId: order.id, type: "return", reason: "wrong_size", status: "received", createdAt: 1, updatedAt: 1 }).returning().get();
+      db.insert(returnRequestItems).values({ returnRequestId: req.id, orderItemId: item.id, qty }).run();
+      db.update(orders).set({ status: "returned", returnedAt: Date.now() }).where(eq(orders.id, order.id)).run();
+    };
+    giveBack(2); // everything went back: nothing left to review
+    expect(await errorCode(await review(cookie, GOOD), 403)).toBe("REVIEW_NOT_ALLOWED");
+    giveBack(1);
+    const mine = await json<MyReviewsResult>(await app.request("/api/me/reviews", authed(cookie)), 200);
+    expect(mine.reviewable).toMatchObject([{ productId, orderNumber: order.orderNumber }]);
+    await json(await review(cookie, GOOD), 201);
   });
 
   it("once per product, also after a second order", async () => {
