@@ -132,7 +132,11 @@ export default function Home() {
         </div>
       </section>
 
-      <HomeSections sections={home.sections} />
+      <HomeSections
+        sections={home.sections}
+        whatsappUrl={whatsapp}
+        whatsappProductMessage={config.store.whatsappProductMessage}
+      />
 
       <section
         id="how-it-works"

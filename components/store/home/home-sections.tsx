@@ -22,7 +22,15 @@ const sectionMeta: Record<
   on_sale: { kicker: "04 · Offers", href: routes.onSale },
 };
 
-export function HomeSections({ sections }: { sections: StorefrontHomeSection[] }) {
+export function HomeSections({
+  sections,
+  whatsappUrl = null,
+  whatsappProductMessage,
+}: {
+  sections: StorefrontHomeSection[];
+  whatsappUrl?: string | null;
+  whatsappProductMessage?: string;
+}) {
   const visibleSections = sections.filter((section) =>
     section.key === "category_tiles" ? section.categories.length > 0 : section.products.length > 0,
   );
@@ -73,7 +81,7 @@ export function HomeSections({ sections }: { sections: StorefrontHomeSection[] }
                       aria-label={t("home.section.shopCategory", { name: cat.name })}
                       className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                     >
-                      <div className="mb-2 aspect-[4/5] w-full overflow-hidden rounded-xl bg-surface-mid lg:mb-3">
+                      <div className="mb-2 aspect-square w-full overflow-hidden rounded-xl bg-surface-mid lg:mb-3">
                         {cat.image ? (
                           <img
                             src={cat.image.src}
@@ -81,7 +89,7 @@ export function HomeSections({ sections }: { sections: StorefrontHomeSection[] }
                             sizes="(min-width: 1024px) 24vw, (min-width: 640px) 192px, 144px"
                             alt={cat.name}
                             width={640}
-                            height={800}
+                            height={640}
                             loading="lazy"
                             decoding="async"
                             className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
@@ -118,7 +126,11 @@ export function HomeSections({ sections }: { sections: StorefrontHomeSection[] }
             <ul className="grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-6">
               {section.products.map((product) => (
                 <li key={product.id}>
-                  <ProductCard product={product} />
+                  <ProductCard
+                    product={product}
+                    whatsappUrl={whatsappUrl}
+                    whatsappProductMessage={whatsappProductMessage}
+                  />
                 </li>
               ))}
             </ul>

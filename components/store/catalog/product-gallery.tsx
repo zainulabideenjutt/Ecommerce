@@ -344,7 +344,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
     return (
       <div
         aria-label={t("product.gallery.label")}
-        className="flex aspect-[4/5] w-full flex-col items-center justify-center gap-3 rounded-xl bg-surface-mid text-muted-foreground"
+        className="flex aspect-square w-full flex-col items-center justify-center gap-3 rounded-xl bg-surface-mid text-muted-foreground"
       >
         <Package aria-hidden className="size-12 opacity-60" />
         <p className="text-sm">{t("product.gallery.noImage")}</p>
@@ -362,10 +362,10 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
         count > 1 && "lg:grid lg:grid-cols-[5rem_minmax(0,1fr)] lg:items-start lg:gap-4",
       )}
     >
-      {/* Main 4:5 portrait frame */}
+      {/* Main 1:1 square frame */}
       <div
         className={cn(
-          "group/stage relative aspect-[4/5] w-full overflow-hidden bg-surface-mid sm:rounded-xl",
+          "group/stage relative aspect-square w-full overflow-hidden bg-surface-mid sm:rounded-xl",
           count > 1 && "lg:order-2",
         )}
         onTouchStart={handleMainTouchStart}
@@ -386,7 +386,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
             sizes="(min-width: 1024px) 46vw, 100vw"
             alt={activeImage.alt || productName}
             width={activeImage.width ?? 800}
-            height={activeImage.height ?? 1000}
+            height={activeImage.height ?? 800}
             loading="eager"
             fetchPriority="high"
             decoding="async"
@@ -480,7 +480,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
                 aria-label={t("product.gallery.thumbnail", { index: index + 1 })}
                 aria-current={isSelected ? "true" : undefined}
                 className={cn(
-                  "relative aspect-[4/5] w-14 shrink-0 overflow-hidden rounded-lg bg-surface-mid transition-opacity outline-none focus-visible:ring-3 focus-visible:ring-ring/50 lg:w-full",
+                  "relative aspect-square w-14 shrink-0 overflow-hidden rounded-lg bg-surface-mid transition-opacity outline-none focus-visible:ring-3 focus-visible:ring-ring/50 lg:w-full",
                   isSelected
                     ? "ring-2 ring-brand"
                     : "opacity-75 hover:opacity-100",
@@ -492,7 +492,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
                   sizes="80px"
                   alt={img.alt || `${productName} ${index + 1}`}
                   width={img.width ?? 320}
-                  height={img.height ?? 400}
+                  height={img.height ?? 320}
                   loading="lazy"
                   decoding="async"
                   className="size-full object-cover"
@@ -581,7 +581,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
               sizes="100vw"
               alt={activeImage.alt || productName}
               width={activeImage.width ?? 1024}
-              height={activeImage.height ?? 1280}
+              height={activeImage.height ?? 1024}
               draggable={false}
               onClick={handleLightboxImageClick}
               style={{

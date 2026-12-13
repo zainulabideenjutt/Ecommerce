@@ -57,7 +57,7 @@ async function fetchProductQuickView(slug: string, signal?: AbortSignal): Promis
 function QuickViewSkeleton() {
   return (
     <div className="grid grid-cols-1 md:grid-cols-2">
-      <Skeleton className="aspect-[4/5] w-full rounded-none" />
+      <Skeleton className="aspect-square w-full rounded-none" />
       <div className="flex min-w-0 flex-col gap-5 bg-surface-lowest p-5 sm:p-8 sm:pb-0">
         <Skeleton className="h-3.5 w-24" />
         <Skeleton className="h-7 w-4/5" />
@@ -223,9 +223,9 @@ export function ProductQuickView({
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2">
-            {/* Left 4:5 photo carousel */}
+            {/* Left 1:1 photo carousel */}
             <div className="flex items-center bg-surface-mid">
-              <div className="relative aspect-[4/5] w-full overflow-hidden bg-surface-mid">
+              <div className="relative aspect-square w-full overflow-hidden bg-surface-mid">
                 {activeImage ? (
                   <img
                     src={activeImage.src}
@@ -233,7 +233,7 @@ export function ProductQuickView({
                     sizes="(min-width: 768px) 448px, 100vw"
                     alt={activeImage.alt || product.name}
                     width={activeImage.width ?? 640}
-                    height={activeImage.height ?? 800}
+                    height={activeImage.height ?? 640}
                     className="size-full object-cover"
                   />
                 ) : (

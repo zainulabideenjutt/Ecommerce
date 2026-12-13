@@ -136,6 +136,8 @@ export interface StoreSettings {
   logoUrl: string | null;
   phone: string | null;
   whatsapp: string | null;
+  whatsappGreeting: string;
+  whatsappProductMessage: string;
   email: string | null;
   address: string | null;
   facebook: string | null;
@@ -146,6 +148,8 @@ export interface StoreSettings {
   /** NFR-11: Google Analytics 4 measurement ID (G-…) and Meta Pixel ID. */
   ga4Id: string | null;
   metaPixelId: string | null;
+  allowBackorders: boolean;
+  backorderThreshold: number;
 }
 export const storeSettingsPatchSchema = z
   .object({
@@ -153,6 +157,8 @@ export const storeSettingsPatchSchema = z
     tagline: z.string().trim().max(120),
     phone: z.string().trim().max(30).nullable(),
     whatsapp: pkMobileSchema.nullable(),
+    whatsappGreeting: z.string().trim().max(300),
+    whatsappProductMessage: z.string().trim().max(500),
     email: z.email("Enter a valid email address.").nullable(),
     address: z.string().trim().max(300).nullable(),
     facebook: z.url("Enter a full link starting with https://").nullable(),
@@ -162,6 +168,8 @@ export const storeSettingsPatchSchema = z
     currencyFormat: z.enum(CURRENCY_FORMATS),
     ga4Id: ga4IdSchema.nullable(),
     metaPixelId: metaPixelIdSchema.nullable(),
+    allowBackorders: z.boolean(),
+    backorderThreshold: z.number().int().min(0).max(10000),
   })
   .partial();
 export type StoreSettingsPatch = z.input<typeof storeSettingsPatchSchema>;

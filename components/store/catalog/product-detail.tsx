@@ -22,6 +22,7 @@ import { addCartItem, getCartItemQuantity } from "@/client/cart-store";
 import { useWishlist } from "@/client/wishlist-store";
 import { routes } from "@/components/store/links";
 import { ProductCard } from "@/components/store/product-card";
+import { useStoreWhatsApp } from "@/components/store/whatsapp-context";
 import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
 import {
   Accordion,
@@ -38,6 +39,7 @@ import type {
   StorefrontProductDetail,
   StorefrontProductVariant,
 } from "@/shared/storefront";
+import { buildWhatsAppChatUrl, formatWhatsAppProductMessage } from "@/shared/whatsapp";
 import { ProductGallery } from "./product-gallery";
 import { SizeGuideSheet } from "./size-guide-sheet";
 import {
@@ -53,7 +55,10 @@ export interface ProductDetailProps {
   related: StorefrontProductCard[];
   /** The customer reviews section, rendered by the page (FR-4.6). */
   reviews: React.ReactNode;
-  /** Link to a published size page, or null when the store has none (then the link is omitted). */
+  /** Store WhatsApp chat URL when configured in Admin → Settings. */
+  whatsappUrl?: string | null;
+  /** Product order auto-draft template from Admin → Settings. */
+  whatsappProductMessage?: string;
 }
 
 function FacebookIcon({ className }: { className?: string }) {
@@ -64,9 +69,16 @@ function FacebookIcon({ className }: { className?: string }) {
   );
 }
 
-export function ProductDetail({ product, related, reviews }: ProductDetailProps) {
+export function ProductDetail({
+  product,
+  related,
+  reviews,
+  whatsappUrl = null,
+  whatsappProductMessage,
+}: ProductDetailProps) {
   const router = useRouter();
   const wishlist = useWishlist();
+  const waCtx = useStoreWhatsApp();
   const initialVariant = React.useMemo(
     () => pickInitialVariant(product.variants),
     [product.variants],
@@ -254,6 +266,19 @@ export function ProductDetail({ product, related, reviews }: ProductDetailProps)
     }
   };
 
+  const effectiveWhatsappUrl = whatsappUrl ?? waCtx.whatsappUrl;
+  const effectiveWhatsappTemplate = whatsappProductMessage ?? waCtx.productMessage;
+  const whatsappChatHref = effectiveWhatsappUrl
+    ? buildWhatsAppChatUrl(
+        effectiveWhatsappUrl,
+        formatWhatsAppProductMessage(effectiveWhatsappTemplate, {
+          name: product.name,
+          qty: clampedQty || 1,
+          price: formatPKR(effectivePrice),
+          url: shareUrl,
+        }),
+      )
+    : null;
   const whatsappShareHref = `https://wa.me/?text=${encodeURIComponent(`${product.name} — ${shareUrl}`)}`;
   const facebookShareHref = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`;
   const hasSizeGroup = product.attributes.some((g) => g.kind === "size");
@@ -495,15 +520,34 @@ export function ProductDetail({ product, related, reviews }: ProductDetailProps)
                 <Heart aria-hidden className={cn("size-5", isWishlisted && "fill-current text-sale")} />
               </Button>
             </div>
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={outOfStock || !selectedVariant}
-              onClick={handleBuyNow}
-              className="h-12 w-full rounded-lg bg-surface-mid hover:bg-surface-high lg:h-12"
-            >
-              {t("product.buyNow")}
-            </Button>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={outOfStock || !selectedVariant}
+                onClick={handleBuyNow}
+                className="h-12 min-w-0 flex-1 rounded-lg bg-surface-mid hover:bg-surface-high lg:h-12"
+              >
+                {t("product.buyNow")}
+              </Button>
+              {whatsappChatHref ? (
+                <Button
+                  asChild
+                  className="h-12 shrink-0 rounded-lg bg-whatsapp px-4 text-whatsapp-foreground hover:bg-whatsapp-hover lg:h-12"
+                >
+                  <a
+                    href={whatsappChatHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={t("whatsappFab.label")}
+                    data-testid="product-whatsapp-btn"
+                  >
+                    <WhatsAppIcon className="size-4.5 shrink-0" />
+                    <span>{t("product.whatsappOrder")}</span>
+                  </a>
+                </Button>
+              ) : null}
+            </div>
           </div>
 
           {/* Delivery box + trust list (FR-4.5, FR-R.1) */}

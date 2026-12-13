@@ -7,11 +7,15 @@ import { toast } from "sonner";
 import { openCartDrawer } from "@/client/cart-drawer";
 import { addCartItem } from "@/client/cart-store";
 import { ProductQuickView } from "@/components/store/product-quick-view";
+import { useStoreWhatsApp } from "@/components/store/whatsapp-context";
+import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import type { AnalyticsItem } from "@/shared/analytics";
+import { formatPKR } from "@/shared/money";
 import type { StorefrontQuickAdd } from "@/shared/storefront";
+import { buildWhatsAppChatUrl, formatWhatsAppProductMessage } from "@/shared/whatsapp";
 
 // Spec v2 quick add. Mouse/trackpad (pointer: fine): the bar slides up while the card is hovered.
 // Touch and keyboard: the "+" button toggles the same bar; tapping outside closes it.
@@ -21,19 +25,35 @@ import type { StorefrontQuickAdd } from "@/shared/storefront";
 export function ProductCardQuickAdd({
   productName,
   slug,
+  productHref,
   quickAdd,
+  whatsappUrl = null,
+  whatsappProductMessage,
   track,
 }: {
   productName: string;
   slug: string;
+  productHref?: string;
   quickAdd: StorefrontQuickAdd;
+  whatsappUrl?: string | null;
+  whatsappProductMessage?: string;
   /** Display data for the add-to-cart analytics event (NFR-11). */
   track?: Omit<AnalyticsItem, "quantity">;
 }) {
   const [open, setOpen] = React.useState(false);
   const [quickViewOpen, setQuickViewOpen] = React.useState(false);
   const [quickViewMounted, setQuickViewMounted] = React.useState(false);
+  const [productUrl, setProductUrl] = React.useState(productHref ?? "");
   const rootRef = React.useRef<HTMLDivElement>(null);
+  const waCtx = useStoreWhatsApp();
+  const effectiveWhatsappUrl = whatsappUrl ?? waCtx.whatsappUrl;
+  const effectiveWhatsappTemplate = whatsappProductMessage ?? waCtx.productMessage;
+
+  React.useEffect(() => {
+    if (typeof window !== "undefined" && productHref) {
+      setProductUrl(`${window.location.origin}${productHref}`);
+    }
+  }, [productHref]);
 
   React.useEffect(() => {
     if (!open) return;
@@ -65,7 +85,7 @@ export function ProductCardQuickAdd({
   return (
     <div
       ref={rootRef}
-      className="pointer-events-none absolute inset-x-0 top-0 z-10 aspect-[4/5] overflow-hidden rounded-xl"
+      className="pointer-events-none absolute inset-x-0 top-0 z-10 aspect-square overflow-hidden rounded-xl"
     >
       {!open ? (
         <Button
@@ -90,9 +110,9 @@ export function ProductCardQuickAdd({
         data-open={open}
         data-testid="card-quick-add"
         className={cn(
-          "pointer-events-auto absolute inset-x-2 bottom-2 flex flex-col gap-1.5 rounded-lg bg-background/95 p-2 shadow-md backdrop-blur-sm",
+          "product-card-quick-add pointer-events-auto absolute inset-x-2 bottom-2 flex flex-col gap-1.5 rounded-lg bg-background/95 p-2 shadow-md backdrop-blur-sm",
           "invisible translate-y-3 opacity-0 transition-[opacity,transform,visibility] duration-200 ease-out",
-          "pointer-fine:group-hover/card:visible pointer-fine:group-hover/card:translate-y-0 pointer-fine:group-hover/card:opacity-100",
+          "group-hover/card:visible group-hover/card:translate-y-0 group-hover/card:opacity-100",
           "data-[open=true]:visible data-[open=true]:translate-y-0 data-[open=true]:opacity-100",
         )}
       >
@@ -142,15 +162,43 @@ export function ProductCardQuickAdd({
             })}
           </div>
         ) : quickAdd.kind === "single" ? (
-          <Button
-            type="button"
-            size="sm"
-            className="h-11 w-full lg:h-9"
-            aria-label={t("card.quickAdd.addSingle", { name: productName })}
-            onClick={() => add(quickAdd.variantId, quickAdd.stock)}
-          >
-            {t("card.quickAdd.addToBag")}
-          </Button>
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              size="sm"
+              className="h-11 min-w-0 flex-1 lg:h-9"
+              aria-label={t("card.quickAdd.addSingle", { name: productName })}
+              onClick={() => add(quickAdd.variantId, quickAdd.stock)}
+            >
+              {t("card.quickAdd.addToBag")}
+            </Button>
+            {effectiveWhatsappUrl ? (
+              <Button
+                asChild
+                size="icon"
+                className="size-11 shrink-0 bg-whatsapp text-whatsapp-foreground hover:bg-whatsapp-hover lg:size-9"
+              >
+                <a
+                  href={buildWhatsAppChatUrl(
+                    effectiveWhatsappUrl,
+                    formatWhatsAppProductMessage(effectiveWhatsappTemplate, {
+                      name: productName,
+                      qty: 1,
+                      price: track ? formatPKR(track.price) : "",
+                      url: productUrl,
+                    }),
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={t("whatsappFab.label")}
+                  title={t("product.whatsappOrder")}
+                  data-testid="card-whatsapp-btn"
+                >
+                  <WhatsAppIcon className="size-4" />
+                </a>
+              </Button>
+            ) : null}
+          </div>
         ) : (
           <Button
             type="button"

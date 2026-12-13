@@ -15,15 +15,19 @@ import { FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Spinner } from "@/components/ui/spinner";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { t } from "@/i18n";
 import { CURRENCY_FORMATS, storeSettingsPatchSchema, type CurrencyFormat, type StoreSettings } from "@/shared/content";
+import { formatWhatsAppProductMessage } from "@/shared/whatsapp";
 
 type Values = {
   name: string;
   tagline: string;
   phone: string;
   whatsapp: string;
+  whatsappGreeting: string;
+  whatsappProductMessage: string;
   email: string;
   address: string;
   facebook: string;
@@ -33,6 +37,8 @@ type Values = {
   currencyFormat: CurrencyFormat;
   ga4Id: string;
   metaPixelId: string;
+  allowBackorders: boolean;
+  backorderThreshold: string;
 };
 
 const blank = (v: string) => (v.trim() === "" ? null : v.trim());
@@ -50,6 +56,8 @@ function toPatch(v: Values) {
     tagline: v.tagline,
     phone: blank(v.phone),
     whatsapp: blank(v.whatsapp),
+    whatsappGreeting: v.whatsappGreeting.trim(),
+    whatsappProductMessage: v.whatsappProductMessage.trim(),
     email: blank(v.email),
     address: blank(v.address),
     facebook: blank(v.facebook),
@@ -59,6 +67,10 @@ function toPatch(v: Values) {
     currencyFormat: v.currencyFormat,
     ga4Id: blank(v.ga4Id),
     metaPixelId: blank(v.metaPixelId),
+    allowBackorders: v.allowBackorders,
+    backorderThreshold: Number.isFinite(Number.parseInt(v.backorderThreshold, 10))
+      ? Math.max(0, Math.min(10000, Number.parseInt(v.backorderThreshold, 10)))
+      : 10,
   };
 }
 const patchValidator = schemaValidator({ safeParse: (v: unknown) => storeSettingsPatchSchema.safeParse(toPatch(v as Values)) });
@@ -82,6 +94,8 @@ export function StoreSettingsForm({ settings }: { settings: StoreSettings }) {
       tagline: settings.tagline,
       phone: settings.phone ?? "",
       whatsapp: settings.whatsapp ?? "",
+      whatsappGreeting: settings.whatsappGreeting,
+      whatsappProductMessage: settings.whatsappProductMessage,
       email: settings.email ?? "",
       address: settings.address ?? "",
       facebook: settings.facebook ?? "",
@@ -91,6 +105,8 @@ export function StoreSettingsForm({ settings }: { settings: StoreSettings }) {
       currencyFormat: settings.currencyFormat,
       ga4Id: settings.ga4Id ?? "",
       metaPixelId: settings.metaPixelId ?? "",
+      allowBackorders: settings.allowBackorders,
+      backorderThreshold: String(settings.backorderThreshold),
     } satisfies Values as Values,
     validators: { onSubmit: patchValidator },
     onSubmit: async ({ value }) => {
@@ -118,7 +134,7 @@ export function StoreSettingsForm({ settings }: { settings: StoreSettings }) {
     }
   }
 
-  const text = (name: Exclude<keyof Values, "currencyFormat">, id: string, label: string, opts: { hint?: string; type?: string; inputMode?: "tel" | "email" | "url" | "numeric"; placeholder?: string; autoComplete?: string } = {}) => (
+  const text = (name: Exclude<keyof Values, "currencyFormat" | "allowBackorders" | "backorderThreshold" | "whatsappProductMessage">, id: string, label: string, opts: { hint?: string; type?: string; inputMode?: "tel" | "email" | "url" | "numeric"; placeholder?: string; autoComplete?: string; maxLength?: number } = {}) => (
     <form.Field name={name}>
       {(field) => (
         <FormField id={id} label={label} hint={opts.hint} errors={errors.errorsFor(name, field.state.meta.errors)}>
@@ -128,6 +144,7 @@ export function StoreSettingsForm({ settings }: { settings: StoreSettings }) {
             inputMode={opts.inputMode}
             autoComplete={opts.autoComplete ?? "off"}
             placeholder={opts.placeholder}
+            maxLength={opts.maxLength}
             value={field.state.value}
             onBlur={field.handleBlur}
             onChange={(e) => field.handleChange(e.target.value)}
@@ -209,6 +226,60 @@ export function StoreSettingsForm({ settings }: { settings: StoreSettings }) {
       <Card>
         <CardHeader>
           <CardTitle>
+            <h2>{t("settings.ui.store.whatsappMessagesCard")}</h2>
+          </CardTitle>
+          <CardDescription>{t("settings.ui.store.whatsappMessagesHint")}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <FieldGroup>
+            {text("whatsappGreeting", "store-whatsapp-greeting", t("settings.ui.store.whatsappGreeting"), {
+              maxLength: 300,
+              placeholder: t("settings.ui.store.whatsappGreetingPlaceholder"),
+              hint: t("settings.ui.store.whatsappGreetingHint"),
+            })}
+            <form.Field name="whatsappProductMessage">
+              {(field) => (
+                <FormField
+                  id="store-whatsapp-product-message"
+                  label={t("settings.ui.store.whatsappProductMessage")}
+                  hint={t("settings.ui.store.whatsappProductMessageHint")}
+                  errors={errors.errorsFor("whatsappProductMessage", field.state.meta.errors)}
+                >
+                  <Textarea
+                    id="store-whatsapp-product-message"
+                    rows={3}
+                    maxLength={500}
+                    placeholder={t("settings.ui.store.whatsappProductMessagePlaceholder")}
+                    value={field.state.value}
+                    onBlur={field.handleBlur}
+                    onChange={(e) => field.handleChange(e.target.value)}
+                  />
+                </FormField>
+              )}
+            </form.Field>
+            <form.Subscribe selector={(s) => s.values.whatsappProductMessage}>
+              {(template) => {
+                const preview = formatWhatsAppProductMessage(template, {
+                  name: "LED Acrylic Drawing Board",
+                  qty: 1,
+                  price: "Rs. 1,399",
+                  url: "https://store.pk/led-board",
+                });
+                return (
+                  <div className="rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+                    <span className="font-medium text-foreground">{t("settings.ui.store.whatsappPreviewLabel")}</span>{" "}
+                    {preview || t("settings.ui.store.whatsappPreviewEmpty")}
+                  </div>
+                );
+              }}
+            </form.Subscribe>
+          </FieldGroup>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>
             <h2>{t("settings.ui.store.socialCard")}</h2>
           </CardTitle>
           <CardDescription>{t("settings.ui.store.socialHint")}</CardDescription>
@@ -263,6 +334,65 @@ export function StoreSettingsForm({ settings }: { settings: StoreSettings }) {
               </FieldSet>
             )}
           </form.Field>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>{t("settings.ui.store.inventoryCard")}</h2>
+          </CardTitle>
+          <CardDescription>{t("settings.ui.store.inventoryHint")}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <FieldGroup>
+            <form.Field name="allowBackorders">
+              {(field) => (
+                <div className="flex min-h-11 items-start justify-between gap-4 rounded-lg border p-3.5">
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="store-allow-backorders" className="cursor-pointer text-sm font-medium">
+                      {t("settings.ui.store.allowBackorders")}
+                    </label>
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      {t("settings.ui.store.allowBackordersHint")}
+                    </p>
+                  </div>
+                  <Switch
+                    id="store-allow-backorders"
+                    checked={field.state.value}
+                    onCheckedChange={(v) => field.handleChange(v)}
+                  />
+                </div>
+              )}
+            </form.Field>
+            <form.Subscribe selector={(s) => s.values.allowBackorders}>
+              {(allowBackorders) => (
+                <form.Field name="backorderThreshold">
+                  {(field) => (
+                    <FormField
+                      id="store-backorder-threshold"
+                      label={t("settings.ui.store.backorderThreshold")}
+                      hint={t("settings.ui.store.backorderThresholdHint")}
+                      errors={errors.errorsFor("backorderThreshold", field.state.meta.errors)}
+                    >
+                      <Input
+                        id="store-backorder-threshold"
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        max={10000}
+                        disabled={!allowBackorders}
+                        className="max-w-44"
+                        value={field.state.value}
+                        onBlur={field.handleBlur}
+                        onChange={(e) => field.handleChange(e.target.value)}
+                      />
+                    </FormField>
+                  )}
+                </form.Field>
+              )}
+            </form.Subscribe>
+          </FieldGroup>
         </CardContent>
       </Card>
 

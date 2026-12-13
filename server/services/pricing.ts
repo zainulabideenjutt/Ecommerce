@@ -101,6 +101,8 @@ export function quoteCart(
   const s = getSettings(db, [
     "tax.prices_include_tax",
     "inventory.low_stock_threshold",
+    "inventory.allow_backorders",
+    "inventory.backorder_threshold",
     "policy.open_parcel_text",
   ]);
 
@@ -108,6 +110,8 @@ export function quoteCart(
   const cityFee = deliveryRule.chargeEnabled ? cityDeliveryFee(db, input.cityId) : null;
   const pricesIncludeTax = s["tax.prices_include_tax"];
   const lowStockThreshold = s["inventory.low_stock_threshold"];
+  const allowBackorders = s["inventory.allow_backorders"];
+  const backorderThreshold = s["inventory.backorder_threshold"];
   const openParcelText = s["policy.open_parcel_text"];
 
   // Deduplicate by variantId while preserving first-seen order and capping summed quantity.
@@ -293,7 +297,8 @@ export function quoteCart(
       now,
     );
 
-    const availableStock = Math.max(0, row.stock);
+    const lineBackorder = allowBackorders && row.stock <= backorderThreshold;
+    const availableStock = lineBackorder ? CART_MAX_ITEM_QUANTITY : Math.max(0, row.stock);
     const outOfStock = availableStock <= 0;
     let quantity: number;
     let wasAdjusted = false;
@@ -352,7 +357,7 @@ export function quoteCart(
       quantity,
       availableStock,
       atMaxStock: availableStock > 0 && quantity >= availableStock,
-      lowStock: availableStock > 0 && availableStock <= lowStockThreshold,
+      lowStock: lineBackorder ? false : availableStock > 0 && availableStock <= lowStockThreshold,
       outOfStock,
       wasAdjusted,
       lineTotal,

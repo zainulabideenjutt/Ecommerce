@@ -18,25 +18,33 @@ export interface ProductCardProps {
   product: StorefrontProductCard;
   priority?: boolean;
   className?: string;
+  whatsappUrl?: string | null;
+  whatsappProductMessage?: string;
 }
 
 const IMAGE_SIZES = "(min-width: 1024px) 24vw, (min-width: 640px) 31vw, 47vw";
 
 // Spec v2 product card: the whole card is one link; Wishlist, Quick View, Quick Add,
 // and interactive colour swatches are siblings of the link (never nested inside it).
-export function ProductCard({ product, priority = false, className }: ProductCardProps) {
+export function ProductCard({
+  product,
+  priority = false,
+  className,
+  whatsappUrl = null,
+  whatsappProductMessage,
+}: ProductCardProps) {
   const href = `/${product.category.slug}/${product.slug}`;
   const alt = product.image?.alt?.trim() || product.name;
   const badge = resolveProductCardBadge(product);
   const defaultVariantId = getProductCardDefaultVariantId(product);
 
   return (
-    <article className={cn("group/card relative flex h-full flex-col", className)}>
+    <article className={cn("group/card product-card-hover-group relative flex h-full flex-col", className)}>
       <Link
         href={href}
         className="flex flex-1 flex-col rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       >
-        <div className="relative aspect-[4/5] w-full overflow-hidden rounded-xl bg-surface-mid">
+        <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-surface-mid">
           {product.image ? (
             <img
               src={product.image.src}
@@ -44,14 +52,14 @@ export function ProductCard({ product, priority = false, className }: ProductCar
               sizes={IMAGE_SIZES}
               alt={alt}
               width={640}
-              height={800}
+              height={640}
               loading={priority ? "eager" : "lazy"}
               fetchPriority={priority ? "high" : undefined}
               decoding="async"
               className={cn(
                 "h-full w-full object-cover",
                 !product.hoverImage &&
-                  "transition-transform duration-300 ease-out pointer-fine:group-hover/card:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover/card:scale-100",
+                  "product-card-hover-scale transition-transform duration-300 ease-out group-hover/card:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover/card:scale-100",
                 !product.inStock && "opacity-75",
               )}
             />
@@ -62,7 +70,7 @@ export function ProductCard({ product, priority = false, className }: ProductCar
           )}
 
           {product.image && product.hoverImage ? (
-            // Image rollover on devices with a real hover (mouse/trackpad) only.
+            // Image rollover on devices with hover support.
             <img
               src={product.hoverImage.src}
               srcSet={product.hoverImage.srcSet}
@@ -70,10 +78,9 @@ export function ProductCard({ product, priority = false, className }: ProductCar
               alt=""
               aria-hidden
               width={640}
-              height={800}
-              loading="lazy"
+              height={640}
               decoding="async"
-              className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-300 pointer-fine:group-hover/card:opacity-100 motion-reduce:transition-none"
+              className="product-card-hover-img absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-300 group-hover/card:opacity-100 motion-reduce:transition-none"
             />
           ) : null}
 
@@ -93,7 +100,7 @@ export function ProductCard({ product, priority = false, className }: ProductCar
             </p>
           ) : null}
 
-          <h3 className="mt-1 line-clamp-2 text-sm leading-snug font-medium text-foreground underline-offset-4 pointer-fine:group-hover/card:underline lg:line-clamp-1 lg:font-semibold">
+          <h3 className="product-card-hover-underline mt-1 line-clamp-2 text-sm leading-snug font-medium text-foreground underline-offset-4 group-hover/card:underline lg:line-clamp-1 lg:font-semibold">
             {product.name}
           </h3>
 
@@ -131,7 +138,10 @@ export function ProductCard({ product, priority = false, className }: ProductCar
         <ProductCardQuickAdd
           productName={product.name}
           slug={product.slug}
+          productHref={href}
           quickAdd={product.quickAdd}
+          whatsappUrl={whatsappUrl}
+          whatsappProductMessage={whatsappProductMessage}
           track={{ id: product.id, name: product.name, price: product.effectivePrice, category: product.category.name }}
         />
       ) : null}

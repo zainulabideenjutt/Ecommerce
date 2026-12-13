@@ -50,6 +50,8 @@ export function getPublicStoreConfig(db: DB): PublicStoreConfig {
       phone: s["store.phone"],
       whatsapp: s["store.whatsapp"],
       whatsappUrl: whatsappUrl(s["store.whatsapp"]),
+      whatsappGreeting: s["store.whatsapp_greeting"],
+      whatsappProductMessage: s["store.whatsapp_product_message"],
       email: s["store.email"],
       address: s["store.address"],
       logoUrl: logoUrl(s["store.logo_key"]),

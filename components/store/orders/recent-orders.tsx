@@ -129,7 +129,7 @@ export function RecentOrdersSkeleton() {
     <ul className="flex flex-col gap-3" aria-hidden>
       {[0, 1, 2].map((i) => (
         <li key={i} className="flex items-center gap-3 rounded-xl bg-card shadow-card p-3.5 sm:gap-4 sm:p-4">
-          <Skeleton className="aspect-[4/5] w-14 rounded-lg sm:w-16" />
+          <Skeleton className="aspect-square w-14 rounded-lg sm:w-16" />
           <div className="flex flex-1 flex-col gap-2">
             <Skeleton className="h-4 w-40" />
             <Skeleton className="h-3 w-3/4" />

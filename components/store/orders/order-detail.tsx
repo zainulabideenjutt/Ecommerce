@@ -372,7 +372,7 @@ export function OrderDetailSkeleton() {
           <Skeleton className="h-5 w-32" />
           {[0, 1].map((i) => (
             <div key={i} className="flex gap-3">
-              <Skeleton className="aspect-[4/5] w-14 rounded-lg sm:w-16" />
+              <Skeleton className="aspect-square w-14 rounded-lg sm:w-16" />
               <div className="flex flex-1 flex-col gap-2">
                 <Skeleton className="h-4 w-3/4" />
                 <Skeleton className="h-3 w-1/3" />

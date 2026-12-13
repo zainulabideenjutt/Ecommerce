@@ -150,7 +150,7 @@ export function WishlistSkeleton() {
       <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4 lg:gap-y-10 in-data-account-content:lg:grid-cols-3">
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className="flex flex-col gap-3">
-            <Skeleton className="aspect-[4/5] w-full rounded-xl" />
+            <Skeleton className="aspect-square w-full rounded-xl" />
             <Skeleton className="h-3 w-16" />
             <Skeleton className="h-4 w-4/5" />
             <Skeleton className="h-4 w-24" />

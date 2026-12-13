@@ -147,7 +147,7 @@ function ProductGridSkeleton() {
     >
       {Array.from({ length: 8 }, (_, index) => (
         <div key={index} className="flex flex-col gap-2.5">
-          <Skeleton className="aspect-[4/5] w-full rounded-xl" />
+          <Skeleton className="aspect-square w-full rounded-xl" />
           <Skeleton className="h-3.5 w-1/2" />
           <Skeleton className="h-4 w-5/6" />
           <Skeleton className="h-4 w-1/3" />

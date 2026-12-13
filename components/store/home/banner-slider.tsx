@@ -93,7 +93,7 @@ function BannerSlideContent({
 
   return (
     <div className="relative grid h-full lg:grid-cols-12">
-      <div className="relative aspect-[4/5] max-h-[560px] w-full overflow-hidden bg-surface-mid sm:aspect-[16/10] lg:order-2 lg:col-span-7 lg:aspect-auto lg:h-full lg:max-h-none lg:min-h-[540px]">
+      <div className="relative aspect-square max-h-[560px] w-full overflow-hidden bg-surface-mid sm:aspect-[16/10] lg:order-2 lg:col-span-7 lg:aspect-auto lg:h-full lg:max-h-none lg:min-h-[540px]">
         <div className="absolute inset-0">
           {banner.linkUrl ? (
             <BannerLink

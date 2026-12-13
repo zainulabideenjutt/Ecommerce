@@ -16,6 +16,7 @@ import { getDb } from "@/server/db/client";
 import { listProductReviews } from "@/server/services/reviews";
 import { largestImage, plainExcerpt, shareMetadata } from "@/server/services/seo";
 import { getRelatedProducts, getStorefrontProductDetail } from "@/server/services/storefront-catalog";
+import { getPublicStoreConfig } from "@/server/services/store-config";
 import { paisaToRupees } from "@/shared/money";
 
 export const dynamic = "force-dynamic";
@@ -68,6 +69,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
   }
 
   const related = getRelatedProducts(db, product.slug, 4);
+  const config = getPublicStoreConfig(db);
 
   return (
     // data-product-page switches the phone header to its product form (site-header.tsx). It sits at the
@@ -108,6 +110,8 @@ export default async function ProductPage({ params }: ProductPageProps) {
       <ProductDetail
         product={product}
         related={related}
+        whatsappUrl={config.store.whatsappUrl}
+        whatsappProductMessage={config.store.whatsappProductMessage}
         reviews={<ProductReviews productId={product.id} slug={product.slug} initial={listProductReviews(db, product.id)} />}
       />
     </div>

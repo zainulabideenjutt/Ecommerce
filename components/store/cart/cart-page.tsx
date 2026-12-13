@@ -334,7 +334,7 @@ function CartLineRow({ line }: { line: CartQuoteLine }) {
     >
       <Link
         href={href}
-        className="aspect-[4/5] w-24 shrink-0 overflow-hidden rounded-xl bg-surface-mid sm:w-28"
+        className="aspect-square w-24 shrink-0 overflow-hidden rounded-xl bg-surface-mid sm:w-28"
         tabIndex={-1}
         aria-hidden
       >
@@ -709,7 +709,7 @@ export function CartSkeleton() {
         <Skeleton className="h-20 w-full rounded-xl" />
         {[0, 1].map((i) => (
           <div key={i} className="flex gap-4 rounded-xl bg-card shadow-card p-4 sm:gap-6 sm:p-5">
-            <Skeleton className="aspect-[4/5] w-24 shrink-0 rounded-xl sm:w-28" />
+            <Skeleton className="aspect-square w-24 shrink-0 rounded-xl sm:w-28" />
             <div className="flex flex-1 flex-col gap-2">
               <Skeleton className="h-5 w-3/4" />
               <Skeleton className="h-4 w-1/3" />

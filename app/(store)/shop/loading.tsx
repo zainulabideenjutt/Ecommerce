@@ -22,7 +22,7 @@ export default function ShopLoading() {
         <div className="grid min-w-0 flex-1 grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-5">
           {Array.from({ length: 8 }, (_, index) => (
             <div key={index} className="flex flex-col gap-2.5">
-              <Skeleton className="aspect-[4/5] w-full rounded-xl" />
+              <Skeleton className="aspect-square w-full rounded-xl" />
               <Skeleton className="h-3 w-1/3" />
               <Skeleton className="h-4 w-5/6" />
               <Skeleton className="h-4 w-1/3" />

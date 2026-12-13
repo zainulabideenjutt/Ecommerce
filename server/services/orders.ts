@@ -2,6 +2,7 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { and, asc, eq, inArray, isNull, lt, or, sql, sum } from "drizzle-orm";
 import { t } from "@/i18n";
 import type { CartQuoteResult } from "@/shared/cart";
+import { sortStoreCities } from "@/shared/city-order";
 import { imageSources } from "@/shared/images";
 import { formatPKR } from "@/shared/money";
 import {
@@ -37,6 +38,7 @@ import {
   phoneBlacklist,
   productImages,
   products,
+  productVariants,
   refunds,
   user,
 } from "../db/schema";
@@ -51,7 +53,7 @@ import { getQueue } from "../queue";
 import { UNPAID_ORDER_TTL_MS } from "@/shared/payments";
 import { quoteCart } from "./pricing";
 import { orderReturnInfo } from "./returns";
-import { getSettings } from "./settings";
+import { getSetting, getSettings } from "./settings";
 import { changeStock, InsufficientStockError } from "./stock";
 
 /** Payload of the `orders.expire_unpaid` job (D1). */
@@ -180,7 +182,7 @@ export function listStoreCities(db: Conn) {
     .where(eq(cities.isActive, true))
     .orderBy(asc(cities.sortOrder), asc(cities.name))
     .all();
-  return { cities: rows };
+  return { cities: sortStoreCities(rows) };
 }
 
 /** POST /api/checkout/quote: server totals + payment availability. Unknown city / partial phone are ignored. */
@@ -410,6 +412,9 @@ export function placeOrder(db: DB, input: PlaceOrderRequest, meta: OrderRequestM
       })
       .run();
 
+    const invSettings = getSettings(tx, ["inventory.allow_backorders", "inventory.backorder_threshold"]);
+    const allowBackorders = invSettings["inventory.allow_backorders"];
+    const backorderThreshold = invSettings["inventory.backorder_threshold"];
     for (const line of quote.lines) {
       tx.insert(orderItems)
         .values({
@@ -430,7 +435,20 @@ export function placeOrder(db: DB, input: PlaceOrderRequest, meta: OrderRequestM
         .run();
       // Atomic reserve; a racing buyer who took the last unit makes this throw (FR-5.5).
       try {
-        changeStock(tx, { variantId: line.variantId, delta: -line.quantity, reason: "order_reserved", orderId: order.id, now });
+        const variantRow = tx
+          .select({ stock: productVariants.stock })
+          .from(productVariants)
+          .where(eq(productVariants.id, line.variantId))
+          .get();
+        const allowNegative = allowBackorders && (variantRow?.stock ?? 0) <= backorderThreshold;
+        changeStock(tx, {
+          variantId: line.variantId,
+          delta: -line.quantity,
+          reason: "order_reserved",
+          orderId: order.id,
+          now,
+          allowNegative,
+        });
       } catch (err) {
         if (err instanceof InsufficientStockError) throw stockChanged(line.productName, 0);
         throw err;

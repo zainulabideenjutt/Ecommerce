@@ -322,7 +322,7 @@ function DrawerLineRow({ line, highlighted }: { line: CartQuoteLine; highlighted
         onClick={() => closeCartDrawer()}
         tabIndex={-1}
         aria-hidden
-        className="aspect-[4/5] w-20 shrink-0 overflow-hidden rounded-xl bg-surface-mid"
+        className="aspect-square w-20 shrink-0 overflow-hidden rounded-xl bg-surface-mid"
       >
         {line.image ? (
           <img
@@ -331,7 +331,7 @@ function DrawerLineRow({ line, highlighted }: { line: CartQuoteLine; highlighted
             sizes="80px"
             alt=""
             width={line.image.width ?? 80}
-            height={line.image.height ?? 100}
+            height={line.image.height ?? 80}
             className="size-full object-cover"
           />
         ) : (
@@ -475,7 +475,7 @@ function DrawerSkeleton() {
     <div className="flex flex-col gap-4" aria-busy="true">
       {Array.from({ length: 3 }).map((_, i) => (
         <div key={i} className="flex gap-4">
-          <Skeleton className="aspect-[4/5] w-20 shrink-0 rounded-xl" />
+          <Skeleton className="aspect-square w-20 shrink-0 rounded-xl" />
           <div className="flex flex-1 flex-col gap-2">
             <Skeleton className="h-4 w-3/4" />
             <Skeleton className="h-3.5 w-1/3" />

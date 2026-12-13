@@ -31,6 +31,8 @@ const STORE_KEYS = {
   tagline: "store.tagline",
   phone: "store.phone",
   whatsapp: "store.whatsapp",
+  whatsappGreeting: "store.whatsapp_greeting",
+  whatsappProductMessage: "store.whatsapp_product_message",
   email: "store.email",
   address: "store.address",
   facebook: "social.facebook",
@@ -40,6 +42,8 @@ const STORE_KEYS = {
   currencyFormat: "store.currency_format",
   ga4Id: "analytics.ga4_id",
   metaPixelId: "analytics.meta_pixel_id",
+  allowBackorders: "inventory.allow_backorders",
+  backorderThreshold: "inventory.backorder_threshold",
 } as const satisfies Record<Exclude<keyof StoreSettings, "logoUrl">, SettingKey>;
 
 const DELIVERY_KEYS = {
@@ -52,12 +56,14 @@ const DELIVERY_KEYS = {
   returnWindowDays: "returns.window_days",
 } as const satisfies Record<keyof DeliverySettings, SettingKey>;
 
+const KEEP_EMPTY_STRING = new Set(["tagline", "whatsappGreeting", "whatsappProductMessage"]);
+
 /** Maps form fields to setting keys; "" becomes null (empty optional fields). */
 function toSettingValues(keys: Record<string, SettingKey>, patch: Record<string, unknown>): Partial<SettingValues> {
   const values: Record<string, unknown> = {};
   for (const [field, value] of Object.entries(patch)) {
     if (value === undefined || !(field in keys)) continue;
-    values[keys[field]!] = value === "" && field !== "tagline" ? null : value;
+    values[keys[field]!] = value === "" && !KEEP_EMPTY_STRING.has(field) ? null : value;
   }
   return values as Partial<SettingValues>;
 }
@@ -72,6 +78,8 @@ export function getStoreSettings(conn: Conn): StoreSettings {
     logoUrl: logoUrl(s["store.logo_key"]),
     phone: s["store.phone"],
     whatsapp: s["store.whatsapp"],
+    whatsappGreeting: s["store.whatsapp_greeting"],
+    whatsappProductMessage: s["store.whatsapp_product_message"],
     email: s["store.email"],
     address: s["store.address"],
     facebook: s["social.facebook"],
@@ -81,6 +89,8 @@ export function getStoreSettings(conn: Conn): StoreSettings {
     currencyFormat: s["store.currency_format"],
     ga4Id: s["analytics.ga4_id"],
     metaPixelId: s["analytics.meta_pixel_id"],
+    allowBackorders: s["inventory.allow_backorders"],
+    backorderThreshold: s["inventory.backorder_threshold"],
   };
 }
 

@@ -28,6 +28,7 @@ export interface StockChange {
   orderId?: number | null;
   actorUserId?: string | null;
   now?: number;
+  allowNegative?: boolean;
 }
 
 export class InsufficientStockError extends AppError {
@@ -43,10 +44,13 @@ export class InsufficientStockError extends AppError {
  */
 export function changeStock(tx: Conn, change: StockChange): number {
   const now = change.now ?? Date.now();
+  const guard = change.allowNegative
+    ? eq(productVariants.id, change.variantId)
+    : and(eq(productVariants.id, change.variantId), sql`${productVariants.stock} + ${change.delta} >= 0`);
   const updated = tx
     .update(productVariants)
     .set({ stock: sql`${productVariants.stock} + ${change.delta}`, updatedAt: now })
-    .where(and(eq(productVariants.id, change.variantId), sql`${productVariants.stock} + ${change.delta} >= 0`))
+    .where(guard)
     .returning({ stock: productVariants.stock, productId: productVariants.productId })
     .get();
   if (!updated) {
@@ -109,7 +113,7 @@ export function adjustStock(
     if (delta === 0) return { variantId, sku: variant.sku, stock: variant.stock, delta: 0 };
     let stock: number;
     try {
-      stock = changeStock(tx, { variantId, delta, reason: "admin_adjust", note: input.note, actorUserId: actor.id });
+      stock = changeStock(tx, { variantId, delta, reason: "admin_adjust", note: input.note, actorUserId: actor.id, allowNegative: delta > 0 });
     } catch (err) {
       if (err instanceof InsufficientStockError) {
         const msg = `Only ${variant.stock} in stock, so you can remove at most ${variant.stock}.`;

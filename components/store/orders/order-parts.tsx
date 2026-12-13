@@ -143,7 +143,7 @@ export function ItemThumb({
   sizes?: string;
 }) {
   return (
-    <span className={`block aspect-[4/5] shrink-0 overflow-hidden rounded-lg bg-muted ${className}`}>
+    <span className={`block aspect-square shrink-0 overflow-hidden rounded-lg bg-muted ${className}`}>
       {image ? (
         <img
           src={image.src}

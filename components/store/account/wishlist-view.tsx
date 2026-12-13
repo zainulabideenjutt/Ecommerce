@@ -54,7 +54,7 @@ export function WishlistCardView({
 
   return (
     <article className="group/card relative flex h-full flex-col">
-      <div className="relative aspect-[4/5] w-full overflow-hidden rounded-xl bg-surface-mid">
+      <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-surface-mid">
         <Link
           href={href}
           className="block size-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
@@ -66,7 +66,7 @@ export function WishlistCardView({
               sizes={IMAGE_SIZES}
               alt={alt}
               width={640}
-              height={800}
+              height={640}
               loading="lazy"
               decoding="async"
               className={cn("h-full w-full object-cover", !product.inStock && "opacity-75")}
@@ -338,7 +338,7 @@ export function WishlistView({ signedIn = false }: { signedIn?: boolean }) {
           >
             {[0, 1, 2, 3].map((i) => (
               <div key={i} className="flex flex-col gap-3">
-                <Skeleton className="aspect-[4/5] w-full rounded-xl" />
+                <Skeleton className="aspect-square w-full rounded-xl" />
                 <Skeleton className="h-3 w-16" />
                 <Skeleton className="h-4 w-4/5" />
                 <Skeleton className="h-4 w-24" />

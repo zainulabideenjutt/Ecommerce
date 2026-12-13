@@ -1,4 +1,5 @@
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, ne, sql, type SQL } from "drizzle-orm";
+import { CART_MAX_ITEM_QUANTITY } from "@/shared/cart";
 import { imageSources } from "@/shared/images";
 import type {
   ProductSortOption,
@@ -32,6 +33,7 @@ import {
   tags,
   variantOptionValues,
 } from "../db/schema";
+import { getSettings } from "./settings";
 import { getPublicStoreConfig } from "./store-config";
 import { resolveProductSizeGuide } from "./size-guides";
 
@@ -152,6 +154,10 @@ function categoryScopeIds(cats: ActiveCategoryIndex, slug: string): number[] | n
   return [target.id, ...children.map((c) => c.id)];
 }
 
+function effectiveBackorderStock(stock: number, allow: boolean, threshold: number): number {
+  return allow && stock <= threshold ? Math.max(stock, CART_MAX_ITEM_QUANTITY) : stock;
+}
+
 /** Hydrates raw product rows into public StorefrontProductCard objects in 4 batched queries max. */
 export function hydrateProductCards(
   conn: Conn,
@@ -216,7 +222,10 @@ export function hydrateProductCards(
     }
   }
 
-  const variantInfo = loadCardVariantInfo(conn, productIds);
+  const invSettings = getSettings(conn, ["inventory.allow_backorders", "inventory.backorder_threshold"]);
+  const allowBackorders = invSettings["inventory.allow_backorders"];
+  const backorderThreshold = invSettings["inventory.backorder_threshold"];
+  const variantInfo = loadCardVariantInfo(conn, productIds, allowBackorders, backorderThreshold);
 
   return rows.map((row) => {
     const cat = cats.byId.get(row.categoryId);
@@ -237,8 +246,8 @@ export function hydrateProductCards(
       category: cat ? { id: cat.id, name: cat.name, slug: cat.slug } : { id: row.categoryId, name: "", slug: "" },
       brand: row.brandId !== null ? (brandMap.get(row.brandId) ?? null) : null,
       ...pricing,
-      inStock: row.totalStock > 0,
-      totalStock: row.totalStock,
+      inStock: (allowBackorders && row.totalStock <= backorderThreshold) || row.totalStock > 0,
+      totalStock: effectiveBackorderStock(row.totalStock, allowBackorders, backorderThreshold),
       isFeatured: row.isFeatured,
       soldCount: row.soldCount,
       ratingAvg: ratingFromStored(row.ratingAvg),
@@ -270,6 +279,8 @@ interface CardVariantOption {
 function loadCardVariantInfo(
   conn: Conn,
   productIds: number[],
+  allowBackorders = false,
+  backorderThreshold = 10,
 ): Map<number, { swatches: StorefrontCardSwatch[]; quickAdd: StorefrontQuickAdd }> {
   const result = new Map<number, { swatches: StorefrontCardSwatch[]; quickAdd: StorefrontQuickAdd }>();
   if (productIds.length === 0) return result;
@@ -312,7 +323,8 @@ function loadCardVariantInfo(
   const variantsByProduct = new Map<number, Array<{ id: number; stock: number; options: CardVariantOption[] }>>();
   for (const v of variantRows) {
     const list = variantsByProduct.get(v.productId) ?? [];
-    list.push({ id: v.id, stock: v.stock, options: optionsByVariant.get(v.id) ?? [] });
+    const effectiveStock = effectiveBackorderStock(v.stock, allowBackorders, backorderThreshold);
+    list.push({ id: v.id, stock: effectiveStock, options: optionsByVariant.get(v.id) ?? [] });
     variantsByProduct.set(v.productId, list);
   }
 
@@ -1094,6 +1106,10 @@ export function getStorefrontProductDetail(db: DB, productSlug: string, now = Da
     }
   }
 
+  const invSettings = getSettings(db, ["inventory.allow_backorders", "inventory.backorder_threshold"]);
+  const allowBackorders = invSettings["inventory.allow_backorders"];
+  const backorderThreshold = invSettings["inventory.backorder_threshold"];
+
   const variants: StorefrontProductVariant[] = rawVariants.map((v) => {
     const listPrice = v.price ?? row.price;
     const rawSalePrice = v.salePrice ?? row.salePrice;
@@ -1110,7 +1126,7 @@ export function getStorefrontProductDetail(db: DB, productSlug: string, now = Da
       id: v.id,
       sku: v.sku,
       ...pricing,
-      stock: v.stock,
+      stock: effectiveBackorderStock(v.stock, allowBackorders, backorderThreshold),
       isDefault: v.isDefault,
       options: optionsByVariant.get(v.id) ?? [],
     };
@@ -1163,8 +1179,8 @@ export function getStorefrontProductDetail(db: DB, productSlug: string, now = Da
     brand,
     tags: tagRows,
     ...topPricing,
-    totalStock: row.totalStock,
-    inStock: row.totalStock > 0,
+    totalStock: effectiveBackorderStock(row.totalStock, allowBackorders, backorderThreshold),
+    inStock: (allowBackorders && row.totalStock <= backorderThreshold) || row.totalStock > 0,
     isFeatured: row.isFeatured,
     codDisabled: row.codDisabled,
     gstPercent: row.gstPercent,

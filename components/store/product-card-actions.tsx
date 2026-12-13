@@ -73,7 +73,7 @@ export function ProductCardActions({
           title={t("quickView.triggerLabel")}
           className={cn(
             "pointer-events-auto flex min-h-11 min-w-11 items-center justify-center rounded-full transition-opacity duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-9 lg:min-w-9",
-            "pointer-fine:opacity-0 pointer-fine:group-hover/card:opacity-100 pointer-fine:focus-visible:opacity-100",
+            "pointer-fine:opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100",
           )}
         >
           <span className="flex size-9 items-center justify-center rounded-full bg-surface-lowest/90 text-foreground shadow-sm backdrop-blur-xs transition-colors hover:bg-surface-lowest lg:size-8">

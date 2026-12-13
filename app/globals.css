@@ -315,3 +315,21 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Match desktop viewports and any hover-capable pointer (including touchscreen laptops where hover/any-hover can report none). */
+@media (any-hover: hover), (min-width: 1024px) {
+  .product-card-hover-group:hover .product-card-hover-img {
+    opacity: 1;
+  }
+  .product-card-hover-group:hover .product-card-hover-scale {
+    transform: scale(1.03);
+  }
+  .product-card-hover-group:hover .product-card-hover-underline {
+    text-decoration-line: underline;
+  }
+  .product-card-hover-group:hover .product-card-quick-add {
+    visibility: visible;
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

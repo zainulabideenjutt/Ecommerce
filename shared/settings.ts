@@ -2,7 +2,11 @@ import { z } from "zod";
 import { CURRENCY_FORMATS, type CurrencyFormat } from "./content";
 import { ga4IdSchema, metaPixelIdSchema } from "./analytics";
 import { pkMobileSchema } from "./phone";
-import { WHATSAPP_MESSAGES } from "./whatsapp";
+import {
+  DEFAULT_WHATSAPP_GREETING,
+  DEFAULT_WHATSAPP_PRODUCT_MESSAGE,
+  WHATSAPP_MESSAGES,
+} from "./whatsapp";
 
 const optionalUrl = z.url().nullable();
 const optionalText = z.string().trim().min(1).nullable();
@@ -22,9 +26,11 @@ const whatsappTemplateState = z.object({
 // courier credentials) are added in later phases with is_secret = true.
 export const settingDefinitions = {
   "store.name": { schema: z.string().trim().min(1).max(60), default: "Zain Wear" },
-  "store.tagline": { schema: z.string().trim().max(120), default: "Tracksuits for every day, delivered across Pakistan" },
+  "store.tagline": { schema: z.string().trim().max(120), default: "Creative toys, LED lamps & fun gifts for kids — delivered across Pakistan" },
   "store.phone": { schema: optionalText, default: null },
   "store.whatsapp": { schema: pkMobileSchema.nullable(), default: null },
+  "store.whatsapp_greeting": { schema: z.string().trim().max(300), default: DEFAULT_WHATSAPP_GREETING },
+  "store.whatsapp_product_message": { schema: z.string().trim().max(500), default: DEFAULT_WHATSAPP_PRODUCT_MESSAGE },
   "store.email": { schema: z.email().nullable(), default: null },
   "store.address": { schema: optionalText, default: null },
   /** Image pipeline base key of the uploaded store logo (shared/images.ts "logo"). */
@@ -64,6 +70,8 @@ export const settingDefinitions = {
   "tax.prices_include_tax": { schema: z.boolean(), default: true },
   // FR-A2.4: a variant at or below this stock shows as low stock.
   "inventory.low_stock_threshold": { schema: z.number().int().min(0).max(10000), default: 5 },
+  "inventory.allow_backorders": { schema: z.boolean(), default: false },
+  "inventory.backorder_threshold": { schema: z.number().int().min(0).max(10000), default: 10 },
 } as const satisfies Record<string, { schema: z.ZodType; default: unknown }>;
 
 export type SettingKey = keyof typeof settingDefinitions;
@@ -83,6 +91,8 @@ export interface PublicStoreConfig {
     phone: string | null;
     whatsapp: string | null;
     whatsappUrl: string | null;
+    whatsappGreeting: string;
+    whatsappProductMessage: string;
     email: string | null;
     address: string | null;
     /** Uploaded logo (WebP), or null to show the wordmark. */
