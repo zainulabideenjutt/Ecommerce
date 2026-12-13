@@ -1,69 +1,98 @@
-import { mkdirSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import Database from "better-sqlite3";
-import { drizzle } from "drizzle-orm/better-sqlite3";
-import { migrate } from "drizzle-orm/better-sqlite3/migrator";
-import { env } from "../lib/env";
+/// <reference types="vite/client" />
+import { drizzle } from "drizzle-orm/durable-sqlite";
+import { migrate } from "drizzle-orm/durable-sqlite/migrator";
 import { authRelations } from "./schema/auth";
 
-export const MIGRATIONS_FOLDER = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "migrations",
+const rawMigrations = import.meta.glob("./migrations/*/migration.sql", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+}) as Record<string, string>;
+
+const bundledMigrations: Record<string, string> = Object.fromEntries(
+  Object.entries(rawMigrations).map(([filePath, sqlText]) => {
+    const tag = filePath.replace(/^\.\/migrations\//, "").replace(/\/migration\.sql$/, "");
+    // DO SQLite runs migrations inside transactionSync(), where PRAGMA foreign_keys=OFF is a no-op;
+    // defer_foreign_keys defers FK enforcement until commit.
+    const sanitized = sqlText
+      .replace(/PRAGMA\s+foreign_keys\s*=\s*OFF\s*;?/gi, "PRAGMA defer_foreign_keys=ON;")
+      .replace(/PRAGMA\s+foreign_keys\s*=\s*ON\s*;?/gi, "PRAGMA defer_foreign_keys=OFF;");
+    return [tag, sanitized];
+  }),
 );
 
-/** Opens a SQLite database with the pragmas this app relies on. */
-export function openDatabase(file: string) {
-  if (file !== ":memory:") mkdirSync(path.dirname(file), { recursive: true });
-  const sqlite = new Database(file);
-  sqlite.pragma("journal_mode = WAL");
-  sqlite.pragma("synchronous = NORMAL");
-  sqlite.pragma("foreign_keys = ON");
-  sqlite.pragma("busy_timeout = 5000");
-  const db = drizzle({ client: sqlite, relations: authRelations });
+export type DurableStorage = Parameters<typeof drizzle>[0];
 
-  // Transactions start with BEGIN IMMEDIATE (the write lock) unless a caller asks otherwise.
-  // The web server and the job worker each hold their own connection. A deferred transaction
-  // that reads and then writes can't wait for the other connection: SQLite fails it at once
-  // with SQLITE_BUSY(_SNAPSHOT) and busy_timeout never applies. Taking the lock up front makes
-  // a second writer wait its turn instead.
-  const transaction = db.transaction.bind(db);
-  db.transaction = ((fn, config) =>
-    transaction(fn, { behavior: "immediate", ...config })) as typeof db.transaction;
-  return db;
+/** Opens a Drizzle database backed by a Durable Object's SQLite storage. */
+export function openDurableDatabase(storage: DurableStorage) {
+  return drizzle(storage, { relations: authRelations });
 }
 
-export type DB = ReturnType<typeof openDatabase>;
-/** A transaction handle (db.transaction((tx) => …), synchronous with better-sqlite3). */
+export type DB = ReturnType<typeof openDurableDatabase>;
+/** A transaction handle (db.transaction((tx) => …), synchronous with Durable Object SQLite). */
 export type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 /** Either the database or an open transaction. */
 export type Conn = DB | Tx;
 
-/**
- * Applies all pending drizzle-kit migrations.
- * Foreign keys are off while they run: drizzle-kit rebuilds a table to change its constraints,
- * and its own `PRAGMA foreign_keys=OFF` does nothing inside the migrator's transaction, so
- * dropping the old table would cascade-delete every row that points at it.
- */
-export function runMigrations(db: DB, migrationsFolder = MIGRATIONS_FOLDER): void {
-  const sqlite = db.$client;
-  sqlite.pragma("foreign_keys = OFF");
-  try {
-    migrate(db, { migrationsFolder });
-  } finally {
-    sqlite.pragma("foreign_keys = ON");
+/** Normalizes row-write counts across better-sqlite3 (.changes) and Durable Object SQLite (.rowsWritten). */
+export function rowsChanged(result: { changes?: number; rowsWritten?: number }): number {
+  return Number(result.changes ?? result.rowsWritten ?? 0);
+}
+
+/** Splits large ID arrays so SQLite queries stay well under DO SQLite's 100 bound-parameter limit. */
+export function chunk<T>(items: readonly T[], size = 50): T[][] {
+  if (items.length === 0) return [];
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    out.push(items.slice(i, i + size));
   }
+  return out;
+}
+
+const utf8Encoder = new TextEncoder();
+
+/** Trims a string to at most `maxBytes` UTF-8 bytes without splitting surrogate pairs or trailing backslashes. */
+export function clampLikeTerm(raw: string, maxBytes = 46): string {
+  let out = "";
+  let used = 0;
+  for (const ch of raw) {
+    const len = utf8Encoder.encode(ch).length;
+    if (used + len > maxBytes) break;
+    out += ch;
+    used += len;
+  }
+  // Never leave an odd number of trailing backslashes when used with ESCAPE '\'.
+  const match = /\\+$/.exec(out);
+  if (match && match[0].length % 2 === 1) {
+    out = out.slice(0, -1);
+  }
+  return out;
+}
+
+/** Builds a LIKE pattern guaranteed <= 50 UTF-8 bytes for DO SQLite (`ESCAPE '\'`). */
+export function likePattern(raw: string, mode: "contains" | "prefix" = "contains", escapeSpecials = true): string {
+  const cleaned = escapeSpecials ? raw.replace(/[\\%_]/g, (c) => `\\${c}`) : raw;
+  const maxBodyBytes = mode === "contains" ? 48 : 49;
+  const body = clampLikeTerm(cleaned, maxBodyBytes);
+  return mode === "contains" ? `%${body}%` : `${body}%`;
+}
+
+/** Applies all pending bundled drizzle-kit migrations inside DO SQLite. */
+export function runMigrations(db: DB): void {
+  migrate(db, { migrations: bundledMigrations });
 }
 
 let instance: DB | undefined;
 
-/** The app-wide database connection (lazy). */
+/** The app-wide database connection (initialized in StoreDO). */
 export function getDb(): DB {
-  instance ??= openDatabase(env().databasePath);
+  if (!instance) {
+    throw new Error("Database has not been initialized. Ensure StoreDO sets the active DB instance.");
+  }
   return instance;
 }
 
-/** Test helper: replace the app-wide connection. */
+/** Sets or replaces the app-wide database connection. */
 export function setDb(db: DB | undefined): void {
   instance = db;
 }

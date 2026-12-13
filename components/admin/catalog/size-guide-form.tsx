@@ -10,6 +10,7 @@ import Trash2 from "lucide-react/icons/trash-2";
 import WandSparkles from "lucide-react/icons/wand-sparkles";
 import X from "lucide-react/icons/x";
 import Link from "next/link";
+import { prepareUploadImage } from "@/client/image-webp";
 import { useRouter } from "next/navigation";
 import { useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -278,7 +279,7 @@ export function SizeGuideForm({ guide, sizeValues }: { guide?: SizeGuideDetail; 
         const created = await adminFetch<{ id: number }>("/size-guides", { json: parsed.data });
         if (draftImage) {
           const fd = new FormData();
-          fd.append("file", draftImage);
+          fd.append("file", await prepareUploadImage(draftImage, { maxWidth: 960 }));
           try {
             await adminFetch(`/size-guides/${created.id}/image`, { body: fd });
           } catch (uploadErr) {
@@ -465,7 +466,7 @@ export function SizeGuideForm({ guide, sizeValues }: { guide?: SizeGuideDetail; 
                     src={imageKey ? imageUrl(imageKey, 480) : null}
                     onUpload={async (file) => {
                       const body = new FormData();
-                      body.append("file", file);
+                      body.append("file", await prepareUploadImage(file, { maxWidth: 960 }));
                       await adminFetch(`/size-guides/${guide.id}/image`, { body });
                       toast("Picture uploaded", { description: "It appears here in a few seconds." });
                       void waitForImage(guide.id);

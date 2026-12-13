@@ -1,6 +1,6 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
-import { hash, verify } from "@node-rs/argon2";
 import { betterAuth } from "better-auth";
+import { hashPassword, verifyPassword } from "../lib/password";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { admin, phoneNumber } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
@@ -50,8 +50,8 @@ export function createAuth(db: DB) {
       // A reset (email link or WhatsApp OTP) signs out every older session.
       revokeSessionsOnPasswordReset: true,
       password: {
-        hash: (password) => hash(password),
-        verify: ({ hash: stored, password }) => verify(stored, password),
+        hash: (password) => hashPassword(password),
+        verify: ({ hash: stored, password }) => verifyPassword(stored, password),
       },
       sendResetPassword: async ({ user: u, url, token }) => {
         if (isPlaceholderEmail(u.email)) return;

@@ -1,7 +1,7 @@
 import { and, asc, count, desc, eq, exists, inArray, isNull, notInArray, or, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { productInputSchema, productListQuerySchema, productUpdateSchema, variantInputSchema } from "@/shared/catalog";
-import type { Conn, DB } from "../db/client";
+import { likePattern, type Conn, type DB } from "../db/client";
 import {
   attributes,
   attributeValues,
@@ -127,7 +127,7 @@ export function getProduct(conn: Conn, id: number): AdminProduct {
 
 /** Admin product list: search by name or SKU, filter by status/category/brand. */
 export function listProducts(conn: Conn, query: z.output<typeof productListQuerySchema>) {
-  const q = query.q?.replace(/[%_\\]/g, (m) => `\\${m}`);
+  const qPattern = query.q?.trim() ? likePattern(query.q.trim()) : null;
   const where = and(
     isNull(products.deletedAt),
     query.status ? eq(products.status, query.status) : undefined,
@@ -144,14 +144,14 @@ export function listProducts(conn: Conn, query: z.output<typeof productListQuery
     query.tagId
       ? inArray(products.id, conn.select({ id: productTags.productId }).from(productTags).where(eq(productTags.tagId, query.tagId)))
       : undefined,
-    q
+    qPattern
       ? or(
-          sql`${products.name} like ${`%${q}%`} escape '\\'`,
+          sql`${products.name} like ${qPattern} escape '\\'`,
           exists(
             conn
               .select({ one: sql`1` })
               .from(productVariants)
-              .where(and(eq(productVariants.productId, products.id), sql`${productVariants.sku} like ${`%${q}%`} escape '\\'`)),
+              .where(and(eq(productVariants.productId, products.id), sql`${productVariants.sku} like ${qPattern} escape '\\'`)),
           ),
         )
       : undefined,

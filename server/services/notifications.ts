@@ -13,7 +13,7 @@ import {
   type NotificationVars,
 } from "@/shared/notifications";
 import type { OrderStatus } from "@/shared/orders";
-import type { Conn, DB } from "../db/client";
+import { rowsChanged, type Conn, type DB } from "../db/client";
 import { notificationTemplates } from "../db/schema";
 import { env } from "../lib/env";
 import { notFound, validationError } from "../lib/errors";
@@ -54,7 +54,7 @@ export function ensureNotificationTemplates(conn: Conn, now = Date.now()): numbe
         .values({ event, channel, subject, body, isActive: true, createdAt: now, updatedAt: now })
         .onConflictDoNothing()
         .run();
-      created += res.changes;
+      created += rowsChanged(res);
     }
   }
   return created;

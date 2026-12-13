@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { adminFetch } from "@/client/admin-api";
+import { prepareUploadImage } from "@/client/image-webp";
 import { ConfirmDialog } from "@/components/admin/confirm-dialog";
 import { OptionSelect, SwitchField } from "@/components/admin/fields";
 import { FormField } from "@/components/admin/form-field";
@@ -97,7 +98,7 @@ export function CategoryForm({
           const created = await adminFetch<{ id: number }>("/categories", { json: body });
           if (draftFile) {
             const fd = new FormData();
-            fd.append("file", draftFile);
+            fd.append("file", await prepareUploadImage(draftFile, { maxWidth: 640 }));
             try {
               await adminFetch(`/categories/${created.id}/image`, { body: fd });
               toast.success("Category added with photo", { description: "The photo will appear in a few seconds." });
@@ -222,7 +223,7 @@ export function CategoryForm({
                 src={imagePath ? imageUrl(imagePath, 320) : null}
                 onUpload={async (file) => {
                   const body = new FormData();
-                  body.append("file", file);
+                  body.append("file", await prepareUploadImage(file, { maxWidth: 640 }));
                   await adminFetch(`/categories/${category.id}/image`, { body });
                   toast("Photo uploaded", { description: "It appears here in a few seconds." });
                   void refreshImage();

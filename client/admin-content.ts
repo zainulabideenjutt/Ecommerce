@@ -1,6 +1,7 @@
 "use client";
 
 import { adminFetch } from "@/client/admin-api";
+import { prepareUploadImage } from "@/client/image-webp";
 import type {
   AdminCity,
   ContactMessageRow,
@@ -43,9 +44,9 @@ export const adminContentApi = {
 
   storeSettings: () => adminFetch<StoreSettings>("/settings/store"),
   updateStoreSettings: (patch: StoreSettingsPatch) => adminFetch<StoreSettings>("/settings/store", { method: "PATCH", json: patch }),
-  uploadLogo: (file: File) => {
+  uploadLogo: async (file: File) => {
     const body = new FormData();
-    body.append("file", file);
+    body.append("file", await prepareUploadImage(file, { maxWidth: 320 }));
     return adminFetch<StoreSettings>("/settings/store/logo", { body });
   },
   removeLogo: () => adminFetch<StoreSettings>("/settings/store/logo", { method: "DELETE" }),

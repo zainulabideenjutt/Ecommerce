@@ -1,4 +1,4 @@
-import type { DB } from "../client";
+import { rowsChanged, type DB } from "../client";
 import { homeSections } from "../schema";
 import type { HomeSectionKey } from "@/shared/storefront";
 
@@ -24,5 +24,6 @@ export function seedHomeSections(db: DB, now = Date.now()): string {
     )
     .onConflictDoNothing()
     .run();
-  return result.changes ? `${result.changes} created` : "already present";
+  const count = rowsChanged(result);
+  return count ? `${count} created` : "already present";
 }

@@ -1,8 +1,8 @@
-import { and, asc, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { t } from "@/i18n";
 import type { DeliveryZone, DeliveryZoneDetail, deliveryZoneSchema, deliveryZoneUpdateSchema } from "@/shared/delivery";
-import type { Conn, DB } from "../db/client";
+import { chunk, type Conn, type DB } from "../db/client";
 import { cities, deliveryZones } from "../db/schema";
 import { conflict, notFound, validationError } from "../lib/errors";
 import { logActivity, type Actor } from "./activity-log";
@@ -101,13 +101,18 @@ function assertNameFree(tx: Conn, name: string, excludeId?: number) {
 /** Puts exactly these cities in the zone; cities taken out go back to the default zone. */
 function setZoneCities(tx: Conn, zoneId: number, cityIds: number[], now: number) {
   const wanted = [...new Set(cityIds)];
-  const found = wanted.length ? tx.select({ id: cities.id }).from(cities).where(inArray(cities.id, wanted)).all().length : 0;
+  let found = 0;
+  for (const batch of chunk(wanted, 50)) {
+    found += tx.select({ id: cities.id }).from(cities).where(inArray(cities.id, batch)).all().length;
+  }
   if (found !== wanted.length) throw validationError({ cityIds: [t("content.server.cityNotFound")] });
   tx.update(cities)
     .set({ zoneId: null, updatedAt: now })
-    .where(and(eq(cities.zoneId, zoneId), wanted.length ? notInArray(cities.id, wanted) : undefined))
+    .where(eq(cities.zoneId, zoneId))
     .run();
-  if (wanted.length) tx.update(cities).set({ zoneId, updatedAt: now }).where(inArray(cities.id, wanted)).run();
+  for (const batch of chunk(wanted, 50)) {
+    tx.update(cities).set({ zoneId, updatedAt: now }).where(inArray(cities.id, batch)).run();
+  }
 }
 
 export function createDeliveryZone(db: DB, actor: Actor, input: z.output<typeof deliveryZoneSchema>, meta: Meta = {}): DeliveryZoneDetail {

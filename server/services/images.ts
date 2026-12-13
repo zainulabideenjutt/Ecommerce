@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { and, asc, count, eq, isNull, max } from "drizzle-orm";
-import { sharp } from "../lib/sharp";
+import { detectImageType, imageContentType, readImageDimensions, type ImageExt } from "../lib/image-bytes";
 import {
   IMAGE_SIZES,
   PRODUCT_MAX_IMAGES,
@@ -43,19 +43,8 @@ export type ImageJobPayload =
   | { target: "reviewPhoto"; id: number; originalKey: string; storageKey: string }
   | { target: "category" | "brand" | "banner" | "bannerMobile" | "logo" | "sizeGuide"; id: number; originalKey: string; storageKey: string };
 
-const EXTENSIONS = ["jpg", "png", "webp", "avif"] as const;
-type Ext = (typeof EXTENSIONS)[number];
-
-/** Recognises the file from its first bytes; the browser's content type isn't trusted. */
-export function detectImageType(data: Uint8Array): Ext | null {
-  const ascii = (from: number, to: number) => String.fromCharCode(...data.subarray(from, to));
-  if (data.length < 12) return null;
-  if (data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff) return "jpg";
-  if (data[0] === 0x89 && ascii(1, 4) === "PNG") return "png";
-  if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return "webp";
-  if (ascii(4, 8) === "ftyp" && ["avif", "avis"].includes(ascii(8, 12))) return "avif";
-  return null;
-}
+export { detectImageType };
+type Ext = ImageExt;
 
 function checkFiles(files: UploadFile[], room = UPLOAD_MAX_FILES): Ext[] {
   if (files.length === 0) throw validationError({ files: ["Choose at least one photo."] });
@@ -373,24 +362,18 @@ export async function deleteBannerImageFiles(
 
 class BadImageError extends Error {}
 
-/** Writes `${storageKey}-${w}.webp` for each width; returns the largest size written. */
+/** Writes `${storageKey}-${w}.webp` for each width using pre-converted/validated image bytes (no sharp). */
 export async function renderWebp(storage: Storage, input: Uint8Array, storageKey: string, widths: readonly number[]) {
-  let largest = { width: 0, height: 0 };
-  for (const width of widths) {
-    let out: Awaited<ReturnType<ReturnType<typeof sharp>["toBuffer"]>>;
-    try {
-      out = await sharp(input, { failOn: "warning", limitInputPixels: 50_000_000 })
-        .autoOrient()
-        .resize({ width, withoutEnlargement: true })
-        .webp({ quality: 80 })
-        .toBuffer({ resolveWithObject: true });
-    } catch (error) {
-      throw new BadImageError((error as Error).message);
-    }
-    await storage.put(`${storageKey}-${width}.webp`, new Uint8Array(out.data));
-    if (out.info.width >= largest.width) largest = { width: out.info.width, height: out.info.height };
+  const ext = detectImageType(input);
+  if (!ext) {
+    throw new BadImageError("Unsupported or unreadable image bytes.");
   }
-  return largest;
+  const dims = readImageDimensions(input, ext);
+  const contentType = imageContentType(ext);
+  await Promise.all(
+    widths.map((width) => storage.put(`${storageKey}-${width}.webp`, input, { contentType })),
+  );
+  return dims;
 }
 
 /**

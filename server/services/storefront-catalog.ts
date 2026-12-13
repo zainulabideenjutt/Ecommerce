@@ -19,7 +19,7 @@ import type {
   StorefrontQuickAdd,
   StorefrontVariantOption,
 } from "@/shared/storefront";
-import type { Conn, DB } from "../db/client";
+import { chunk, type Conn, type DB } from "../db/client";
 import {
   attributes,
   attributeValues,
@@ -283,32 +283,30 @@ function loadCardVariantInfo(
   if (variantRows.length === 0) return result;
 
   const optionsByVariant = new Map<number, CardVariantOption[]>();
-  const optRows = conn
-    .select({
-      variantId: variantOptionValues.variantId,
-      attributeId: attributes.id,
-      attributeName: attributes.name,
-      attributeKind: attributes.kind,
-      attributeSort: attributes.sortOrder,
-      valueId: attributeValues.id,
-      value: attributeValues.value,
-      colorHex: attributeValues.colorHex,
-      valueSort: attributeValues.sortOrder,
-    })
-    .from(variantOptionValues)
-    .innerJoin(attributeValues, eq(attributeValues.id, variantOptionValues.attributeValueId))
-    .innerJoin(attributes, eq(attributes.id, attributeValues.attributeId))
-    .where(
-      inArray(
-        variantOptionValues.variantId,
-        variantRows.map((v) => v.id),
-      ),
-    )
-    .all();
-  for (const o of optRows) {
-    const list = optionsByVariant.get(o.variantId) ?? [];
-    list.push(o);
-    optionsByVariant.set(o.variantId, list);
+  for (const batch of chunk(variantRows.map((v) => v.id), 50)) {
+    const optRows = conn
+      .select({
+        variantId: variantOptionValues.variantId,
+        attributeId: attributes.id,
+        attributeName: attributes.name,
+        attributeSlug: attributes.slug,
+        attributeKind: attributes.kind,
+        attributeSort: attributes.sortOrder,
+        valueId: attributeValues.id,
+        value: attributeValues.value,
+        colorHex: attributeValues.colorHex,
+        valueSort: attributeValues.sortOrder,
+      })
+      .from(variantOptionValues)
+      .innerJoin(attributeValues, eq(attributeValues.id, variantOptionValues.attributeValueId))
+      .innerJoin(attributes, eq(attributes.id, attributeValues.attributeId))
+      .where(inArray(variantOptionValues.variantId, batch))
+      .all();
+    for (const o of optRows) {
+      const list = optionsByVariant.get(o.variantId) ?? [];
+      list.push(o);
+      optionsByVariant.set(o.variantId, list);
+    }
   }
 
   const variantsByProduct = new Map<number, Array<{ id: number; stock: number; options: CardVariantOption[] }>>();
@@ -757,18 +755,20 @@ export function listStorefrontProductsByIds(
   if (ids.length === 0) return [];
   const cats = loadActiveCategories(conn);
   if (cats.activeIds.length === 0) return [];
-  const rows = conn
-    .select(cardColumns)
-    .from(products)
-    .where(
-      and(
-        inArray(products.id, ids),
-        eq(products.status, "published"),
-        isNull(products.deletedAt),
-        inArray(products.categoryId, cats.activeIds),
-      ),
-    )
-    .all();
+  const rows = chunk(ids, 40).flatMap((batch) =>
+    conn
+      .select(cardColumns)
+      .from(products)
+      .where(
+        and(
+          inArray(products.id, batch),
+          eq(products.status, "published"),
+          isNull(products.deletedAt),
+          inArray(products.categoryId, cats.activeIds),
+        ),
+      )
+      .all(),
+  );
   const byId = new Map(rows.map((r) => [r.id, r]));
   const ordered = ids.flatMap((id) => {
     const row = byId.get(id);
@@ -837,12 +837,15 @@ export function getStorefrontFacets(conn: Conn, query: StorefrontFacetsQuery = {
   const brandFacets: StorefrontFacets["brands"] =
     brandCountMap.size === 0
       ? []
-      : conn
-          .select({ id: brands.id, name: brands.name, slug: brands.slug })
-          .from(brands)
-          .where(inArray(brands.id, Array.from(brandCountMap.keys())))
-          .orderBy(asc(brands.name))
-          .all()
+      : chunk(Array.from(brandCountMap.keys()), 50)
+          .flatMap((batch) =>
+            conn
+              .select({ id: brands.id, name: brands.name, slug: brands.slug })
+              .from(brands)
+              .where(inArray(brands.id, batch))
+              .all(),
+          )
+          .sort((a, b) => a.name.localeCompare(b.name))
           .map((b) => ({ slug: b.slug, label: b.name, count: brandCountMap.get(b.id) ?? 0 }));
 
   // 3. Price range (ignores min/max) & in-stock count (ignores inStock).
@@ -1030,26 +1033,28 @@ export function getStorefrontProductDetail(db: DB, productSlug: string, now = Da
   >();
 
   if (variantIds.length > 0) {
-    const optRows = db
-      .select({
-        variantId: variantOptionValues.variantId,
-        attributeId: attributes.id,
-        attributeName: attributes.name,
-        attributeSlug: attributes.slug,
-        attributeKind: attributes.kind,
-        attributeSort: attributes.sortOrder,
-        valueId: attributeValues.id,
-        value: attributeValues.value,
-        valueSlug: attributeValues.slug,
-        colorHex: attributeValues.colorHex,
-        valueSort: attributeValues.sortOrder,
-      })
-      .from(variantOptionValues)
-      .innerJoin(attributeValues, eq(attributeValues.id, variantOptionValues.attributeValueId))
-      .innerJoin(attributes, eq(attributes.id, attributeValues.attributeId))
-      .where(inArray(variantOptionValues.variantId, variantIds))
-      .orderBy(asc(attributes.sortOrder), asc(attributes.id), asc(attributeValues.sortOrder), asc(attributeValues.id))
-      .all();
+    const optRows = chunk(variantIds, 50).flatMap((batch) =>
+      db
+        .select({
+          variantId: variantOptionValues.variantId,
+          attributeId: attributes.id,
+          attributeName: attributes.name,
+          attributeSlug: attributes.slug,
+          attributeKind: attributes.kind,
+          attributeSort: attributes.sortOrder,
+          valueId: attributeValues.id,
+          value: attributeValues.value,
+          valueSlug: attributeValues.slug,
+          colorHex: attributeValues.colorHex,
+          valueSort: attributeValues.sortOrder,
+        })
+        .from(variantOptionValues)
+        .innerJoin(attributeValues, eq(attributeValues.id, variantOptionValues.attributeValueId))
+        .innerJoin(attributes, eq(attributes.id, attributeValues.attributeId))
+        .where(inArray(variantOptionValues.variantId, batch))
+        .orderBy(asc(attributes.sortOrder), asc(attributes.id), asc(attributeValues.sortOrder), asc(attributeValues.id))
+        .all(),
+    );
 
     for (const o of optRows) {
       const list = optionsByVariant.get(o.variantId) ?? [];

@@ -10,6 +10,10 @@ const schema = z.object({
   APP_ENCRYPTION_KEY: z.string().optional(),
   /** SMTP connection URL for Nodemailer, e.g. smtps://user:pass@smtp.example.com:465. Empty = log emails only. */
   SMTP_URL: z.string().optional(),
+  /** Resend API key for HTTP transactional email in Cloudflare Workers. Empty = log emails only. */
+  RESEND_API_KEY: z.string().optional(),
+  /** Optional public R2 custom domain base URL (e.g. https://img.zainwear.pk). */
+  R2_PUBLIC_URL: z.string().optional(),
   /** Sender shown on emails, e.g. "Zain Wear <orders@zainwear.pk>". */
   MAIL_FROM: z.string().optional(),
   /** Header our proxy writes the visitor's address to, e.g. "cf-connecting-ip" behind Cloudflare. Empty = last X-Forwarded-For entry. */
@@ -31,6 +35,8 @@ export interface Env {
   encryptionKey: string | undefined;
   /** Nodemailer SMTP URL; undefined = console email driver. */
   smtpUrl: string | undefined;
+  resendApiKey: string | undefined;
+  r2PublicUrl: string | undefined;
   mailFrom: string | undefined;
   clientIpHeader: string | undefined;
   backupDir: string;
@@ -55,6 +61,8 @@ export function env(): Env {
     uploadsDir: path.resolve(raw.UPLOADS_DIR ?? path.join(dataDir, "uploads")),
     encryptionKey: raw.APP_ENCRYPTION_KEY || undefined,
     smtpUrl: raw.SMTP_URL || undefined,
+    resendApiKey: raw.RESEND_API_KEY?.trim() || undefined,
+    r2PublicUrl: raw.R2_PUBLIC_URL?.trim() || undefined,
     mailFrom: raw.MAIL_FROM || undefined,
     clientIpHeader: raw.CLIENT_IP_HEADER?.trim().toLowerCase() || undefined,
     backupDir: path.resolve(raw.BACKUP_DIR ?? path.join(dataDir, "backups")),

@@ -15,7 +15,6 @@ import { getUserFromHeaders } from "../auth/middleware";
 import { getDb } from "../db/client";
 import { clientIp, rateLimit } from "../lib/rate-limit";
 import { validate } from "../lib/validate";
-import { renderInvoicePdf } from "../services/invoice";
 import {
   cancelOrderForViewer,
   checkoutQuote,
@@ -117,6 +116,7 @@ export const orderRoutes = new Hono()
     const db = getDb();
     const user = await getUserFromHeaders(c.req.raw.headers);
     const order = orderDetail(db, getOrderForViewer(db, c.req.valid("param").number, { token: guestToken(c), user }));
+    const { renderInvoicePdf } = await import("../services/invoice");
     const pdf = await renderInvoicePdf(order, getSetting(db, "store.name"));
     return c.body(pdf as Uint8Array<ArrayBuffer>, 200, {
       "Content-Type": "application/pdf",

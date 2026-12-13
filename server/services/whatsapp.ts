@@ -1,7 +1,7 @@
 import type { NotificationEvent } from "@/shared/notifications";
 import { getDb } from "../db/client";
 import { env } from "../lib/env";
-import { SmtpEmailProvider } from "../notify/smtp";
+import { ResendEmailProvider } from "../notify/resend";
 import { cloudWhatsAppProvider } from "./whatsapp-settings";
 
 // D7: Store notifications are strictly WhatsApp + Email (no SMS).
@@ -67,11 +67,13 @@ export function setWhatsAppProvider(provider: WhatsAppProvider | undefined): voi
   whatsappProvider = provider;
 }
 
-/** SMTP (Nodemailer) when SMTP_URL is set, else the console driver that only logs. */
+/** Resend HTTP API when RESEND_API_KEY is set, else the console driver that only logs. */
 export function getEmailProvider(): EmailProvider {
   if (!emailProvider) {
-    const { smtpUrl, mailFrom } = env();
-    emailProvider = smtpUrl ? new SmtpEmailProvider(smtpUrl, mailFrom ?? "Zain Wear <no-reply@localhost>") : new ConsoleEmailProvider();
+    const { resendApiKey, mailFrom } = env();
+    emailProvider = resendApiKey
+      ? new ResendEmailProvider(resendApiKey, mailFrom ?? "Zain Wear <onboarding@resend.dev>")
+      : new ConsoleEmailProvider();
   }
   return emailProvider;
 }

@@ -9,12 +9,10 @@ import type {
   CouponUpdateInput,
 } from "@/shared/coupons";
 import type { StaffUser } from "../auth/middleware";
-import type { Conn, DB } from "../db/client";
+import { likePattern, type Conn, type DB } from "../db/client";
 import { categories, couponCategories, couponProducts, coupons, products } from "../db/schema";
 import { AppError, conflict, notFound } from "../lib/errors";
 import { logActivity } from "./activity-log";
-
-const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 export function computeCouponStatus(
   c: Pick<typeof coupons.$inferSelect, "isActive" | "startsAt" | "endsAt">,
@@ -56,7 +54,7 @@ export function listAdminCoupons(
   const rows = db
     .select()
     .from(coupons)
-    .where(q ? sql`${coupons.code} like ${`%${escapeLike(q)}%`} escape '\\'` : undefined)
+    .where(q ? sql`${coupons.code} like ${likePattern(q)} escape '\\'` : undefined)
     .orderBy(desc(coupons.createdAt), desc(coupons.id))
     .all();
 

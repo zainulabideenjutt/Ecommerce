@@ -6,6 +6,7 @@ import LoaderCircle from "lucide-react/icons/loader-circle";
 import Trash2 from "lucide-react/icons/trash-2";
 import TriangleAlert from "lucide-react/icons/triangle-alert";
 import { useEffect, useRef, useState } from "react";
+import { prepareUploadImage } from "@/client/image-webp";
 import { ConfirmDialog } from "@/components/admin/confirm-dialog";
 import { FileDropArea, FilePickerButton, type FileReject } from "@/components/admin/file-picker";
 import { SortableGrid, SortableHandle } from "@/components/admin/sortable-grid";
@@ -57,8 +58,9 @@ export function ProductPhotos({ productId, productName, initial }: { productId: 
     const batch = files.slice(0, Math.min(room, UPLOAD_MAX_FILES));
     setUploading(batch.length);
     try {
+      const prepared = await Promise.all(batch.map((f) => prepareUploadImage(f, { maxWidth: 1024 })));
       const body = new FormData();
-      for (const f of batch) body.append("files", f);
+      for (const f of prepared) body.append("files", f);
       const res = await adminFetch<{ images: ProductImageRow[] }>(`/products/${productId}/images`, { body });
       setImages(res.images);
       if (files.length > batch.length) setError(`Only ${batch.length} photo(s) were added. A product can have up to ${PRODUCT_MAX_IMAGES}.`);

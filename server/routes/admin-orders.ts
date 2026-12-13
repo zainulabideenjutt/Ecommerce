@@ -13,7 +13,6 @@ import { getDb } from "../db/client";
 import { validate } from "../lib/validate";
 import * as orders from "../services/admin-orders";
 import * as blacklist from "../services/blacklist";
-import { renderInvoicePdf } from "../services/invoice";
 import { getSetting } from "../services/settings";
 
 // /api/admin order management + blacklist (FR-A3.1–A3.4, FR-C.1–C.3, FR-A4.2). Mounted inside
@@ -31,6 +30,7 @@ export const adminOrderRoutes = new Hono<AdminEnv>()
   .get("/orders/:id/invoice.pdf", canRead, idParam, async (c) => {
     const db = getDb();
     const invoice = orders.invoiceOrder(db, c.req.valid("param").id);
+    const { renderInvoicePdf } = await import("../services/invoice");
     const pdf = await renderInvoicePdf(invoice, getSetting(db, "store.name"));
     return c.body(pdf as Uint8Array<ArrayBuffer>, 200, {
       "Content-Type": "application/pdf",

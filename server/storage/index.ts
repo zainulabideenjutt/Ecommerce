@@ -1,18 +1,18 @@
-import { env } from "../lib/env";
-import { LocalDiskStorage } from "./local-disk";
+import { detectImageType, imageContentType } from "../lib/image-bytes";
+import { MemoryStorage } from "./do-kv";
 import { assertValidKey, type Storage } from "./types";
 
 export type { Storage } from "./types";
 
 let instance: Storage | undefined;
 
-/** The app-wide storage. Swap the driver here (e.g. R2) without touching callers. */
+/** The app-wide storage (injected with R2Storage or DoKvStorage by StoreDO). */
 export function getStorage(): Storage {
-  instance ??= new LocalDiskStorage(env().uploadsDir);
+  instance ??= new MemoryStorage();
   return instance;
 }
 
-/** Test helper: replace or reset the app-wide storage. */
+/** Sets or replaces the app-wide storage driver. */
 export function setStorage(storage: Storage | undefined): void {
   instance = storage;
 }
@@ -28,7 +28,7 @@ const CONTENT_TYPES: Record<string, string> = {
   pdf: "application/pdf",
 };
 
-/** Builds the HTTP response for GET /uploads/<key>. Unknown types are never served inline. */
+/** Builds the HTTP response for GET /uploads/<key>. Sniffs real image bytes before falling back to extension. */
 export async function serveUpload(key: string, storage: Storage = getStorage()): Promise<Response> {
   try {
     assertValidKey(key);
@@ -39,7 +39,8 @@ export async function serveUpload(key: string, storage: Storage = getStorage()):
   const data = await storage.get(key);
   if (!data) return new Response("Not found", { status: 404 });
   const ext = key.split(".").pop()?.toLowerCase() ?? "";
-  const type = CONTENT_TYPES[ext];
+  const sniffed = detectImageType(data);
+  const type = sniffed ? imageContentType(sniffed) : CONTENT_TYPES[ext];
   return new Response(data as BodyInit, {
     headers: {
       "Content-Type": type ?? "application/octet-stream",

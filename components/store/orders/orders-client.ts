@@ -1,6 +1,7 @@
 "use client";
 
 import { StoreApiError } from "@/client/orders-api";
+import { prepareUploadImage } from "@/client/image-webp";
 import { t } from "@/i18n";
 import { ORDER_TOKEN_HEADER, type CancelOrderResult, type OrderDetail } from "@/shared/orders";
 import type { ReturnRequestInput } from "@/shared/returns";
@@ -95,7 +96,7 @@ export async function submitReturnRequest(
 ): Promise<{ order: OrderDetail }> {
   const form = new FormData();
   form.set("data", JSON.stringify(input));
-  if (photo) form.set("photo", photo);
+  if (photo) form.set("photo", await prepareUploadImage(photo, { maxWidth: 1280 }));
   let res: Response;
   try {
     res = await fetch(`/api/orders/${encodeURIComponent(orderNumber)}/returns`, {

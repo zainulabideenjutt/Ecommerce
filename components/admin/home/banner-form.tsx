@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { adminFetch } from "@/client/admin-api";
+import { prepareUploadImage } from "@/client/image-webp";
 import { DraftImagePicker, SingleImagePicker } from "@/components/admin/catalog/image-picker";
 import { schemaValidator, useFormErrors } from "@/components/admin/catalog/use-form-errors";
 import { ConfirmDialog } from "@/components/admin/confirm-dialog";
@@ -71,7 +72,7 @@ export function BannerForm({ banner }: { banner?: AdminBannerRow }) {
 
   async function uploadSlot(bannerId: number, slot: BannerImageSlot, file: File) {
     const fd = new FormData();
-    fd.append("file", file);
+    fd.append("file", await prepareUploadImage(file, { maxWidth: slot === "mobile" ? 768 : 1920 }));
     await adminFetch(`/banners/${bannerId}/image?slot=${slot}`, { body: fd });
   }
 

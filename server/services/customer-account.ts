@@ -18,7 +18,7 @@ import { isPlaceholderEmail, visibleEmail } from "@/shared/placeholder-email";
 import { WISHLIST_MAX_ITEMS, type WishlistItemDTO, type WishlistMergeInput } from "@/shared/wishlist";
 import { getAuth } from "../auth";
 import type { AuthenticatedUser } from "../auth/middleware";
-import type { Conn, DB } from "../db/client";
+import { likePattern, type Conn, type DB } from "../db/client";
 import {
   addresses,
   cities,
@@ -284,7 +284,7 @@ function periodStart(period: CustomerOrderPeriod, now: number): number {
 }
 
 function orderSearchWhere(db: Conn, text: string) {
-  const pattern = `%${text.replace(/^#/, "").replace(/[%_\\]/g, (m) => `\\${m}`)}%`;
+  const pattern = likePattern(text.replace(/^#/, ""));
   return or(
     sql`${orders.orderNumber} like ${pattern} escape '\\'`,
     exists(

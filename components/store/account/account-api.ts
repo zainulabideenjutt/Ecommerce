@@ -1,6 +1,7 @@
 "use client";
 
 import { StoreApiError } from "@/client/orders-api";
+import { prepareUploadImage } from "@/client/image-webp";
 import { t } from "@/i18n";
 import type {
   AddressDTO,
@@ -132,10 +133,10 @@ export const accountApi = {
     }),
   getProductReviews: (slug: string, page: number) =>
     request<ProductReviewsResult>(`/api/products/${encodeURIComponent(slug)}/reviews?page=${page}`),
-  createReview: (productId: number, input: ReviewInput, photo: File | null) => {
+  createReview: async (productId: number, input: ReviewInput, photo: File | null) => {
     const body = new FormData();
     body.set("data", JSON.stringify(input));
-    if (photo) body.set("photo", photo);
+    if (photo) body.set("photo", await prepareUploadImage(photo, { maxWidth: 1280 }));
     return request<{ review: MyReview }>(`/api/products/${productId}/reviews`, { body });
   },
   listCities: (signal?: AbortSignal) => request<StoreCitiesResult>("/api/store/cities", { signal }),

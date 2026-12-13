@@ -49,9 +49,14 @@ export const CITY_SEED: Array<{ name: string; province: Province; sortOrder: num
 ];
 
 // Idempotent: existing cities (and admin edits to them) are left alone.
+// Chunked to <= 10 rows per INSERT (7 params/row = 70) so bound parameters stay under DO SQLite's 100-param limit.
 export function seedCities(db: DB, now = Date.now()): void {
-  db.insert(cities)
-    .values(CITY_SEED.map((c) => ({ ...c, createdAt: now, updatedAt: now })))
-    .onConflictDoNothing()
-    .run();
+  const CHUNK_SIZE = 10;
+  for (let i = 0; i < CITY_SEED.length; i += CHUNK_SIZE) {
+    const batch = CITY_SEED.slice(i, i + CHUNK_SIZE);
+    db.insert(cities)
+      .values(batch.map((c) => ({ ...c, createdAt: now, updatedAt: now })))
+      .onConflictDoNothing()
+      .run();
+  }
 }

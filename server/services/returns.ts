@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, asc, count, desc, eq, inArray, like, or, sql, sum, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, or, sql, sum, type SQL } from "drizzle-orm";
 import { t } from "@/i18n";
 import type { AdminOrderActionResult } from "@/shared/admin-orders";
 import type { OrderStatus } from "@/shared/orders";
@@ -22,7 +22,7 @@ import {
 } from "@/shared/returns";
 import type { z } from "zod";
 import type { AuthenticatedUser, StaffUser } from "../auth/middleware";
-import type { Conn, DB } from "../db/client";
+import { likePattern, type Conn, type DB } from "../db/client";
 import { orderItems, orders, orderStatusHistory, payments, refunds, returnRequestItems, returnRequests } from "../db/schema";
 import { AppError, conflict, notFound, validationError } from "../lib/errors";
 import { getQueue, type Queue } from "../queue";
@@ -242,9 +242,15 @@ export function listAdminReturns(db: Conn, query: z.output<typeof adminReturnLis
   const q = query.q?.trim().replace(/^#/, "");
   if (q) {
     const digits = q.replace(/\D/g, "");
-    const pattern = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-    const phone = digits.length >= 4 ? `%${digits.replace(/^0/, "")}%` : null;
-    conds.push(or(like(orders.orderNumber, pattern), like(orders.customerName, pattern), ...(phone ? [like(orders.phone, phone)] : []))!);
+    const pattern = likePattern(q);
+    const phone = digits.length >= 4 ? likePattern(digits.replace(/^0/, ""), "contains", false) : null;
+    conds.push(
+      or(
+        sql`${orders.orderNumber} like ${pattern} escape '\\'`,
+        sql`${orders.customerName} like ${pattern} escape '\\'`,
+        ...(phone ? [sql`${orders.phone} like ${phone}`] : []),
+      )!,
+    );
   }
   const where = conds.length ? and(...conds) : undefined;
   const total = db.select({ n: count() }).from(returnRequests).innerJoin(orders, eq(orders.id, returnRequests.orderId)).where(where).get()?.n ?? 0;

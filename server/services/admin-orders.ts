@@ -17,7 +17,7 @@ import { imageSources } from "@/shared/images";
 import { ORDER_TRANSITIONS, type OrderStatus } from "@/shared/orders";
 import type { StorefrontProductImage } from "@/shared/storefront";
 import type { StaffUser } from "../auth/middleware";
-import type { Conn, DB } from "../db/client";
+import { likePattern, type Conn, type DB } from "../db/client";
 import {
   attributes,
   attributeValues,
@@ -56,7 +56,6 @@ const KARACHI_OFFSET_MS = 5 * 60 * 60 * 1000; // PKT = UTC+5, no DST
 
 export const staffActor = (s: StaffUser): OrderActor => ({ type: s.role === "admin" ? "admin" : "staff", userId: s.id, name: s.name });
 const lowerStatus = (s: OrderStatus) => statusLabel(s).toLowerCase();
-const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 const likeEsc = (col: SQL | typeof orders.customerName, pattern: string) => sql`${col} like ${pattern} escape '\\'`;
 
 /** Start of a YYYY-MM-DD day in Asia/Karachi, as unix ms. */
@@ -83,9 +82,9 @@ function searchCondition(q: string): SQL | undefined {
   if (/^\d+$/.test(compact)) {
     // Phones are stored +923XXXXXXXXX: 03… → 923…, 0092… → 92…
     const phoneDigits = compact.startsWith("0092") ? compact.slice(2) : compact.startsWith("0") ? `92${compact.slice(1)}` : compact;
-    return or(likeEsc(sql`${orders.orderNumber}`, `${compact}%`), likeEsc(sql`${orders.phone}`, `%${phoneDigits}%`));
+    return or(likeEsc(sql`${orders.orderNumber}`, likePattern(compact, "prefix")), likeEsc(sql`${orders.phone}`, likePattern(phoneDigits)));
   }
-  return likeEsc(orders.customerName, `%${escapeLike(q)}%`);
+  return likeEsc(orders.customerName, likePattern(q));
 }
 
 export function listAdminOrders(db: Conn, query: ListQuery): AdminOrderListResult {
@@ -362,7 +361,7 @@ export function variantSnapshots(db: Conn, variantIds: number[], now: number): M
 export function searchVariants(db: Conn, q: string, limit = 20, now = Date.now()): AdminVariantSearchResult {
   const term = q.trim();
   if (!term) return { variants: [] };
-  const pattern = `%${escapeLike(term)}%`;
+  const pattern = likePattern(term);
   const ids = db
     .select({ id: productVariants.id })
     .from(productVariants)

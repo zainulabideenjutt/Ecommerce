@@ -1,0 +1,215 @@
+import { DurableObject } from "cloudflare:workers";
+import { eq } from "drizzle-orm";
+import vinextHandler from "vinext/server/fetch-handler";
+import { openDurableDatabase, runMigrations, setDb } from "@/server/db/client";
+import { user } from "@/server/db/schema";
+import { seedFirstAdmin } from "@/server/db/seed/admin";
+import { seedAttributes } from "@/server/db/seed/attributes";
+import { seedCities } from "@/server/db/seed/cities";
+import { seedFaqs } from "@/server/db/seed/faqs";
+import { seedHomeSections } from "@/server/db/seed/home-sections";
+import { seedNotificationTemplates } from "@/server/db/seed/notification-templates";
+import { seedSystemPages } from "@/server/db/seed/pages";
+import { seedSettings } from "@/server/db/seed/settings";
+import { resetEnvCache } from "@/server/lib/env";
+import { setQueue } from "@/server/queue";
+import { setWaitUntil } from "@/server/queue/drain";
+import { jobHandlers } from "@/server/queue/handlers";
+import { SqliteQueue } from "@/server/queue/sqlite-queue";
+import { setStorage } from "@/server/storage";
+import { DoKvStorage } from "@/server/storage/do-kv";
+import { R2Storage, type R2BucketLike } from "@/server/storage/r2";
+
+const BOOT_VERSION = "20261213-prod-v1";
+const PUBLIC_CACHE_PATHS = new Set(["/api/store/config", "/api/store/cities"]);
+
+interface WorkerEnv {
+  ASSETS: {
+    fetch(request: Request): Promise<Response>;
+  };
+  STORE: DurableObjectNamespace<StoreDO>;
+  UPLOADS?: R2BucketLike;
+  [key: string]: unknown;
+}
+
+const EXPLICIT_ENV_KEYS = [
+  "APP_URL",
+  "BETTER_AUTH_URL",
+  "BETTER_AUTH_SECRET",
+  "APP_ENCRYPTION_KEY",
+  "ADMIN_EMAIL",
+  "ADMIN_PASSWORD",
+  "ADMIN_NAME",
+  "RESEND_API_KEY",
+  "R2_PUBLIC_URL",
+  "CLIENT_IP_HEADER",
+  "MAIL_FROM",
+  "GOOGLE_CLIENT_ID",
+  "GOOGLE_CLIENT_SECRET",
+] as const;
+
+function syncEnvVars(workerEnv: WorkerEnv): void {
+  for (const [key, value] of Object.entries(workerEnv)) {
+    if (key === "NODE_ENV") continue;
+    if (typeof value === "string") {
+      process.env[key] = value;
+    }
+  }
+  for (const key of EXPLICIT_ENV_KEYS) {
+    const value = workerEnv[key];
+    if (typeof value === "string") {
+      process.env[key] = value;
+    }
+  }
+  resetEnvCache();
+}
+
+function internalErrorResponse(): Response {
+  return Response.json(
+    { error: { code: "INTERNAL_ERROR", message: "Something went wrong. Please try again." } },
+    { status: 500 },
+  );
+}
+
+export class StoreDO extends DurableObject<WorkerEnv> {
+  private readonly ready: Promise<void>;
+  private initError: unknown = null;
+  private queue!: SqliteQueue;
+
+  constructor(ctx: DurableObjectState, env: WorkerEnv) {
+    super(ctx, env);
+    this.ready = ctx.blockConcurrencyWhile(async () => {
+      try {
+        syncEnvVars(env);
+        const db = openDurableDatabase(ctx.storage);
+        setDb(db);
+        setStorage(
+          env.UPLOADS
+            ? new R2Storage(env.UPLOADS, typeof env.R2_PUBLIC_URL === "string" ? env.R2_PUBLIC_URL : undefined)
+            : new DoKvStorage(ctx.storage),
+        );
+        this.queue = new SqliteQueue(db, {
+          onSchedule: (runAt) => void this.scheduleAlarm(runAt),
+        });
+        setQueue(this.queue);
+        setWaitUntil((promise) => ctx.waitUntil(promise));
+
+        const bootVersion = await ctx.storage.get<string>("_boot_version");
+        console.log("[StoreDO:boot]", {
+          bootVersion,
+          hasEnvEmail: typeof env.ADMIN_EMAIL === "string" && env.ADMIN_EMAIL.length > 0,
+          hasEnvPw: typeof env.ADMIN_PASSWORD === "string" && env.ADMIN_PASSWORD.length > 0,
+          hasProcEmail: Boolean(process.env.ADMIN_EMAIL),
+          hasProcPw: Boolean(process.env.ADMIN_PASSWORD),
+        });
+        if (bootVersion !== BOOT_VERSION) {
+          runMigrations(db);
+          seedSettings(db);
+          seedCities(db);
+          seedAttributes(db);
+          seedHomeSections(db);
+          seedSystemPages(db);
+          seedFaqs(db);
+          seedNotificationTemplates(db);
+          await seedFirstAdmin(db);
+          await ctx.storage.put("_boot_version", BOOT_VERSION);
+          const hasAdmin = db.select({ id: user.id }).from(user).where(eq(user.role, "admin")).get();
+          if (hasAdmin) await ctx.storage.put("_admin_seeded", true);
+        } else {
+          const adminSeeded = await ctx.storage.get<boolean>("_admin_seeded");
+          if (!adminSeeded) {
+            const msg = await seedFirstAdmin(db);
+            console.log("[StoreDO:seedAdmin]", msg);
+            const hasAdmin = db.select({ id: user.id }).from(user).where(eq(user.role, "admin")).get();
+            if (hasAdmin) await ctx.storage.put("_admin_seeded", true);
+          }
+        }
+
+        const pendingRunAt = this.queue.nextPendingRunAt();
+        if (pendingRunAt !== null) {
+          await this.scheduleAlarm(pendingRunAt);
+        }
+      } catch (err) {
+        this.initError = err;
+        console.error("[StoreDO:init]", err);
+      }
+    });
+  }
+
+  private async scheduleAlarm(runAtMs: number): Promise<void> {
+    const target = Math.max(Date.now() + 500, runAtMs);
+    const existing = await this.ctx.storage.getAlarm();
+    if (existing === null || target < existing) {
+      await this.ctx.storage.setAlarm(target);
+    }
+  }
+
+  async alarm(): Promise<void> {
+    await this.ready;
+    if (this.initError) return;
+    syncEnvVars(this.env);
+    const started = Date.now();
+    for (let batch = 0; batch < 5 && Date.now() - started < 20_000; batch++) {
+      const result = await this.queue.process(jobHandlers, { limit: 10, workerId: "do-alarm" });
+      if (result.claimed === 0) break;
+    }
+    const nextRunAt = this.queue.nextPendingRunAt();
+    if (nextRunAt !== null) {
+      await this.ctx.storage.setAlarm(Math.max(Date.now() + 1000, nextRunAt));
+    }
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    await this.ready;
+    if (this.initError) {
+      console.error("[StoreDO:initError]", this.initError);
+      return internalErrorResponse();
+    }
+    try {
+      syncEnvVars(this.env);
+      return await vinextHandler.fetch(request, this.env, {
+        waitUntil: (promise: Promise<unknown>) => this.ctx.waitUntil(promise),
+      });
+    } catch (err) {
+      console.error("[StoreDO:fetch]", err);
+      return internalErrorResponse();
+    }
+  }
+}
+
+export default {
+  async fetch(request: Request, env: WorkerEnv, ctx: ExecutionContext): Promise<Response> {
+    const url = new URL(request.url);
+    const canEdgeCache =
+      request.method === "GET" &&
+      PUBLIC_CACHE_PATHS.has(url.pathname) &&
+      !request.headers.has("cookie") &&
+      !request.headers.has("authorization");
+
+    if (canEdgeCache) {
+      try {
+        const cache = (caches as unknown as { default?: Cache }).default;
+        if (cache) {
+          const hit = await cache.match(request);
+          if (hit) return hit;
+          const stub = env.STORE.get(env.STORE.idFromName("main"), { locationHint: "apac" });
+          const res = await stub.fetch(request);
+          if (res.status === 200) {
+            ctx.waitUntil(cache.put(request, res.clone()));
+          }
+          return res;
+        }
+      } catch (err) {
+        console.warn("[Worker:cache]", err);
+      }
+    }
+
+    try {
+      const stub = env.STORE.get(env.STORE.idFromName("main"), { locationHint: "apac" });
+      return await stub.fetch(request);
+    } catch (err) {
+      console.error("[Worker:fetch]", err);
+      return internalErrorResponse();
+    }
+  },
+};

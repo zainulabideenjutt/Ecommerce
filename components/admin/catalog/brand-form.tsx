@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { adminFetch } from "@/client/admin-api";
+import { prepareUploadImage } from "@/client/image-webp";
 import { ConfirmDialog } from "@/components/admin/confirm-dialog";
 import { FormField } from "@/components/admin/form-field";
 import { Button } from "@/components/ui/button";
@@ -67,7 +68,7 @@ export function BrandForm({ brand }: { brand?: Brand }) {
           const created = await adminFetch<{ id: number }>("/brands", { json: body });
           if (draftLogo) {
             const fd = new FormData();
-            fd.append("file", draftLogo);
+            fd.append("file", await prepareUploadImage(draftLogo, { maxWidth: 320 }));
             try {
               await adminFetch(`/brands/${created.id}/logo`, { body: fd });
               toast.success("Brand added with logo", { description: "The logo will appear in a few seconds." });
@@ -140,7 +141,7 @@ export function BrandForm({ brand }: { brand?: Brand }) {
                 src={logoPath ? imageUrl(logoPath, 320) : null}
                 onUpload={async (file) => {
                   const body = new FormData();
-                  body.append("file", file);
+                  body.append("file", await prepareUploadImage(file, { maxWidth: 320 }));
                   await adminFetch(`/brands/${brand.id}/logo`, { body });
                   toast("Logo uploaded", { description: "It appears here in a few seconds." });
                   void waitForLogo();

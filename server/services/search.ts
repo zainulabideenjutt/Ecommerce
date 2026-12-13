@@ -12,7 +12,7 @@ import {
   type StorefrontSearchResult,
   type StorefrontSuggestResult,
 } from "@/shared/storefront";
-import type { Conn } from "../db/client";
+import { rowsChanged, type Conn } from "../db/client";
 import {
   attributes,
   attributeValues,
@@ -234,7 +234,7 @@ export function rebuildAllProductsFts(conn: Conn): number {
       AND p.deleted_at IS NULL
       AND (parent.id IS NULL OR parent.is_active = 1)
   `);
-  return Number(result.changes);
+  return rowsChanged(result);
 }
 
 // ── Public search queries (FR-3.1–3.3, NFR-5) ───────────────────────────────

@@ -1,6 +1,6 @@
-import { hash, verify } from "@node-rs/argon2";
 import { and, desc, eq, ne } from "drizzle-orm";
 import type { z } from "zod";
+import { hashPassword, verifyPassword } from "../lib/password";
 import { getAuth } from "../auth";
 import type { StaffUser } from "../auth/middleware";
 import type { DB } from "../db/client";
@@ -49,7 +49,7 @@ async function checkCurrentPassword(db: DB, userId: string, currentPassword: str
     .from(account)
     .where(and(eq(account.userId, userId), eq(account.providerId, "credential")))
     .get();
-  if (!row?.password || !(await verify(row.password, currentPassword))) throw wrongPassword();
+  if (!row?.password || !(await verifyPassword(row.password, currentPassword))) throw wrongPassword();
   return { accountId: row.id };
 }
 
@@ -131,7 +131,7 @@ export async function changeOwnPassword(
       newPassword: ["Choose a password you haven't just used."],
     });
   }
-  db.update(account).set({ password: await hash(input.newPassword), updatedAt: new Date() }).where(eq(account.id, accountId)).run();
+  db.update(account).set({ password: await hashPassword(input.newPassword), updatedAt: new Date() }).where(eq(account.id, accountId)).run();
   if (input.revokeOtherSessions) await revokeOtherSessions(db, staff.id, meta.headers);
   logActivity(db, staff, {
     action: "profile.password_change",

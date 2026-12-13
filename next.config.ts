@@ -38,8 +38,7 @@ const nextConfig: NextConfig = {
   // Title, description and share tags go in <head> for every visitor, not only the crawlers on the
   // built-in list (NFR-10). They come from SQLite, so nothing waits for them.
   htmlLimitedBots: /.*/,
-  // Native module: load from node_modules at runtime instead of bundling.
-  serverExternalPackages: ["better-sqlite3", "@node-rs/argon2", "sharp"],
+  // Native Node packages are excluded so Vite bundles cleanly for Cloudflare Workers.
   // Dev server only: the payment sandboxes post the customer back to /api/payments/*/return from their
   // own domains (Phase 14). Production has no such check; the gateway classes verify every post.
   allowedDevOrigins: ["sandbox.jazzcash.com.pk", "easypaystg.easypaisa.com.pk"],

@@ -3,7 +3,7 @@ import type { z } from "zod";
 import { t } from "@/i18n";
 import type { addBlacklistSchema, BlacklistEntry, BlacklistResult } from "@/shared/admin-orders";
 import { normalizePkMobile } from "@/shared/phone";
-import type { Conn, DB } from "../db/client";
+import { likePattern, type Conn, type DB } from "../db/client";
 import { orders, phoneBlacklist, user } from "../db/schema";
 import { AppError, conflict, notFound } from "../lib/errors";
 import { logActivity, type Actor } from "./activity-log";
@@ -32,9 +32,9 @@ function entries(db: Conn, phone?: string, q?: string): BlacklistEntry[] {
     const digits = q.replace(/[\s\-+().]/g, "");
     if (/^\d+$/.test(digits)) {
       const p = digits.startsWith("0092") ? digits.slice(2) : digits.startsWith("0") ? `92${digits.slice(1)}` : digits;
-      query = query.where(sql`${phoneBlacklist.phone} like ${`%${p}%`}`);
+      query = query.where(sql`${phoneBlacklist.phone} like ${likePattern(p, "contains", false)}`);
     } else {
-      query = query.where(sql`${phoneBlacklist.reason} like ${`%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`} escape '\\'`);
+      query = query.where(sql`${phoneBlacklist.reason} like ${likePattern(q)} escape '\\'`);
     }
   }
   return query.orderBy(desc(phoneBlacklist.createdAt)).all();

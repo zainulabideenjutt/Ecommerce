@@ -10,7 +10,7 @@ import { visibleEmail } from "@/shared/placeholder-email";
 import { getAuth } from "../auth";
 import type { StaffUser } from "../auth/middleware";
 import { isStaffRole } from "../auth/permissions";
-import type { Conn, DB } from "../db/client";
+import { likePattern, type Conn, type DB } from "../db/client";
 import { addresses, cities, orderItems, orders, phoneBlacklist, user } from "../db/schema";
 import { AppError, forbidden, notFound } from "../lib/errors";
 import { logActivity } from "./activity-log";
@@ -18,12 +18,10 @@ import { listCustomerAddresses } from "./customer-account";
 import { imagesByKey, statusLabel } from "./orders";
 import { netSales } from "./sales";
 
-const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
-
 function customerSearchCondition(q: string): SQL {
   const trimmed = q.trim();
   const compact = trimmed.replace(/[\s\-+().]/g, "");
-  const likeTerm = `%${escapeLike(trimmed)}%`;
+  const likeTerm = likePattern(trimmed);
   if (/^\d+$/.test(compact)) {
     const phoneDigits = compact.startsWith("0092")
       ? compact.slice(2)
@@ -33,7 +31,7 @@ function customerSearchCondition(q: string): SQL {
     return or(
       sql`${user.name} like ${likeTerm} escape '\\'`,
       sql`${user.email} like ${likeTerm} escape '\\'`,
-      sql`${user.phoneNumber} like ${`%${phoneDigits}%`}`,
+      sql`${user.phoneNumber} like ${likePattern(phoneDigits, "contains", false)}`,
     )!;
   }
   return or(

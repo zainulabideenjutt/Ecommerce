@@ -3,6 +3,7 @@ node_modules/
 dist/
 .vinext/
 .vite/
+.cloudflare/
 coverage/
 playwright-report/
 test-results/

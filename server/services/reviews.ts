@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, avg, count, desc, eq, inArray, isNotNull, isNull, like, notExists, or, sql, type SQL } from "drizzle-orm";
+import { and, avg, count, desc, eq, inArray, isNotNull, isNull, notExists, or, sql, type SQL } from "drizzle-orm";
 import { t } from "@/i18n";
 import { imageSources } from "@/shared/images";
 import {
@@ -23,7 +23,7 @@ import {
 import type { StorefrontProductImage } from "@/shared/storefront";
 import type { z } from "zod";
 import type { AuthenticatedUser, StaffUser } from "../auth/middleware";
-import type { Conn, DB } from "../db/client";
+import { likePattern, type Conn, type DB } from "../db/client";
 import { categories, orderItems, orders, productImages, products, reviews } from "../db/schema";
 import { AppError, conflict, notFound, validationError } from "../lib/errors";
 import { getQueue, type Queue } from "../queue";
@@ -368,9 +368,10 @@ export function listAdminReviews(db: Conn, query: z.output<typeof adminReviewLis
   const conds: SQL[] = [];
   if (query.rating) conds.push(eq(reviews.rating, query.rating));
   if (query.q) {
-    const pattern = `%${query.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const pattern = likePattern(query.q);
+    const orderPattern = likePattern(query.q.replace(/^#/, ""), "prefix");
     const has = (column: typeof products.name | typeof reviews.authorName | typeof reviews.body) => sql`${column} like ${pattern} escape '\\'`;
-    conds.push(or(has(products.name), has(reviews.authorName), has(reviews.body), like(orders.orderNumber, `${query.q.replace(/^#/, "")}%`))!);
+    conds.push(or(has(products.name), has(reviews.authorName), has(reviews.body), sql`${orders.orderNumber} like ${orderPattern} escape '\\'`)!);
   }
   // Tab counts follow the search and rating filter, so each tab shows how many it would list.
   const counts: Record<AdminReviewTab, number> = { pending: 0, approved: 0, hidden: 0, all: 0 };
