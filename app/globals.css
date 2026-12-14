@@ -7,7 +7,7 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
-  Zain Wear design tokens (shadcn/ui). The colours are the ones rendered on the Google Stitch screens
+  TotBay design tokens (shadcn/ui). The colours are the ones rendered on the Google Stitch screens
   (project 9356046455889364598): warm off-white canvas, tonal "surface container" steps instead of
   borders, ink primary buttons, one teal brand colour. Text pairs stay at 4.5:1 or better.
 */
@@ -15,7 +15,7 @@
 @theme inline {
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-heading: var(--font-sans);
-  /* The Zain Wear wordmark only. */
+  /* Fallback editorial wordmark font when a custom store name is set. */
   --font-brand: "Marcellus", "Iowan Old Style", Georgia, serif;
 
   --color-background: var(--background);
@@ -41,6 +41,7 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
+  --color-brand-spark: var(--brand-spark);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -119,6 +120,7 @@
   --primary-soft: #515154;
   --brand: #006a63;
   --brand-foreground: #ffffff;
+  --brand-spark: #ffac5a;
   --brand-container: #99efe5;
   --brand-container-foreground: #006f67;
   --secondary: #f0edf0;
@@ -228,6 +230,7 @@
   --primary-soft: #e5e2e3;
   --brand: #2dd4bf;
   --brand-foreground: #0a0a0b;
+  --brand-spark: #ffac5a;
   --brand-container: #0c2523;
   --brand-container-foreground: #2dd4bf;
   --secondary: #1e1e24;

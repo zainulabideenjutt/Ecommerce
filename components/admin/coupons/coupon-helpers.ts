@@ -42,6 +42,8 @@ export const COUPON_COPY = {
   unlimited: "Unlimited",
   perCustomerSuffix: "{count} / customer",
   capPrefix: "Cap:",
+  applyPerItemBadge: "Per item",
+  applyOverallOrderBadge: "Whole order",
   noExpiry: "No expiry",
   fromDate: "From {date}",
   untilDate: "Until {date}",
@@ -171,6 +173,7 @@ export interface CouponFormValues {
   startsAtDate: string;
   endsAtDate: string;
   appliesTo: CouponAppliesTo;
+  applyPerItem: boolean;
   productIds: number[];
   categoryIds: number[];
   isActive: boolean;
@@ -189,6 +192,7 @@ export function initialCouponFormValues(coupon?: AdminCouponDetail): CouponFormV
       startsAtDate: "",
       endsAtDate: "",
       appliesTo: "all",
+      applyPerItem: true,
       productIds: [],
       categoryIds: [],
       isActive: true,
@@ -205,6 +209,7 @@ export function initialCouponFormValues(coupon?: AdminCouponDetail): CouponFormV
     startsAtDate: toPktDateInput(coupon.startsAt),
     endsAtDate: toPktDateInput(coupon.endsAt),
     appliesTo: coupon.appliesTo,
+    applyPerItem: coupon.applyPerItem,
     productIds: coupon.productIds,
     categoryIds: coupon.categoryIds,
     isActive: coupon.isActive,
@@ -228,6 +233,7 @@ export function toCouponPayload(v: CouponFormValues) {
     usageLimit,
     perCustomerLimit,
     appliesTo: v.appliesTo,
+    applyPerItem: v.applyPerItem,
     productIds: v.appliesTo === "products" ? v.productIds : [],
     categoryIds: v.appliesTo === "categories" ? v.categoryIds : [],
     startsAt: pktDateStart(v.startsAtDate),
@@ -254,6 +260,7 @@ export const COUPON_API_TO_UI_FIELD: Record<string, keyof CouponFormValues> = {
   endsAt: "endsAtDate",
   endsAtDate: "endsAtDate",
   appliesTo: "appliesTo",
+  applyPerItem: "applyPerItem",
   productIds: "productIds",
   categoryIds: "categoryIds",
   isActive: "isActive",

@@ -270,6 +270,18 @@ export function CouponForm({
               )}
             </form.Subscribe>
 
+            <form.Field name="applyPerItem">
+              {(field) => (
+                <SwitchField
+                  id="coupon-apply-per-item"
+                  label={t("admin.coupons.field.applyPerItem")}
+                  hint={t("admin.coupons.field.applyPerItemHint")}
+                  checked={field.state.value}
+                  onCheckedChange={field.handleChange}
+                />
+              )}
+            </form.Field>
+
             <form.Field name="isActive">
               {(field) => (
                 <SwitchField

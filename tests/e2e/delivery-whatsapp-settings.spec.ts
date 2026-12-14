@@ -214,8 +214,9 @@ test.describe("Delivery zones, WhatsApp connection UI & mobile checkout coupon m
 
         if (isMobileOrTablet) {
           await guestPage.getByRole("button", { name: /Hide order summary/i }).click();
-          await expect(guestPage.getByTestId("checkout-coupon-error-closed")).toBeVisible();
-          await expect(guestPage.getByTestId("checkout-coupon-error-closed")).toContainText(/isn't valid/i);
+          await expect(guestPage.getByTestId("checkout-coupon-input")).toBeVisible();
+          await expect(guestPage.getByTestId("checkout-coupon-error")).toBeVisible();
+          await expect(guestPage.getByTestId("checkout-coupon-error")).toContainText(/isn't valid/i);
         }
 
         await assertNoOverflow(guestPage, "/checkout with delivery zones");

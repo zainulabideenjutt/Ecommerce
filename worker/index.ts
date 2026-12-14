@@ -2,7 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
 import vinextHandler from "vinext/server/fetch-handler";
 import { openDurableDatabase, runMigrations, setDb } from "@/server/db/client";
-import { user } from "@/server/db/schema";
+import { coupons, pages, settings, user } from "@/server/db/schema";
 import { seedFirstAdmin } from "@/server/db/seed/admin";
 import { seedAttributes } from "@/server/db/seed/attributes";
 import { seedCities } from "@/server/db/seed/cities";
@@ -20,7 +20,7 @@ import { setStorage } from "@/server/storage";
 import { DoKvStorage } from "@/server/storage/do-kv";
 import { R2Storage, type R2BucketLike } from "@/server/storage/r2";
 
-const BOOT_VERSION = "20261213-prod-v2";
+const BOOT_VERSION = "20261214-prod-v3";
 const PUBLIC_CACHE_PATHS = new Set(["/api/store/config", "/api/store/cities"]);
 
 interface WorkerEnv {
@@ -125,6 +125,36 @@ export class StoreDO extends DurableObject<WorkerEnv> {
           }
         }
 
+        const brandMigrated = await ctx.storage.get<boolean>("_brand_totbay_v1");
+        if (!brandMigrated) {
+          const storeNameRow = db.select().from(settings).where(eq(settings.key, "store.name")).get();
+          if (storeNameRow && storeNameRow.value === "Zain Wear") {
+            db.update(settings)
+              .set({ value: "TotBay", updatedAt: Date.now() })
+              .where(eq(settings.key, "store.name"))
+              .run();
+          }
+          seedSystemPages(db);
+          const allPages = db.select().from(pages).all();
+          for (const p of allPages) {
+            const nextBody = p.bodyHtml.replaceAll("Zain Wear", "TotBay");
+            const nextMeta = p.metaDescription ? p.metaDescription.replaceAll("Zain Wear", "TotBay") : p.metaDescription;
+            if (nextBody !== p.bodyHtml || nextMeta !== p.metaDescription) {
+              db.update(pages)
+                .set({ bodyHtml: nextBody, metaDescription: nextMeta })
+                .where(eq(pages.id, p.id))
+                .run();
+            }
+          }
+          await ctx.storage.put("_brand_totbay_v1", true);
+        }
+
+        const couponPerItemMigrated = await ctx.storage.get<boolean>("_coupon_per_item_v1");
+        if (!couponPerItemMigrated) {
+          db.update(coupons).set({ applyPerItem: true, updatedAt: Date.now() }).run();
+          await ctx.storage.put("_coupon_per_item_v1", true);
+        }
+
         const pendingRunAt = this.queue.nextPendingRunAt();
         if (pendingRunAt !== null) {
           await this.scheduleAlarm(pendingRunAt);
@@ -180,6 +210,10 @@ export class StoreDO extends DurableObject<WorkerEnv> {
 export default {
   async fetch(request: Request, env: WorkerEnv, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
+    if (url.hostname === "www.totbay.com") {
+      url.hostname = "totbay.com";
+      return Response.redirect(url.toString(), 301);
+    }
     const canEdgeCache =
       request.method === "GET" &&
       PUBLIC_CACHE_PATHS.has(url.pathname) &&

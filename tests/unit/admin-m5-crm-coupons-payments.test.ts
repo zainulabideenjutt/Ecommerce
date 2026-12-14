@@ -12,10 +12,12 @@ import {
   percentInputToBasisPoints,
   pktDateEnd,
   pktDateStart,
+  toCouponPayload,
   toPktDateInput,
   validateCouponForm,
   type CouponFormValues,
 } from "@/components/admin/coupons/coupon-helpers";
+import { computeCouponDiscount } from "@/server/services/coupons";
 import {
   buildCustomersListHref,
   canToggleCodBlock,
@@ -91,6 +93,90 @@ describe("M5 Coupons unit helpers", () => {
     expect(buildCouponsListHref({ q: "WINTER", status: "active", page: 2 })).toBe(
       "/admin/coupons?q=WINTER&status=active&page=2",
     );
+  });
+
+  it("computes per-item vs overall-order coupon discounts accurately", () => {
+    const fiveDistinctLines = [
+      { unitPrice: 100_000, quantity: 1, lineTotal: 100_000 },
+      { unitPrice: 120_000, quantity: 1, lineTotal: 120_000 },
+      { unitPrice: 80_000, quantity: 1, lineTotal: 80_000 },
+      { unitPrice: 50_000, quantity: 1, lineTotal: 50_000 },
+      { unitPrice: 40_000, quantity: 1, lineTotal: 40_000 },
+    ];
+    expect(
+      computeCouponDiscount(
+        { type: "fixed", value: 20_000, maxDiscountPaisa: null, applyPerItem: true },
+        fiveDistinctLines,
+      ),
+    ).toBe(100_000);
+
+    expect(
+      computeCouponDiscount(
+        { type: "fixed", value: 20_000, maxDiscountPaisa: null, applyPerItem: true },
+        [{ unitPrice: 100_000, quantity: 5, lineTotal: 500_000 }],
+      ),
+    ).toBe(100_000);
+
+    expect(
+      computeCouponDiscount(
+        { type: "fixed", value: 20_000, maxDiscountPaisa: null, applyPerItem: true },
+        [
+          { unitPrice: 15_000, quantity: 2, lineTotal: 30_000 },
+          { unitPrice: 100_000, quantity: 1, lineTotal: 100_000 },
+        ],
+      ),
+    ).toBe(50_000);
+
+    expect(
+      computeCouponDiscount(
+        { type: "fixed", value: 20_000, maxDiscountPaisa: null, applyPerItem: false },
+        fiveDistinctLines,
+      ),
+    ).toBe(20_000);
+
+    const fivePercentLines = [{ unitPrice: 150_000, quantity: 5, lineTotal: 750_000 }];
+    expect(
+      computeCouponDiscount(
+        { type: "percent", value: 2000, maxDiscountPaisa: 20_000, applyPerItem: true },
+        fivePercentLines,
+      ),
+    ).toBe(100_000);
+    expect(
+      computeCouponDiscount(
+        { type: "percent", value: 2000, maxDiscountPaisa: 20_000, applyPerItem: false },
+        fivePercentLines,
+      ),
+    ).toBe(20_000);
+  });
+
+  it("defaults applyPerItem to true for new coupons and preserves explicit false on edit", () => {
+    const fresh = initialCouponFormValues();
+    expect(fresh.applyPerItem).toBe(true);
+    expect(toCouponPayload({ ...fresh, code: "SAVE200", type: "fixed", valueText: "200" }).applyPerItem).toBe(true);
+
+    const edited = initialCouponFormValues({
+      id: 1,
+      code: "SAVE200",
+      type: "fixed",
+      value: 20_000,
+      minOrderPaisa: 0,
+      maxDiscountPaisa: null,
+      usageLimit: null,
+      perCustomerLimit: null,
+      usedCount: 0,
+      appliesTo: "all",
+      applyPerItem: false,
+      startsAt: null,
+      endsAt: null,
+      isActive: true,
+      status: "active",
+      createdAt: 0,
+      updatedAt: 0,
+      productIds: [],
+      categoryIds: [],
+    });
+    expect(edited.applyPerItem).toBe(false);
+    expect(toCouponPayload(edited).applyPerItem).toBe(false);
   });
 });
 

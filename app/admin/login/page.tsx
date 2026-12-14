@@ -27,7 +27,7 @@ export default async function AdminLoginPage() {
               <p className="text-sm text-muted-foreground">Enter your work email and password to continue.</p>
             </div>
             <LoginForm />
-            <p className="mt-6 text-center text-xs text-muted-foreground">For the Zain Wear team only. Ask an admin if you need an account.</p>
+            <p className="mt-6 text-center text-xs text-muted-foreground">For the TotBay team only. Ask an admin if you need an account.</p>
           </div>
         </main>
       </div>
@@ -38,7 +38,7 @@ export default async function AdminLoginPage() {
           <Wordmark inverse className="text-4xl" />
           <blockquote className="max-w-md space-y-2">
             <p className="text-lg leading-relaxed">Products, stock and your team, in one place. Built to work just as well on your phone.</p>
-            <footer className="text-sm text-white/70">Zain Wear admin</footer>
+            <footer className="text-sm text-white/70">TotBay admin</footer>
           </blockquote>
         </div>
       </div>

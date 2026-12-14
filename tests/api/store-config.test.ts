@@ -21,7 +21,7 @@ describe("GET /api/store/config", () => {
   it("returns launch defaults: free delivery, COD only (FR-S.0, FR-S.3)", async () => {
     seedSettings(getDb());
     const config = await getConfig();
-    expect(config.store.name).toBe("Zain Wear");
+    expect(config.store.name).toBe("TotBay");
     expect(config.delivery).toEqual({
       chargeEnabled: false,
       freeAboveEnabled: false,
@@ -35,7 +35,7 @@ describe("GET /api/store/config", () => {
 
   it("works with an empty settings table (all defaults)", async () => {
     const config = await getConfig();
-    expect(config.store.name).toBe("Zain Wear");
+    expect(config.store.name).toBe("TotBay");
     expect(config.delivery.chargeEnabled).toBe(false);
   });
 

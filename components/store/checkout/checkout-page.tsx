@@ -1169,9 +1169,9 @@ function CheckoutSummary({
       <button
         type="button"
         aria-expanded={open}
-        aria-controls="checkout-summary-body"
+        aria-controls="checkout-summary-body checkout-summary-totals"
         onClick={() => setOpen((v) => !v)}
-        className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none lg:hidden"
+        className="flex min-h-12 w-full items-center justify-between gap-3 rounded-t-xl px-4 py-3 text-left text-sm font-medium focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none lg:hidden"
       >
         <span className="flex items-center gap-2 text-brand">
           <ShoppingBag aria-hidden className="size-4" />
@@ -1184,20 +1184,9 @@ function CheckoutSummary({
         <span className="font-semibold tabular-nums">{formatPKR(quote.grandTotal)}</span>
       </button>
 
-      {/* On phones the coupon field sits in the closed summary: say here why a code was not accepted. */}
-      {quote.couponError && !open ? (
-        <p
-          role="alert"
-          data-testid="checkout-coupon-error-closed"
-          className="border-t px-4 py-3 text-xs font-medium text-destructive lg:hidden"
-        >
-          {quote.couponError}
-        </p>
-      ) : null}
-
       <div
         id="checkout-summary-body"
-        className={`${open ? "flex border-t" : "hidden"} flex-col gap-4 p-5 sm:p-6 lg:flex lg:border-t-0`}
+        className={`${open ? "flex border-t" : "hidden"} flex-col gap-4 px-5 pt-5 pb-4 sm:px-6 sm:pt-6 lg:flex lg:border-t-0 lg:px-6 lg:pt-6 lg:pb-0`}
       >
         <h2 className="flex items-baseline justify-between gap-2 font-heading text-lg font-semibold">
           {t("checkout.summary.heading")}
@@ -1231,73 +1220,82 @@ function CheckoutSummary({
           ))}
         </ul>
 
-        <Separator />
+        <Separator className="hidden lg:block" />
+      </div>
 
-        {/* Coupon code input (div instead of nested form because CheckoutSummary lives inside #checkout-form) */}
-        <div className="flex flex-col gap-2">
-          <label
-            htmlFor="checkout-coupon-input"
-            className="text-xs font-medium tracking-wider text-muted-foreground uppercase"
+      {/* Always-visible promo code input (div instead of nested form because CheckoutSummary lives inside #checkout-form) */}
+      <div
+        data-testid="checkout-coupon-section"
+        className="flex flex-col gap-2 border-t px-4 py-3.5 sm:px-5 lg:border-t-0 lg:px-6 lg:py-4"
+      >
+        <label
+          htmlFor="checkout-coupon-input"
+          className="flex items-center gap-1.5 text-xs font-medium tracking-wider text-muted-foreground uppercase"
+        >
+          <Tag aria-hidden className="size-3.5 text-brand" />
+          {t("cart.coupon.label")}
+        </label>
+        <div className="flex gap-2">
+          <Input
+            id="checkout-coupon-input"
+            data-testid="checkout-coupon-input"
+            value={couponInput}
+            onChange={(e) => setCouponInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                applyCoupon();
+              }
+            }}
+            placeholder={t("cart.coupon.placeholder")}
+            maxLength={64}
+            className="min-h-11 min-w-0 flex-1 uppercase placeholder:normal-case lg:h-9 lg:min-h-0"
+          />
+          <Button
+            type="button"
+            variant="secondary"
+            data-testid="checkout-coupon-apply"
+            disabled={refreshing || couponInput.trim().length === 0}
+            onClick={applyCoupon}
+            className="min-h-11 shrink-0 px-4 lg:h-9 lg:min-h-0"
           >
-            {t("cart.coupon.label")}
-          </label>
-          <div className="flex gap-2">
-            <Input
-              id="checkout-coupon-input"
-              data-testid="checkout-coupon-input"
-              value={couponInput}
-              onChange={(e) => setCouponInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  applyCoupon();
-                }
-              }}
-              placeholder={t("cart.coupon.placeholder")}
-              maxLength={64}
-              className="min-h-11 flex-1 uppercase placeholder:normal-case lg:h-9 lg:min-h-0"
-            />
-            <Button
-              type="button"
-              variant="secondary"
-              data-testid="checkout-coupon-apply"
-              disabled={refreshing || couponInput.trim().length === 0}
-              onClick={applyCoupon}
-              className="min-h-11 shrink-0 px-4 lg:h-9 lg:min-h-0"
-            >
-              {refreshing && activeCoupon ? t("cart.coupon.applying") : t("cart.coupon.apply")}
-            </Button>
-          </div>
-
-          {quote.appliedCoupon ? (
-            <div
-              data-testid="checkout-coupon-pill"
-              className="inline-flex w-fit items-center gap-1.5 rounded-full bg-brand-soft py-1 ps-3 pe-1.5 text-xs font-medium text-brand-soft-foreground"
-            >
-              <Tag aria-hidden className="size-3.5 shrink-0 text-brand" />
-              <span className="tabular-nums">
-                {quote.appliedCoupon.code} · -{formatPKR(quote.appliedCoupon.discountPaisa)}
-              </span>
-              <button
-                type="button"
-                onClick={onRemoveCoupon}
-                aria-label={t("cart.coupon.remove")}
-                data-testid="checkout-coupon-remove"
-                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-brand-soft-foreground transition-colors hover:bg-brand/15 hover:text-foreground lg:size-6 lg:min-h-0 lg:min-w-0"
-              >
-                <X aria-hidden className="size-3.5" />
-              </button>
-            </div>
-          ) : null}
-
-          {quote.couponError ? (
-            <p role="alert" data-testid="checkout-coupon-error" className="text-xs font-medium text-destructive">
-              {quote.couponError}
-            </p>
-          ) : null}
+            {refreshing && activeCoupon ? t("cart.coupon.applying") : t("cart.coupon.apply")}
+          </Button>
         </div>
 
-        <Separator />
+        {quote.appliedCoupon ? (
+          <div
+            data-testid="checkout-coupon-pill"
+            className="inline-flex w-fit items-center gap-1.5 rounded-full bg-brand-soft py-1 ps-3 pe-1.5 text-xs font-medium text-brand-soft-foreground"
+          >
+            <Tag aria-hidden className="size-3.5 shrink-0 text-brand" />
+            <span className="tabular-nums">
+              {quote.appliedCoupon.code} · -{formatPKR(quote.appliedCoupon.discountPaisa)}
+            </span>
+            <button
+              type="button"
+              onClick={onRemoveCoupon}
+              aria-label={t("cart.coupon.remove")}
+              data-testid="checkout-coupon-remove"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-brand-soft-foreground transition-colors hover:bg-brand/15 hover:text-foreground lg:size-6 lg:min-h-0 lg:min-w-0"
+            >
+              <X aria-hidden className="size-3.5" />
+            </button>
+          </div>
+        ) : null}
+
+        {quote.couponError ? (
+          <p role="alert" data-testid="checkout-coupon-error" className="text-xs font-medium text-destructive">
+            {quote.couponError}
+          </p>
+        ) : null}
+      </div>
+
+      <div
+        id="checkout-summary-totals"
+        className={`${open ? "flex border-t" : "hidden"} flex-col gap-4 px-5 py-4 sm:px-6 sm:pb-6 lg:flex lg:border-t-0 lg:px-6 lg:pt-0 lg:pb-6`}
+      >
+        <Separator className="hidden lg:block" />
 
         <dl className="flex flex-col gap-2.5">
           <SummaryRow label={t("cart.summary.subtotal")} testId="checkout-subtotal">

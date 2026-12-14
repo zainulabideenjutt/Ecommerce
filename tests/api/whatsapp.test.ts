@@ -217,7 +217,7 @@ describe("message templates", () => {
     const [body] = received.definition.components as { text: string; example: unknown }[];
     // The store name is written in, so the text no longer ends with a variable (Meta refuses that).
     expect(body!.text).toBe(
-      "Hi {{customer_name}}, we've received your order #{{order_number}} ({{order_total}}). Our team will call or WhatsApp you to confirm it. – Zain Wear",
+      "Hi {{customer_name}}, we've received your order #{{order_number}} ({{order_total}}). Our team will call or WhatsApp you to confirm it. – TotBay",
     );
     expect(body!.example).toEqual({
       body_text_named_params: [

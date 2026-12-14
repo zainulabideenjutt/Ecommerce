@@ -60,8 +60,8 @@ export const SAMPLE_VARS: NotificationVars = {
   customer_name: "Ayesha Khan",
   order_number: "10234",
   order_total: "Rs. 4,499",
-  order_url: "https://zainwear.pk/orders/track?number=10234",
-  store_name: "Zain Wear",
+  order_url: "https://totbay.com/orders/track?number=10234",
+  store_name: "TotBay",
 };
 
 export interface NotificationTemplateDefault {

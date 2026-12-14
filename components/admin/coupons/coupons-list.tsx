@@ -62,11 +62,12 @@ export function CouponsList({ coupons, fromSettings = false }: { coupons: AdminC
         return (
           <div className="flex flex-col tabular-nums">
             <span className="font-medium">{formatCouponDiscount(c)}</span>
-            {c.type === "percent" && c.maxDiscountPaisa ? (
-              <span className="text-xs text-muted-foreground">
-                {COUPON_COPY.capPrefix} {formatPKR(c.maxDiscountPaisa)}
-              </span>
-            ) : null}
+            <span className="text-xs text-muted-foreground">
+              {c.applyPerItem ? COUPON_COPY.applyPerItemBadge : COUPON_COPY.applyOverallOrderBadge}
+              {c.type === "percent" && c.maxDiscountPaisa
+                ? ` · ${COUPON_COPY.capPrefix} ${formatPKR(c.maxDiscountPaisa)}`
+                : ""}
+            </span>
           </div>
         );
       },
@@ -169,7 +170,12 @@ export function CouponsList({ coupons, fromSettings = false }: { coupons: AdminC
                 <CouponStatusBadge status={c.status} />
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                <span className="font-medium tabular-nums">{formatCouponDiscount(c)}</span>
+                <span className="font-medium tabular-nums">
+                  {formatCouponDiscount(c)}{" "}
+                  <span className="text-xs font-normal text-muted-foreground">
+                    ({c.applyPerItem ? COUPON_COPY.applyPerItemBadge : COUPON_COPY.applyOverallOrderBadge})
+                  </span>
+                </span>
                 <span className="text-xs text-muted-foreground tabular-nums">
                   {t("admin.coupons.col.minOrder")}: {c.minOrderPaisa > 0 ? formatPKR(c.minOrderPaisa) : "—"}
                 </span>

@@ -791,7 +791,7 @@ export function ProductEditor({
                       Live search preview
                     </span>
                     <p className="truncate font-mono text-[11px] text-brand">
-                      zainwear.pk/{catSlug}/{urlSlug}
+                      totbay.com/{catSlug}/{urlSlug}
                     </p>
                     <p className="truncate text-sm font-medium text-foreground">{previewTitle}</p>
                     <p className="line-clamp-2 text-xs text-muted-foreground">{previewDesc}</p>

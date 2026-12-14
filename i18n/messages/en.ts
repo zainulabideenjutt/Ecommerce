@@ -1,6 +1,6 @@
 // English messages. Keys are shared by every locale; Urdu is added later (not in v1).
 export const en = {
-  "store.name": "Zain Wear",
+  "store.name": "TotBay",
   "store.tagline": "Creative toys, LED lamps & fun gifts for kids — delivered across Pakistan",
   "home.hero.kicker": "Kids' Toys & Creative Gifts · Pakistan",
   "home.hero.title": "Creative toys & gifts kids love",
@@ -351,7 +351,7 @@ export const en = {
   "cartDrawer.lines": "Items in your bag",
 
   "admin.brandSubtitle": "Admin panel",
-  "admin.headerLabel": "Zain Wear admin",
+  "admin.headerLabel": "TotBay admin",
   "admin.toggleMenu": "Toggle admin menu",
   "admin.dashboardAria": "Admin dashboard",
   "admin.navAria": "Admin",
@@ -1273,7 +1273,7 @@ export const en = {
   "auth.signIn.google": "Continue with Google",
   "auth.signIn.guestHelper": "Ordered as a guest?",
   "auth.signIn.trackOrder": "Track your order",
-  "auth.signUp.title": "Create your Zain Wear account",
+  "auth.signUp.title": "Create your TotBay account",
   "auth.signUp.subtitle": "Save delivery addresses in Pakistan and check out faster.",
   "auth.signUp.submit": "Create account",
   "auth.signUp.submitting": "Creating account…",
@@ -1543,6 +1543,8 @@ export const en = {
   "admin.coupons.field.perCustomerLimit": "Per-customer usage limit (optional)",
   "admin.coupons.field.startsAt": "Starts at (optional)",
   "admin.coupons.field.endsAt": "Ends at (optional)",
+  "admin.coupons.field.applyPerItem": "Apply discount per item",
+  "admin.coupons.field.applyPerItemHint": "On: applies to each eligible item (e.g. Rs. 200 off × 5 items = Rs. 1,000 off). Off: applies once to the overall order.",
   "admin.coupons.field.isActive": "Active",
 
   "admin.settings.payments.title": "Payments & Coupons",
@@ -1602,7 +1604,7 @@ export const en = {
   "payments.ui.continueTo": "Continue to {method}",
   "payments.server.alreadyPaid": "This order is already paid.",
   "payments.server.notPayable": "This order can't be paid online any more.",
-  "payments.server.description": "Zain Wear order #{number}",
+  "payments.server.description": "TotBay order #{number}",
   "payments.server.amountMismatch": "The amount charged didn't match the order total.",
   "payments.server.expiredNote": "Payment not received within 60 minutes",
   "admin.settings.payments.secretConfigured": "Configured · Encrypted",

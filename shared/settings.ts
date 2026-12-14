@@ -25,7 +25,7 @@ const whatsappTemplateState = z.object({
 // Every non-secret setting, its validation and its default. Secrets (gateway keys,
 // courier credentials) are added in later phases with is_secret = true.
 export const settingDefinitions = {
-  "store.name": { schema: z.string().trim().min(1).max(60), default: "Zain Wear" },
+  "store.name": { schema: z.string().trim().min(1).max(60), default: "TotBay" },
   "store.tagline": { schema: z.string().trim().max(120), default: "Creative toys, LED lamps & fun gifts for kids — delivered across Pakistan" },
   "store.phone": { schema: optionalText, default: null },
   "store.whatsapp": { schema: pkMobileSchema.nullable(), default: null },

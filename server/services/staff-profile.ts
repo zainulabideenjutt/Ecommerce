@@ -112,8 +112,8 @@ export async function changeOwnEmail(
     channel: "email",
     event: "email_changed",
     to: staff.email,
-    subject: "Your Zain Wear admin email was changed",
-    body: `The sign-in email for your Zain Wear admin account was changed to ${input.email}. If you didn't do this, contact your store admin straight away.`,
+    subject: "Your TotBay admin email was changed",
+    body: `The sign-in email for your TotBay admin account was changed to ${input.email}. If you didn't do this, contact your store admin straight away.`,
   });
   drainSoon();
   return getStaffProfile(db, { ...staff, email: input.email });

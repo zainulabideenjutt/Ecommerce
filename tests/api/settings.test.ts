@@ -70,7 +70,7 @@ const actions = () => getDb().select().from(activityLog).all().map((l) => l.acti
 describe("store settings", () => {
   it("returns defaults and saves a partial patch, normalising WhatsApp", async () => {
     const before = await expectJson<StoreSettings>(await api("GET", "/api/admin/settings/store"), 200);
-    expect(before).toMatchObject({ name: "Zain Wear", logoUrl: null, currencyFormat: "Rs.", whatsapp: null, facebook: null });
+    expect(before).toMatchObject({ name: "TotBay", logoUrl: null, currencyFormat: "Rs.", whatsapp: null, facebook: null });
     const saved = await expectJson<StoreSettings>(
       await api("PATCH", "/api/admin/settings/store", {
         name: "Zain Wear Lahore",
@@ -121,7 +121,7 @@ describe("store settings", () => {
     expect(bad.error.code).toBe("VALIDATION_ERROR");
     expect(Object.keys(bad.error.fields ?? {}).sort()).toEqual(["currencyFormat", "email", "facebook", "name", "whatsapp"]);
     expect(bad.error.fields!.facebook![0]).toMatch(/https:\/\//);
-    expect((await expectJson<StoreSettings>(await api("GET", "/api/admin/settings/store"), 200)).name).toBe("Zain Wear");
+    expect((await expectJson<StoreSettings>(await api("GET", "/api/admin/settings/store"), 200)).name).toBe("TotBay");
   });
 
   it("uploads and removes the store logo through the image pipeline", async () => {
@@ -255,7 +255,7 @@ describe("settings are Admin only", () => {
       const anon = await app.request(path, { method, headers: { origin: ORIGIN, "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
       expect(anon.status, `${method} ${path} anon`).toBe(401);
     }
-    expect((await expectJson<StoreSettings>(await api("GET", "/api/admin/settings/store"), 200)).name).toBe("Zain Wear");
+    expect((await expectJson<StoreSettings>(await api("GET", "/api/admin/settings/store"), 200)).name).toBe("TotBay");
     expect((await expectJson<DeliverySettings>(await api("GET", "/api/admin/settings/delivery"), 200)).codEnabled).toBe(true);
   });
 });

@@ -70,7 +70,7 @@
   "scripts": {
     "dev": "vite dev",
     "build": "vite build",
-    "deploy": "APP_URL=${APP_URL:-https://zainwear.yousniper99.workers.dev} cf deploy",
+    "deploy": "APP_URL=${APP_URL:-https://totbay.com} cf deploy",
     "start": "vinext start",
     "typecheck": "tsc --noEmit",
     "lint": "vinext lint",

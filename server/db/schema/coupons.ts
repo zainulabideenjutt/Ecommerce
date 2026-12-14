@@ -24,6 +24,7 @@ export const coupons = sqliteTable(
     perCustomerLimit: integer("per_customer_limit"),
     usedCount: integer("used_count").notNull().default(0),
     appliesTo: text("applies_to", { enum: COUPON_APPLIES_TO }).notNull().default("all"),
+    applyPerItem: integer("apply_per_item", { mode: "boolean" }).notNull().default(false),
     startsAt: integer("starts_at"),
     endsAt: integer("ends_at"),
     isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),

@@ -14,6 +14,7 @@ export interface AppliedCoupon {
   code: string;
   type: CouponType;
   value: number;
+  applyPerItem: boolean;
   discountPaisa: number;
   label: string;
 }
@@ -35,6 +36,7 @@ const couponFields = {
   usageLimit: z.number().int().positive().nullable().optional(),
   perCustomerLimit: z.number().int().positive().nullable().optional(),
   appliesTo: z.enum(COUPON_APPLIES_TO).default("all"),
+  applyPerItem: z.boolean().optional().default(false),
   productIds: z.array(z.number().int().positive()).max(500).optional().default([]),
   categoryIds: z.array(z.number().int().positive()).max(500).optional().default([]),
   startsAt: z.number().int().nonnegative().nullable().optional(),
@@ -98,6 +100,7 @@ export const couponUpdateSchema = z
     usageLimit: couponFields.usageLimit,
     perCustomerLimit: couponFields.perCustomerLimit,
     appliesTo: z.enum(COUPON_APPLIES_TO).optional(),
+    applyPerItem: z.boolean().optional(),
     productIds: z.array(z.number().int().positive()).max(500).optional(),
     categoryIds: z.array(z.number().int().positive()).max(500).optional(),
     startsAt: couponFields.startsAt,
@@ -126,6 +129,7 @@ export interface AdminCouponRow {
   perCustomerLimit: number | null;
   usedCount: number;
   appliesTo: CouponAppliesTo;
+  applyPerItem: boolean;
   startsAt: number | null;
   endsAt: number | null;
   isActive: boolean;

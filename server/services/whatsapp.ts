@@ -72,7 +72,7 @@ export function getEmailProvider(): EmailProvider {
   if (!emailProvider) {
     const { resendApiKey, mailFrom } = env();
     emailProvider = resendApiKey
-      ? new ResendEmailProvider(resendApiKey, mailFrom ?? "Zain Wear <onboarding@resend.dev>")
+      ? new ResendEmailProvider(resendApiKey, mailFrom ?? "TotBay <onboarding@resend.dev>")
       : new ConsoleEmailProvider();
   }
   return emailProvider;
@@ -143,7 +143,7 @@ export async function processNotifySendJob(payload: NotifySendPayload): Promise<
   }
   await getEmailProvider().sendEmail({
     to: payload.to,
-    subject: payload.subject ?? "Zain Wear notification",
+    subject: payload.subject ?? "TotBay notification",
     text: payload.body,
     html: payload.html,
   });

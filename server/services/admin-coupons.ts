@@ -36,6 +36,7 @@ function toRow(c: typeof coupons.$inferSelect, now: number): AdminCouponRow {
     perCustomerLimit: c.perCustomerLimit,
     usedCount: c.usedCount,
     appliesTo: c.appliesTo,
+    applyPerItem: c.applyPerItem,
     startsAt: c.startsAt,
     endsAt: c.endsAt,
     isActive: c.isActive,
@@ -155,6 +156,7 @@ export function createAdminCoupon(
         perCustomerLimit: input.perCustomerLimit ?? null,
         usedCount: 0,
         appliesTo: input.appliesTo,
+        applyPerItem: input.applyPerItem,
         startsAt: input.startsAt ?? null,
         endsAt: input.endsAt ?? null,
         isActive: input.isActive,
@@ -263,6 +265,7 @@ export function updateAdminCoupon(
         perCustomerLimit:
           input.perCustomerLimit !== undefined ? input.perCustomerLimit : existing.perCustomerLimit,
         appliesTo: nextAppliesTo,
+        applyPerItem: input.applyPerItem !== undefined ? input.applyPerItem : existing.applyPerItem,
         startsAt: nextStartsAt ?? null,
         endsAt: nextEndsAt ?? null,
         isActive: input.isActive !== undefined ? input.isActive : existing.isActive,

@@ -32,7 +32,7 @@ import Users from "lucide-react/icons/users";
 import { useEffect, useState, type ComponentType } from "react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Wordmark } from "@/components/brand/logo";
+import { TotBayMark, Wordmark } from "@/components/brand/logo";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
@@ -172,9 +172,7 @@ export function AppSidebar({
           <span className="text-xs font-medium tracking-widest text-muted-foreground uppercase group-data-[collapsible=icon]:hidden">
             {t("admin.brandSubtitle")}
           </span>
-          <span aria-hidden className="hidden font-brand text-lg group-data-[collapsible=icon]:block">
-            Z
-          </span>
+          <TotBayMark className="hidden size-7 group-data-[collapsible=icon]:block" />
         </Link>
       </SidebarHeader>
 

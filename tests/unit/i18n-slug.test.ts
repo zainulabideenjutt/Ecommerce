@@ -4,7 +4,7 @@ import { slugify } from "@/shared/slug";
 
 describe("t()", () => {
   it("returns messages and fills placeholders", () => {
-    expect(t("store.name")).toBe("Zain Wear");
+    expect(t("store.name")).toBe("TotBay");
     expect(t("errors.rateLimited", { seconds: 30 })).toBe(
       "Too many attempts. Please wait 30 seconds and try again.",
     );

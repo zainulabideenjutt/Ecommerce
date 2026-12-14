@@ -169,7 +169,7 @@ describe("template rendering", () => {
     const o = await placeOrder();
     const [wa, email] = notifyJobs();
     expect(wa!.body).toBe(
-      `Hi Ayesha Khan, we've received your order #${o.orderNumber} (Rs. 4,499). Our team will call or WhatsApp you to confirm it. – Zain Wear`,
+      `Hi Ayesha Khan, we've received your order #${o.orderNumber} (Rs. 4,499). Our team will call or WhatsApp you to confirm it. – TotBay`,
     );
     expect(email!.subject).toBe(`We've received your order #${o.orderNumber}`);
     expect(email!.body).toContain(`/orders/track?number=${o.orderNumber}`);

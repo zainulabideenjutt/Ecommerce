@@ -201,7 +201,7 @@ export function EmailCard({ email }: { email: string }) {
                   type="email"
                   inputMode="email"
                   autoComplete="email"
-                  placeholder="you@zainwear.pk"
+                  placeholder="you@totbay.com"
                   value={field.state.value}
                   onBlur={field.handleBlur}
                   onChange={(e) => field.handleChange(e.target.value)}

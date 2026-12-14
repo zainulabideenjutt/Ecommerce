@@ -1,0 +1,1 @@
+ALTER TABLE `coupons` ADD `apply_per_item` integer DEFAULT false NOT NULL;

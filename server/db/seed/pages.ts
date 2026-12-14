@@ -13,10 +13,10 @@ const DEFAULTS: Array<{ slug: (typeof SYSTEM_PAGE_SLUGS)[number]; title: string;
   {
     slug: "about-us",
     title: "About us",
-    metaDescription: "Zain Wear makes comfortable tracksuits for everyday wear, delivered across Pakistan with cash on delivery.",
-    bodyHtml: `<p>Zain Wear makes comfortable, good-value tracksuits for everyday wear. We started with one simple idea: clothes you can trust, at a fair price, delivered to your door anywhere in Pakistan.</p>
+    metaDescription: "TotBay delivers creative toys, LED lamps, clothes, and fun essentials for kids across Pakistan with cash on delivery.",
+    bodyHtml: `<p>TotBay brings creative toys, cosy clothes, and everyday essentials for kids — all in one place. We started with one simple idea: playful, trustworthy finds at a fair price, delivered right to your door anywhere in Pakistan.</p>
 <h2>Why shop with us</h2>
-<ul><li>Cash on delivery all over Pakistan</li><li>Open your parcel and check it before you pay</li><li>Easy size exchange</li><li>Friendly help on WhatsApp</li></ul>
+<ul><li>Cash on delivery all over Pakistan</li><li>Open your parcel and check it before you pay</li><li>Easy 7-day return and exchange</li><li>Friendly help on WhatsApp</li></ul>
 <p>Questions? Visit our contact page and we will get back to you quickly.</p>`,
   },
   {
@@ -36,7 +36,7 @@ const DEFAULTS: Array<{ slug: (typeof SYSTEM_PAGE_SLUGS)[number]; title: string;
   {
     slug: "return-exchange-policy",
     title: "Return & exchange policy",
-    metaDescription: "Open-parcel check, size exchange, return and refund rules for Zain Wear orders.",
+    metaDescription: "Open-parcel check, size exchange, return and refund rules for TotBay orders.",
     bodyHtml: `${REVIEW_NOTE}
 <h2>Open your parcel before you pay</h2>
 <p>With cash on delivery you can open your parcel in front of the rider and check the items before paying. If something is wrong (wrong item, wrong size or damaged), refuse the parcel and contact us. You pay nothing.</p>
@@ -55,7 +55,7 @@ const DEFAULTS: Array<{ slug: (typeof SYSTEM_PAGE_SLUGS)[number]; title: string;
   {
     slug: "privacy-policy",
     title: "Privacy policy",
-    metaDescription: "What information Zain Wear collects, why, who sees it and how to have it corrected or deleted.",
+    metaDescription: "What information TotBay collects, why, who sees it and how to have it corrected or deleted.",
     bodyHtml: `${REVIEW_NOTE}
 <p>We respect your privacy. This page explains what we collect, why, and who sees it.</p>
 <h2>What we collect</h2>
@@ -79,7 +79,7 @@ const DEFAULTS: Array<{ slug: (typeof SYSTEM_PAGE_SLUGS)[number]; title: string;
   {
     slug: "terms-and-conditions",
     title: "Terms & conditions",
-    metaDescription: "The terms for using the Zain Wear website and placing orders in Pakistan.",
+    metaDescription: "The terms for using the TotBay website and placing orders in Pakistan.",
     bodyHtml: `${REVIEW_NOTE}
 <p>By using this website and placing an order you agree to these terms.</p>
 <h2>Your order</h2>

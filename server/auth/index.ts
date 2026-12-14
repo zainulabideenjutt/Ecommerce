@@ -36,7 +36,7 @@ const TEAM_BLOCKED_PATHS = new Set(["/update-user", "/change-email", "/change-pa
 export function createAuth(db: DB) {
   const { appUrl, nodeEnv } = env();
   return betterAuth({
-    appName: "Zain Wear",
+    appName: "TotBay",
     baseURL: process.env.BETTER_AUTH_URL ?? appUrl,
     secret: process.env.BETTER_AUTH_SECRET,
     // Extra origins (comma-separated), e.g. the LAN URL used to test on a phone during development.
@@ -60,8 +60,8 @@ export function createAuth(db: DB) {
           channel: "email",
           event: "password_reset",
           to: u.email,
-          subject: "Reset your Zain Wear password",
-          body: `Reset your Zain Wear password using this link: ${url}`,
+          subject: "Reset your TotBay password",
+          body: `Reset your TotBay password using this link: ${url}`,
         });
         drainSoon();
       },
@@ -132,7 +132,7 @@ export function createAuth(db: DB) {
             to: phone,
             template: "otp_verify",
             params: { code },
-            body: `Your Zain Wear verification code is ${code}. It expires in 5 minutes.`,
+            body: `Your TotBay verification code is ${code}. It expires in 5 minutes.`,
           }, { maxAttempts: OTP_ATTEMPTS });
           drainSoon();
         },
@@ -144,7 +144,7 @@ export function createAuth(db: DB) {
             to: phone,
             template: "otp_reset",
             params: { code },
-            body: `Your Zain Wear password reset code is ${code}. It expires in 5 minutes.`,
+            body: `Your TotBay password reset code is ${code}. It expires in 5 minutes.`,
           }, { maxAttempts: OTP_ATTEMPTS });
           drainSoon();
         },

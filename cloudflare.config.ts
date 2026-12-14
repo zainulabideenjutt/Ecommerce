@@ -8,6 +8,7 @@ export default defineConfig({
     compatibilityDate: "2026-12-01",
     compatibilityFlags: ["nodejs_compat"],
     workersDev: true,
+    domains: ["totbay.com", "www.totbay.com"],
     observability: {
       enabled: true,
     },
@@ -24,10 +25,10 @@ export default defineConfig({
       }),
       // Uncomment after enabling R2 in Cloudflare Dashboard and creating bucket "zainwear-uploads":
       // UPLOADS: bindings.r2({ bucketName: "zainwear-uploads" }),
-      APP_URL: bindings.text("https://zainwear.yousniper99.workers.dev"),
-      BETTER_AUTH_URL: bindings.text("https://zainwear.yousniper99.workers.dev"),
+      APP_URL: bindings.text("https://totbay.com"),
+      BETTER_AUTH_URL: bindings.text("https://totbay.com"),
       CLIENT_IP_HEADER: bindings.text("cf-connecting-ip"),
-      MAIL_FROM: bindings.text("Zain Wear <onboarding@resend.dev>"),
+      MAIL_FROM: bindings.text("TotBay <onboarding@resend.dev>"),
     },
     exports: {
       StoreDO: exports.durableObject({
