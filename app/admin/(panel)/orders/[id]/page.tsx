@@ -202,6 +202,11 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
               <div>
                 <p className="font-medium">{order.customerName}</p>
                 <p className="text-muted-foreground tabular-nums">{displayPhone(order.phone)}</p>
+                {order.alternatePhone ? (
+                  <p className="text-muted-foreground tabular-nums">
+                    {t("orders.ui.detail.altPhone")} {displayPhone(order.alternatePhone)}
+                  </p>
+                ) : null}
                 {order.email ? <p className="break-all text-muted-foreground">{order.email}</p> : null}
               </div>
               {!hasNextSteps ? (
@@ -232,6 +237,10 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
             <CardContent className="flex flex-col gap-3 text-sm">
               <div>
                 <p className="break-words">{order.addressLine}</p>
+                {order.area ? <p className="text-muted-foreground">{order.area}</p> : null}
+                {order.landmark ? (
+                  <p className="text-muted-foreground">{t("orders.ui.detail.landmark", { landmark: order.landmark })}</p>
+                ) : null}
                 <p>
                   {order.cityName}
                   {order.province ? `, ${order.province}` : ""}

@@ -43,6 +43,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { t, type MessageKey } from "@/i18n";
 import { cn } from "@/lib/utils";
 import type { AddressDTO } from "@/shared/account";
+import { getAreasForCity } from "@/shared/city-areas";
 import { formatPKR } from "@/shared/money";
 import { placeOrderRequestSchema, type CheckoutQuoteResult, type StoreCity } from "@/shared/orders";
 import { normalizePkMobile } from "@/shared/phone";
@@ -53,38 +54,76 @@ import type { PaymentMethod } from "@/shared/settings";
 // coupon discount, delivery fee, GST breakdown and COD rule comes from POST /api/checkout/quote and is
 // re-checked by the server on POST /api/checkout/orders. The client never submits prices.
 
-type FieldName = "customerName" | "phone" | "email" | "cityId" | "addressLine" | "notes";
+type FieldName =
+  | "customerName"
+  | "phone"
+  | "alternatePhone"
+  | "email"
+  | "cityId"
+  | "area"
+  | "addressLine"
+  | "landmark"
+  | "notes";
 
 interface FormValues {
   customerName: string;
   phone: string;
+  alternatePhone: string;
   email: string;
   cityId: number | null;
+  area: string;
   addressLine: string;
+  landmark: string;
   notes: string;
 }
 
-const EMPTY_VALUES: FormValues = { customerName: "", phone: "", email: "", cityId: null, addressLine: "", notes: "" };
+const EMPTY_VALUES: FormValues = {
+  customerName: "",
+  phone: "",
+  alternatePhone: "",
+  email: "",
+  cityId: null,
+  area: "",
+  addressLine: "",
+  landmark: "",
+  notes: "",
+};
 
 const fieldIds: Record<FieldName, string> = {
   customerName: "checkout-name",
   phone: "checkout-phone",
+  alternatePhone: "checkout-alternate-phone",
   email: "checkout-email",
   cityId: "checkout-city",
+  area: "checkout-area",
   addressLine: "checkout-address",
+  landmark: "checkout-landmark",
   notes: "checkout-notes",
 };
 
 const fieldErrorKeys: Record<FieldName, MessageKey> = {
   customerName: "checkout.error.name",
   phone: "checkout.error.phone",
+  alternatePhone: "checkout.error.alternatePhone",
   email: "checkout.error.email",
   cityId: "checkout.error.city",
+  area: "checkout.error.area",
   addressLine: "checkout.error.address",
+  landmark: "checkout.error.landmark",
   notes: "checkout.error.notes",
 };
 
-const FIELD_ORDER: FieldName[] = ["customerName", "phone", "email", "cityId", "addressLine", "notes"];
+const FIELD_ORDER: FieldName[] = [
+  "customerName",
+  "phone",
+  "alternatePhone",
+  "email",
+  "cityId",
+  "area",
+  "addressLine",
+  "landmark",
+  "notes",
+];
 
 const paymentLabelKeys: Record<PaymentMethod, MessageKey> = {
   cod: "checkout.payment.cod",
@@ -279,11 +318,23 @@ export function CheckoutPage() {
 
   const set = <K extends keyof FormValues>(key: K, value: FormValues[K]) => {
     userEditedRef.current = true;
-    if (key === "customerName" || key === "phone" || key === "cityId" || key === "addressLine") {
+    if (
+      key === "customerName" ||
+      key === "phone" ||
+      key === "alternatePhone" ||
+      key === "cityId" ||
+      key === "area" ||
+      key === "addressLine" ||
+      key === "landmark"
+    ) {
       setSelectedAddressId(null);
     }
-    setValues((v) => ({ ...v, [key]: value }));
-    if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }));
+    setValues((v) => ({ ...v, [key]: value, ...(key === "cityId" && value !== v.cityId ? { area: "" } : {}) }));
+    setErrors((e) => ({
+      ...e,
+      ...(e[key] ? { [key]: undefined } : {}),
+      ...(key === "cityId" ? { area: undefined } : {}),
+    }));
   };
 
   const selectSavedAddress = (addr: AddressDTO) => {
@@ -294,7 +345,9 @@ export function CheckoutPage() {
       customerName: addr.fullName,
       phone: addr.phone,
       cityId: addr.cityId,
+      area: "",
       addressLine: addr.addressLine,
+      landmark: "",
       email: v.email || visibleEmail(session?.user?.email),
     }));
     setErrors((e) => ({
@@ -302,7 +355,9 @@ export function CheckoutPage() {
       customerName: undefined,
       phone: undefined,
       cityId: undefined,
+      area: undefined,
       addressLine: undefined,
+      landmark: undefined,
     }));
   };
 
@@ -312,7 +367,9 @@ export function CheckoutPage() {
     setValues((v) => ({
       ...v,
       cityId: null,
+      area: "",
       addressLine: "",
+      landmark: "",
     }));
     window.requestAnimationFrame(() => document.getElementById(fieldIds.addressLine)?.focus());
   };
@@ -353,9 +410,12 @@ export function CheckoutPage() {
       addressId: selectedAddressId,
       customerName: values.customerName,
       phone: values.phone,
+      alternatePhone: values.alternatePhone.trim() === "" ? null : values.alternatePhone.trim(),
       email: values.email.trim() === "" ? null : values.email.trim(),
       cityId: values.cityId ?? 0,
+      area: values.area.trim() === "" ? null : values.area.trim(),
       addressLine: values.addressLine,
+      landmark: values.landmark.trim() === "" ? null : values.landmark.trim(),
       notes: values.notes.trim() === "" ? null : values.notes,
       couponCode: appliedCouponCode,
       paymentMethod,
@@ -436,6 +496,15 @@ export function CheckoutPage() {
       setSubmitting(false);
     }
   }
+
+  const selectedCity = React.useMemo(
+    () => cities?.find((c) => c.id === values.cityId) ?? null,
+    [cities, values.cityId],
+  );
+  const availableAreas = React.useMemo(
+    () => getAreasForCity(selectedCity?.name),
+    [selectedCity],
+  );
 
   const isEmpty = isReady && items.length === 0 && !placed;
 
@@ -638,23 +707,44 @@ export function CheckoutPage() {
                       {errors.phone ? <FieldError>{errors.phone}</FieldError> : null}
                     </Field>
 
-                    <Field data-invalid={Boolean(errors.email)}>
-                      <FieldLabel htmlFor={fieldIds.email}>{t("checkout.field.email")}</FieldLabel>
+                    <Field data-invalid={Boolean(errors.alternatePhone)}>
+                      <FieldLabel htmlFor={fieldIds.alternatePhone}>{t("checkout.field.alternatePhone")}</FieldLabel>
                       <Input
-                        id={fieldIds.email}
-                        name="email"
-                        type="email"
-                        inputMode="email"
-                        autoComplete="email"
-                        value={values.email}
-                        maxLength={120}
-                        aria-invalid={Boolean(errors.email)}
-                        onChange={(e) => set("email", e.target.value)}
+                        id={fieldIds.alternatePhone}
+                        name="alternatePhone"
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="tel"
+                        placeholder={t("checkout.field.phonePlaceholder")}
+                        value={values.alternatePhone}
+                        maxLength={20}
+                        aria-invalid={Boolean(errors.alternatePhone)}
+                        aria-describedby="checkout-alt-phone-hint"
+                        onChange={(e) => set("alternatePhone", e.target.value)}
                       />
-                      <FieldDescription>{t("checkout.field.emailHint")}</FieldDescription>
-                      {errors.email ? <FieldError>{errors.email}</FieldError> : null}
+                      <FieldDescription id="checkout-alt-phone-hint">
+                        {t("checkout.field.alternatePhoneHint")}
+                      </FieldDescription>
+                      {errors.alternatePhone ? <FieldError>{errors.alternatePhone}</FieldError> : null}
                     </Field>
                   </div>
+
+                  <Field data-invalid={Boolean(errors.email)}>
+                    <FieldLabel htmlFor={fieldIds.email}>{t("checkout.field.email")}</FieldLabel>
+                    <Input
+                      id={fieldIds.email}
+                      name="email"
+                      type="email"
+                      inputMode="email"
+                      autoComplete="email"
+                      value={values.email}
+                      maxLength={120}
+                      aria-invalid={Boolean(errors.email)}
+                      onChange={(e) => set("email", e.target.value)}
+                    />
+                    <FieldDescription>{t("checkout.field.emailHint")}</FieldDescription>
+                    {errors.email ? <FieldError>{errors.email}</FieldError> : null}
+                  </Field>
                 </FieldGroup>
               </FieldSet>
             </section>
@@ -665,24 +755,39 @@ export function CheckoutPage() {
                   <StepHeading step={2} title={t("checkout.delivery.heading")} />
                 </FieldLegend>
                 <FieldGroup>
-                  <Field data-invalid={Boolean(errors.cityId)}>
-                    <FieldLabel htmlFor={fieldIds.cityId}>{t("checkout.field.city")}</FieldLabel>
-                    <CityPicker
-                      cities={cities}
-                      failed={citiesError}
-                      value={values.cityId}
-                      invalid={Boolean(errors.cityId)}
-                      onChange={(id) => set("cityId", id)}
-                    />
-                    {errors.cityId ? <FieldError>{errors.cityId}</FieldError> : null}
-                  </Field>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <Field data-invalid={Boolean(errors.cityId)}>
+                      <FieldLabel htmlFor={fieldIds.cityId}>{t("checkout.field.city")}</FieldLabel>
+                      <CityPicker
+                        cities={cities}
+                        failed={citiesError}
+                        value={values.cityId}
+                        invalid={Boolean(errors.cityId)}
+                        onChange={(id) => set("cityId", id)}
+                      />
+                      {errors.cityId ? <FieldError>{errors.cityId}</FieldError> : null}
+                    </Field>
+
+                    <Field data-invalid={Boolean(errors.area)}>
+                      <FieldLabel htmlFor={fieldIds.area}>{t("checkout.field.area")}</FieldLabel>
+                      <AreaPicker
+                        citySelected={Boolean(selectedCity)}
+                        areas={availableAreas}
+                        value={values.area}
+                        invalid={Boolean(errors.area)}
+                        onChange={(area) => set("area", area)}
+                      />
+                      {errors.area ? <FieldError>{errors.area}</FieldError> : null}
+                    </Field>
+                  </div>
+
                   <Field data-invalid={Boolean(errors.addressLine)}>
                     <FieldLabel htmlFor={fieldIds.addressLine}>{t("checkout.field.address")}</FieldLabel>
                     <Textarea
                       id={fieldIds.addressLine}
                       name="addressLine"
                       autoComplete="street-address"
-                      rows={3}
+                      rows={2}
                       maxLength={300}
                       placeholder={t("checkout.field.addressPlaceholder")}
                       value={values.addressLine}
@@ -691,6 +796,21 @@ export function CheckoutPage() {
                     />
                     {errors.addressLine ? <FieldError>{errors.addressLine}</FieldError> : null}
                   </Field>
+
+                  <Field data-invalid={Boolean(errors.landmark)}>
+                    <FieldLabel htmlFor={fieldIds.landmark}>{t("checkout.field.landmark")}</FieldLabel>
+                    <Input
+                      id={fieldIds.landmark}
+                      name="landmark"
+                      value={values.landmark}
+                      maxLength={160}
+                      placeholder={t("checkout.field.landmarkPlaceholder")}
+                      aria-invalid={Boolean(errors.landmark)}
+                      onChange={(e) => set("landmark", e.target.value)}
+                    />
+                    {errors.landmark ? <FieldError>{errors.landmark}</FieldError> : null}
+                  </Field>
+
                   <Field data-invalid={Boolean(errors.notes)}>
                     <FieldLabel htmlFor={fieldIds.notes}>{t("checkout.field.notes")}</FieldLabel>
                     <Textarea
@@ -851,6 +971,127 @@ function CityPicker({
                     {city.province}
                     {city.codEnabled ? " · COD" : ""}
                   </span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function AreaPicker({
+  citySelected,
+  areas,
+  value,
+  invalid,
+  onChange,
+}: {
+  citySelected: boolean;
+  areas: readonly string[];
+  value: string;
+  invalid: boolean;
+  onChange: (area: string) => void;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const [query, setQuery] = React.useState("");
+
+  if (!citySelected) {
+    return (
+      <Button
+        id={fieldIds.area}
+        type="button"
+        variant="outline"
+        role="combobox"
+        aria-expanded={false}
+        aria-invalid={invalid}
+        disabled
+        className="h-11 w-full justify-between font-normal aria-invalid:border-destructive lg:h-9"
+      >
+        <span className="truncate text-muted-foreground">{t("checkout.field.areaSelectCityFirst")}</span>
+        <ChevronsUpDown aria-hidden className="size-4 shrink-0 opacity-60" />
+      </Button>
+    );
+  }
+
+  if (areas.length === 0) {
+    return (
+      <Input
+        id={fieldIds.area}
+        name="area"
+        value={value}
+        maxLength={120}
+        placeholder={t("checkout.field.areaInputPlaceholder")}
+        aria-invalid={invalid}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    );
+  }
+
+  const trimmed = query.trim();
+  const hasExactMatch = areas.some((a) => a.toLowerCase() === trimmed.toLowerCase());
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        if (next) setQuery("");
+        setOpen(next);
+      }}
+    >
+      <PopoverTrigger asChild>
+        <Button
+          id={fieldIds.area}
+          type="button"
+          variant="outline"
+          role="combobox"
+          aria-expanded={open}
+          aria-invalid={invalid}
+          className="h-11 w-full justify-between font-normal aria-invalid:border-destructive lg:h-9"
+        >
+          <span className={value ? "truncate" : "truncate text-muted-foreground"}>
+            {value || t("checkout.field.areaPlaceholder")}
+          </span>
+          <ChevronsUpDown aria-hidden className="size-4 shrink-0 opacity-60" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-(--radix-popover-trigger-width) p-0">
+        <Command>
+          <CommandInput
+            placeholder={t("checkout.field.areaSearch")}
+            value={query}
+            onValueChange={setQuery}
+          />
+          <CommandList>
+            <CommandEmpty>{t("checkout.field.areaEmpty")}</CommandEmpty>
+            <CommandGroup>
+              {trimmed.length > 0 && !hasExactMatch ? (
+                <CommandItem
+                  key={`__custom__:${trimmed}`}
+                  value={trimmed}
+                  onSelect={() => {
+                    onChange(trimmed);
+                    setQuery("");
+                    setOpen(false);
+                  }}
+                >
+                  <Plus aria-hidden className="size-4 shrink-0 text-brand" />
+                  <span className="flex-1">{t("checkout.field.areaUseCustom", { value: trimmed })}</span>
+                </CommandItem>
+              ) : null}
+              {areas.map((area) => (
+                <CommandItem
+                  key={area}
+                  value={area}
+                  onSelect={() => {
+                    onChange(area);
+                    setQuery("");
+                    setOpen(false);
+                  }}
+                >
+                  <Check aria-hidden className={area === value ? "size-4" : "size-4 opacity-0"} />
+                  <span className="flex-1">{area}</span>
                 </CommandItem>
               ))}
             </CommandGroup>

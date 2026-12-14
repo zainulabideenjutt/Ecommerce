@@ -65,8 +65,11 @@ export async function renderInvoicePdf(order: OrderDetail, storeName: string): P
   for (const line of [
     order.customerName,
     formatPkMobile(order.phone),
+    ...(order.alternatePhone ? [`Alt: ${formatPkMobile(order.alternatePhone)}`] : []),
     ...(order.email ? [order.email] : []),
     order.addressLine,
+    ...(order.area ? [order.area] : []),
+    ...(order.landmark ? [`Near ${order.landmark}`] : []),
     `${order.cityName}, ${order.province}`,
   ]) {
     text(fit(line, right - MARGIN), MARGIN);

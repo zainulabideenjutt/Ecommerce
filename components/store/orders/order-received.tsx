@@ -287,7 +287,16 @@ export function OrderReceived({ orderNumber }: { orderNumber: string }) {
                   <p className="font-semibold text-foreground">
                     {order.customerName} · <span className="font-normal text-muted-foreground tabular-nums">{formatPkMobile(order.phone)}</span>
                   </p>
+                  {order.alternatePhone ? (
+                    <p className="text-xs text-muted-foreground tabular-nums">
+                      {t("orders.ui.detail.altPhone")} {formatPkMobile(order.alternatePhone)}
+                    </p>
+                  ) : null}
                   <p className="mt-1 whitespace-pre-line text-muted-foreground">{order.addressLine}</p>
+                  {order.area ? <p className="text-muted-foreground">{order.area}</p> : null}
+                  {order.landmark ? (
+                    <p className="text-muted-foreground">{t("orders.ui.detail.landmark", { landmark: order.landmark })}</p>
+                  ) : null}
                   <p className="text-muted-foreground">
                     {order.cityName}, {order.province}
                   </p>

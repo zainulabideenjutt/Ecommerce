@@ -342,8 +342,17 @@ export function OrderDetailView({ orderNumber }: { orderNumber: string }) {
             <address className="flex flex-col gap-0.5 text-sm not-italic">
               <span className="font-semibold">{order.customerName}</span>
               <span className="text-muted-foreground tabular-nums">{formatPkMobile(order.phone)}</span>
+              {order.alternatePhone ? (
+                <span className="text-muted-foreground tabular-nums">
+                  {t("orders.ui.detail.altPhone")} {formatPkMobile(order.alternatePhone)}
+                </span>
+              ) : null}
               {order.email ? <span className="break-all text-muted-foreground">{order.email}</span> : null}
               <span className="mt-2 whitespace-pre-line">{order.addressLine}</span>
+              {order.area ? <span className="text-muted-foreground">{order.area}</span> : null}
+              {order.landmark ? (
+                <span className="text-muted-foreground">{t("orders.ui.detail.landmark", { landmark: order.landmark })}</span>
+              ) : null}
               <span>
                 {order.cityName}, {order.province}
               </span>

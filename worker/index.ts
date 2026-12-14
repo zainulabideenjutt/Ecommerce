@@ -20,7 +20,7 @@ import { setStorage } from "@/server/storage";
 import { DoKvStorage } from "@/server/storage/do-kv";
 import { R2Storage, type R2BucketLike } from "@/server/storage/r2";
 
-const BOOT_VERSION = "20261213-prod-v1";
+const BOOT_VERSION = "20261213-prod-v2";
 const PUBLIC_CACHE_PATHS = new Set(["/api/store/config", "/api/store/cities"]);
 
 interface WorkerEnv {

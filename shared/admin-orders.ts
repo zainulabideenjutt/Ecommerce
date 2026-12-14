@@ -107,11 +107,14 @@ export interface AdminOrderDetail {
   paymentStatus: PaymentStatus;
   customerName: string;
   phone: string;
+  alternatePhone: string | null;
   email: string | null;
   cityId: number | null;
   cityName: string;
   province: string;
+  area: string | null;
   addressLine: string;
+  landmark: string | null;
   notes: string | null;
   items: AdminOrderItem[];
   subtotal: number;

@@ -109,9 +109,12 @@ export const placeOrderRequestSchema = z
     addressId: z.number().int().positive().optional().nullable(),
     customerName: z.string().trim().min(2, "Enter your full name.").max(80).optional(),
     phone: pkMobileSchema.optional(),
+    alternatePhone: z.union([pkMobileSchema, z.literal("")]).optional().nullable(),
     email: z.union([z.email("Enter a valid email address.").max(120), z.literal("")]).optional().nullable(),
     cityId: z.number().int().positive({ message: "Choose your city." }).optional(),
-    addressLine: z.string().trim().min(10, "Enter your full address (house, street, area).").max(300).optional(),
+    area: z.string().trim().max(120).optional().nullable(),
+    addressLine: z.string().trim().min(5, "Enter your street address (house, street, block).").max(300).optional(),
+    landmark: z.string().trim().max(160).optional().nullable(),
     notes: z.string().trim().max(500).optional().nullable(),
     couponCode: z.string().trim().max(64).optional().nullable(),
     paymentMethod: z.enum(["cod", "jazzcash", "easypaisa"]),
@@ -131,11 +134,18 @@ export const placeOrderRequestSchema = z
       if (!data.cityId) {
         ctx.addIssue({ code: "custom", path: ["cityId"], message: "Choose your city." });
       }
+      if (!data.area || data.area.trim().length < 2) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["area"],
+          message: "Select or enter your area / town.",
+        });
+      }
       if (!data.addressLine) {
         ctx.addIssue({
           code: "custom",
           path: ["addressLine"],
-          message: "Enter your full address (house, street, area).",
+          message: "Enter your street address (house, street, block).",
         });
       }
     }
@@ -261,10 +271,13 @@ export interface OrderDetail {
   paymentStatus: PaymentStatus;
   customerName: string;
   phone: string;
+  alternatePhone: string | null;
   email: string | null;
   cityName: string;
   province: string;
+  area: string | null;
   addressLine: string;
+  landmark: string | null;
   notes: string | null;
   items: OrderDetailItem[];
   subtotal: number;
