@@ -15,6 +15,7 @@ const csp = [
   // The pay page posts the customer to JazzCash or Easypaisa (server/payments).
   "form-action 'self' https://sandbox.jazzcash.com.pk https://payments.jazzcash.com.pk https://easypaystg.easypaisa.com.pk https://easypay.easypaisa.com.pk https://www.facebook.com",
   "frame-src 'self'",
+  "worker-src 'self'",
   "frame-ancestors 'self'",
   "object-src 'none'",
   "base-uri 'self'",

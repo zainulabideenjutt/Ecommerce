@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { notificationTemplateUpdateSchema } from "@/shared/notifications";
+import { pushSwitchSchema, pushTestRequestSchema } from "@/shared/push";
 import { whatsappConnectionSchema, whatsappSwitchSchema, whatsappTestSchema } from "@/shared/whatsapp";
 import { requireAdmin, requestIp, type AdminEnv } from "../auth/middleware";
 import { getDb } from "../db/client";
@@ -11,6 +12,7 @@ import {
   listNotificationTemplates,
   updateNotificationTemplate,
 } from "../services/notifications";
+import { getAdminPush, sendAdminTestPush, switchPush } from "../services/push";
 import {
   connectWhatsApp,
   getAdminWhatsApp,
@@ -67,4 +69,21 @@ export const adminNotificationRoutes = new Hono<AdminEnv>()
   )
   .get("/whatsapp/test/:id", requireAdmin, validate("param", idParam), (c) =>
     c.json(getTestMessage(getDb(), c.req.valid("param").id), 200),
+  )
+
+  // Native Web Push controls + live browser test.
+  .get("/push", requireAdmin, async (c) => c.json(await getAdminPush(getDb()), 200))
+  .patch("/push", requireAdmin, validate("json", pushSwitchSchema), async (c) =>
+    c.json(await switchPush(getDb(), c.get("staff"), c.req.valid("json").enabled, { ipAddress: requestIp(c) }), 200),
+  )
+  .post(
+    "/push/test",
+    requireAdmin,
+    rateLimit({ name: "push-test", limit: 10, windowMs: 10 * 60 * 1000 }),
+    validate("json", pushTestRequestSchema),
+    async (c) =>
+      c.json(
+        await sendAdminTestPush(getDb(), c.get("staff"), c.req.valid("json").endpoint, { ipAddress: requestIp(c) }),
+        200,
+      ),
   );

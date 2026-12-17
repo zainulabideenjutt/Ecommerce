@@ -5,6 +5,7 @@ import { CartSync } from "@/components/store/cart/cart-sync";
 import { CurrencyFormatSync } from "@/components/store/content/currency-format";
 import { SiteFooter } from "@/components/store/site-footer";
 import { SiteHeader } from "@/components/store/site-header";
+import { PushPrompt } from "@/components/store/push-prompt";
 import { WhatsAppButton } from "@/components/store/whatsapp-button";
 import { StoreWhatsAppProvider } from "@/components/store/whatsapp-context";
 import { getDb } from "@/server/db/client";
@@ -43,6 +44,7 @@ export default function StoreLayout({ children }: Readonly<{ children: React.Rea
       </StoreWhatsAppProvider>
       <SiteFooter config={config} categories={categories} />
       <BottomNav categorySlugs={categorySlugs(categories)} />
+      <PushPrompt />
       <WhatsAppButton whatsappUrl={config.store.whatsappUrl} greeting={config.store.whatsappGreeting} />
       <CartDrawer />
     </div>

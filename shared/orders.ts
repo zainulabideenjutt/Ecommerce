@@ -118,6 +118,7 @@ export const placeOrderRequestSchema = z
     notes: z.string().trim().max(500).optional().nullable(),
     couponCode: z.string().trim().max(64).optional().nullable(),
     paymentMethod: z.enum(["cod", "jazzcash", "easypaisa"]),
+    pushEndpoint: z.url().max(2000).nullable().optional(),
   })
   .superRefine((data, ctx) => {
     if (!data.addressId) {

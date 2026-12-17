@@ -21,6 +21,7 @@ import { authClient } from "@/client/auth-client";
 import { clearCart, reconcileCartWithQuote, useCartItems } from "@/client/cart-store";
 import { ordersApi, StoreApiError } from "@/client/orders-api";
 import { clearCheckoutAttemptKey, getCheckoutAttemptKey, saveRecentOrder } from "@/client/orders-storage";
+import { getSavedPushEndpoint, syncPushForOrder } from "@/client/push";
 import {
   clearStoredCouponCode,
   getStoredCouponCode,
@@ -419,6 +420,7 @@ export function CheckoutPage() {
       notes: values.notes.trim() === "" ? null : values.notes,
       couponCode: appliedCouponCode,
       paymentMethod,
+      pushEndpoint: getSavedPushEndpoint(),
     };
 
     const parsed = placeOrderRequestSchema.safeParse(payload);
@@ -454,6 +456,7 @@ export function CheckoutPage() {
     try {
       const result = await ordersApi.place(payload);
       saveRecentOrder({ number: result.orderNumber, token: result.token, placedAt: Date.now() });
+      void syncPushForOrder(result.orderNumber, result.token);
       clearCheckoutAttemptKey();
       clearStoredCouponCode();
       clearCart();

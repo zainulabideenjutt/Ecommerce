@@ -4,6 +4,7 @@ import {
   NOTIFICATION_CHANNELS,
   NOTIFICATION_EVENTS,
   SAMPLE_VARS,
+  STATUS_EVENT,
   notificationTemplateUpdateSchema,
   renderTemplate,
   unknownVariables,
@@ -22,13 +23,21 @@ describe("renderTemplate", () => {
     expect(renderTemplate("{{customer_name}} {{nope}}", vars)).toBe("$& {{order_number}} {{nope}}");
   });
 
-  it("every default template uses only known variables and renders fully", () => {
+  it("every default template uses only known variables and renders fully across all 7 events and 3 channels", () => {
+    expect(NOTIFICATION_EVENTS).toHaveLength(7);
+    expect(NOTIFICATION_CHANNELS).toEqual(["whatsapp", "email", "push"]);
+    expect(STATUS_EVENT.packed).toBe("order_packed");
+    expect(STATUS_EVENT.cancelled).toBe("order_cancelled");
+
     for (const event of NOTIFICATION_EVENTS) {
       for (const channel of NOTIFICATION_CHANNELS) {
         const t = DEFAULT_TEMPLATES[event][channel];
         expect(unknownVariables(t.subject + t.body), `${event}:${channel}`).toEqual([]);
         expect(renderTemplate(t.body, SAMPLE_VARS)).not.toContain("{{");
-        if (channel === "email") expect(t.subject.length).toBeGreaterThan(0);
+        if (channel === "email" || channel === "push") {
+          expect(t.subject.length, `${event}:${channel} subject`).toBeGreaterThan(0);
+          expect(renderTemplate(t.subject, SAMPLE_VARS)).not.toContain("{{");
+        }
       }
     }
   });

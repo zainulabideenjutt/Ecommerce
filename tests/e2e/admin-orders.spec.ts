@@ -106,6 +106,7 @@ async function placeOrder(request: APIRequestContext, f: Fixture, phone: string,
     phone,
     email: "",
     cityId,
+    area: "Model Town",
     addressLine: "House 12, Street 4, Model Town",
     paymentMethod: "cod",
   });
@@ -169,6 +170,10 @@ test("staff confirms a pending order via WhatsApp and moves it to delivered (FR-
     ["Mark as Delivered", "Delivered"],
   ] as const) {
     await visible(page, button).click();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: button, exact: true }).click();
+    await expect(dialog).toBeHidden();
     await expect(status).toHaveText(label);
   }
   await expect(page.getByRole("button", { name: /^Mark as / })).toHaveCount(0);
@@ -281,6 +286,87 @@ test("staff blacklists a phone from the order and adds another number; staff can
     expect(errors).toEqual([]);
   } finally {
     for (const p of [phone, other]) await admin.delete(`/api/admin/blacklist/${encodeURIComponent(p)}`, { headers: MUTATION_HEADERS });
+    await page.context().close();
+    await admin.dispose();
+  }
+});
+
+test("mobile order cards confirm status transitions and lay out Mark as buttons without overlap", async ({ browser, playwright }, testInfo) => {
+  test.skip((testInfo.project.use.viewport?.width ?? 0) >= 1024, "Mobile order cards render below lg");
+  test.setTimeout(120_000);
+  const admin = await playwright.request.newContext({ baseURL: testInfo.project.use.baseURL, storageState: ADMIN_STATE });
+  await ensureStaff(admin);
+  const f = await seedProduct(admin, testInfo, 10);
+  const phone = randomPhone();
+  const number = await placeOrder(admin, f, phone, 1);
+  const id = await orderId(admin, number);
+  await post(admin, `/api/admin/orders/${id}/confirm`, { via: "call" });
+
+  const page = await staffPage(browser, testInfo);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  try {
+    await page.goto(`/admin/orders?q=${phone}`);
+    await page.waitForLoadState("networkidle");
+    const card = page.getByTestId(`order-card-${number}`);
+    await expect(card).toBeVisible();
+    await expect(card).toContainText("Confirmed");
+
+    const assertCleanActionLayout = async (buttonName: string) => {
+      const actionBtn = card.getByRole("button", { name: buttonName, exact: true });
+      const viewLink = card.getByRole("link", { name: "View", exact: true });
+      await expect(actionBtn).toBeVisible();
+      await expect(viewLink).toBeVisible();
+      const cardBox = await card.boundingBox();
+      const btnBox = await actionBtn.boundingBox();
+      const viewBox = await viewLink.boundingBox();
+      expect(cardBox).not.toBeNull();
+      expect(btnBox).not.toBeNull();
+      expect(viewBox).not.toBeNull();
+      expect(btnBox!.height).toBeGreaterThanOrEqual(44);
+      expect(btnBox!.x).toBeGreaterThanOrEqual(cardBox!.x - 1);
+      expect(btnBox!.x + btnBox!.width).toBeLessThanOrEqual(cardBox!.x + cardBox!.width + 1);
+      const separated =
+        btnBox!.x + btnBox!.width <= viewBox!.x + 1 ||
+        viewBox!.x + viewBox!.width <= btnBox!.x + 1 ||
+        btnBox!.y + btnBox!.height <= viewBox!.y + 1 ||
+        viewBox!.y + viewBox!.height <= btnBox!.y + 1;
+      expect(separated).toBe(true);
+      expect(await page.evaluate(noOverflow)).toBe(0);
+    };
+
+    // Confirmed: Cancel in dialog must leave order as Confirmed.
+    await assertCleanActionLayout("Mark as Packed");
+    await card.getByRole("button", { name: "Mark as Packed", exact: true }).click();
+    const cancelDialog = page.getByRole("alertdialog");
+    await expect(cancelDialog).toBeVisible();
+    await expect(cancelDialog).toContainText(`#${number}`);
+    await cancelDialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(cancelDialog).toBeHidden();
+    await expect(card).toContainText("Confirmed");
+
+    for (const [buttonName, expectedStatus, nextButton] of [
+      ["Mark as Packed", "Packed", "Mark as Shipped"],
+      ["Mark as Shipped", "Shipped", "Mark as Delivered"],
+      ["Mark as Delivered", "Delivered", null],
+    ] as const) {
+      await assertCleanActionLayout(buttonName);
+      await card.getByRole("button", { name: buttonName, exact: true }).click();
+      const dialog = page.getByRole("alertdialog");
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole("button", { name: buttonName, exact: true }).click();
+      await expect(dialog).toBeHidden();
+      await expect(card).toContainText(expectedStatus);
+      if (nextButton) {
+        await expect(card.getByRole("button", { name: nextButton, exact: true })).toBeVisible();
+      }
+    }
+
+    await expect(card.getByRole("button", { name: /^Mark as / })).toHaveCount(0);
+    await expect(card.getByRole("link", { name: "View", exact: true })).toBeVisible();
+    expect(await page.evaluate(noOverflow)).toBe(0);
+    expect(errors).toEqual([]);
+  } finally {
     await page.context().close();
     await admin.dispose();
   }

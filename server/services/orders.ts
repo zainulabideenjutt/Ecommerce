@@ -48,6 +48,7 @@ import { AppError, conflict, notFound } from "../lib/errors";
 import { logActivity } from "./activity-log";
 import { removeCartVariants } from "./customer-cart";
 import { notifyOrderStatus } from "./notifications";
+import { linkEndpointToOrder } from "./push";
 import { getGateway } from "../payments";
 import { getQueue } from "../queue";
 import { UNPAID_ORDER_TTL_MS } from "@/shared/payments";
@@ -471,6 +472,9 @@ export function placeOrder(db: DB, input: PlaceOrderRequest, meta: OrderRequestM
       .run();
     // The ordered lines leave the saved cart even if the browser never comes back (FR-5.1).
     if (meta.userId) removeCartVariants(tx, meta.userId, quote.lines.map((l) => l.variantId));
+    if (input.pushEndpoint) {
+      linkEndpointToOrder(tx, input.pushEndpoint, order.id, order.phone, meta.userId, now);
+    }
     notifyOrderStatus(tx, order, "pending_confirmation");
     // D1: an online order still unpaid after 60 minutes is cancelled and its stock released.
     if (order.paymentMethod !== "cod") {

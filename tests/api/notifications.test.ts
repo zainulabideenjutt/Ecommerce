@@ -126,7 +126,7 @@ describe("which status changes send", () => {
 
     const steps: Array<[OrderStatus, string | null]> = [
       ["confirmed", "order_confirmed"],
-      ["packed", null],
+      ["packed", "order_packed"],
       ["shipped", "order_shipped"],
       ["delivered", "order_delivered"],
       ["returned", null],
@@ -151,10 +151,15 @@ describe("which status changes send", () => {
     expect(all.every((p) => p.to === "+923001234567")).toBe(true);
   });
 
-  it("a cancelled order sends nothing more", async () => {
+  it("a cancelled order queues order_cancelled", async () => {
     const o = await placeOrder();
     move(o.id, "cancelled");
-    expect(notifyJobs().map((p) => p.event)).toEqual(["order_received", "order_received"]);
+    expect(notifyJobs().map((p) => p.event)).toEqual([
+      "order_received",
+      "order_received",
+      "order_cancelled",
+      "order_cancelled",
+    ]);
   });
 
   it("an invalid transition queues nothing", async () => {
@@ -261,7 +266,7 @@ describe("sending and retries", () => {
 });
 
 describe("/api/admin/notification-templates", () => {
-  it("lists all 10 templates in event order, admin only", async () => {
+  it("lists all 21 templates in event order, admin only", async () => {
     const res = await expectJson<{ templates: NotificationTemplateDTO[] }>(
       await app.request("/api/admin/notification-templates", authed(adminCookie)),
       200,
@@ -269,14 +274,25 @@ describe("/api/admin/notification-templates", () => {
     expect(res.templates.map((t) => `${t.event}:${t.channel}`)).toEqual([
       "order_received:whatsapp",
       "order_received:email",
+      "order_received:push",
       "order_confirmed:whatsapp",
       "order_confirmed:email",
+      "order_confirmed:push",
+      "order_packed:whatsapp",
+      "order_packed:email",
+      "order_packed:push",
       "order_shipped:whatsapp",
       "order_shipped:email",
+      "order_shipped:push",
       "order_delivered:whatsapp",
       "order_delivered:email",
+      "order_delivered:push",
+      "order_cancelled:whatsapp",
+      "order_cancelled:email",
+      "order_cancelled:push",
       "refund_processed:whatsapp",
       "refund_processed:email",
+      "refund_processed:push",
     ]);
 
     await createUser("staff");

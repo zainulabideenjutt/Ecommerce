@@ -28,7 +28,7 @@ export default defineConfig({
       APP_URL: bindings.text("https://totbay.com"),
       BETTER_AUTH_URL: bindings.text("https://totbay.com"),
       CLIENT_IP_HEADER: bindings.text("cf-connecting-ip"),
-      MAIL_FROM: bindings.text("TotBay <onboarding@resend.dev>"),
+      MAIL_FROM: bindings.text("TotBay <info@totbay.com>"),
     },
     exports: {
       StoreDO: exports.durableObject({

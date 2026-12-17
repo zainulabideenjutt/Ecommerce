@@ -7,21 +7,25 @@ import type { OrderStatus } from "./orders";
 export const NOTIFICATION_EVENTS = [
   "order_received",
   "order_confirmed",
+  "order_packed",
   "order_shipped",
   "order_delivered",
+  "order_cancelled",
   "refund_processed",
 ] as const;
 export type NotificationEvent = (typeof NOTIFICATION_EVENTS)[number];
 
-export const NOTIFICATION_CHANNELS = ["whatsapp", "email"] as const;
+export const NOTIFICATION_CHANNELS = ["whatsapp", "email", "push"] as const;
 export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
 
-/** The order status that sends each event. Other statuses (packed, cancelled, returned) send nothing. */
+/** The order status that sends each event. Other statuses (returned) send nothing. */
 export const STATUS_EVENT: Partial<Record<OrderStatus, NotificationEvent>> = {
   pending_confirmation: "order_received",
   confirmed: "order_confirmed",
+  packed: "order_packed",
   shipped: "order_shipped",
   delivered: "order_delivered",
+  cancelled: "order_cancelled",
   refunded: "refund_processed",
 };
 
@@ -80,6 +84,10 @@ export const DEFAULT_TEMPLATES: Record<NotificationEvent, Record<NotificationCha
       subject: "We've received your order #{{order_number}}",
       body: "Hi {{customer_name}},\n\nThank you for shopping with {{store_name}}. We've received your order #{{order_number}} for {{order_total}}.\n\nOur team will call or WhatsApp you to confirm it before we send it.\n\nView your order: {{order_url}}\n\n{{store_name}}",
     },
+    push: {
+      subject: "Order #{{order_number}} received",
+      body: "Thanks {{customer_name}}! We received your order ({{order_total}}). Tap to track it.",
+    },
   },
   order_confirmed: {
     whatsapp: {
@@ -89,6 +97,24 @@ export const DEFAULT_TEMPLATES: Record<NotificationEvent, Record<NotificationCha
     email: {
       subject: "Your order #{{order_number}} is confirmed",
       body: "Hi {{customer_name}},\n\nYour order #{{order_number}} ({{order_total}}) is confirmed. We're packing it now and will tell you when it ships.\n\nView your order: {{order_url}}\n\n{{store_name}}",
+    },
+    push: {
+      subject: "Order #{{order_number}} confirmed",
+      body: "Great news {{customer_name}}! Your order #{{order_number}} is confirmed and being prepared.",
+    },
+  },
+  order_packed: {
+    whatsapp: {
+      subject: "",
+      body: "Hi {{customer_name}}, your order #{{order_number}} is packed and ready for dispatch. We'll notify you once it ships. – {{store_name}}",
+    },
+    email: {
+      subject: "Your order #{{order_number}} is packed",
+      body: "Hi {{customer_name}},\n\nGood news — your order #{{order_number}} has been packed and is ready to be handed over to our courier.\n\nTrack your order: {{order_url}}\n\n{{store_name}}",
+    },
+    push: {
+      subject: "Order #{{order_number}} packed",
+      body: "Your order #{{order_number}} is packed and ready for dispatch.",
     },
   },
   order_shipped: {
@@ -100,6 +126,10 @@ export const DEFAULT_TEMPLATES: Record<NotificationEvent, Record<NotificationCha
       subject: "Your order #{{order_number}} has shipped",
       body: "Hi {{customer_name}},\n\nYour order #{{order_number}} is on its way. You can open the parcel and check it before you pay the rider.\n\nTrack your order: {{order_url}}\n\n{{store_name}}",
     },
+    push: {
+      subject: "Order #{{order_number}} shipped",
+      body: "Your order #{{order_number}} is on its way! Tap to track delivery.",
+    },
   },
   order_delivered: {
     whatsapp: {
@@ -109,6 +139,24 @@ export const DEFAULT_TEMPLATES: Record<NotificationEvent, Record<NotificationCha
     email: {
       subject: "Your order #{{order_number}} was delivered",
       body: "Hi {{customer_name}},\n\nYour order #{{order_number}} has been delivered. We hope you love it.\n\nNeed a different size? Reply on WhatsApp within 7 days.\n\n{{store_name}}",
+    },
+    push: {
+      subject: "Order #{{order_number}} delivered",
+      body: "Your order #{{order_number}} has been delivered. Thank you for shopping with {{store_name}}!",
+    },
+  },
+  order_cancelled: {
+    whatsapp: {
+      subject: "",
+      body: "Hi {{customer_name}}, your order #{{order_number}} has been cancelled. Reply here if you need any help. – {{store_name}}",
+    },
+    email: {
+      subject: "Your order #{{order_number}} was cancelled",
+      body: "Hi {{customer_name}},\n\nYour order #{{order_number}} has been cancelled. If you already paid online, our team will process your refund shortly.\n\nView your order: {{order_url}}\n\n{{store_name}}",
+    },
+    push: {
+      subject: "Order #{{order_number}} cancelled",
+      body: "Your order #{{order_number}} has been cancelled. Tap to view details.",
     },
   },
   refund_processed: {
@@ -120,6 +168,10 @@ export const DEFAULT_TEMPLATES: Record<NotificationEvent, Record<NotificationCha
       subject: "Refund processed for order #{{order_number}}",
       body: "Hi {{customer_name}},\n\nThe refund for your order #{{order_number}} has been processed.\n\nView your order: {{order_url}}\n\n{{store_name}}",
     },
+    push: {
+      subject: "Refund processed — #{{order_number}}",
+      body: "Your refund for order #{{order_number}} has been processed. Tap to view details.",
+    },
   },
 };
 
@@ -127,7 +179,7 @@ export interface NotificationTemplateDTO {
   id: number;
   event: NotificationEvent;
   channel: NotificationChannel;
-  /** Email only; empty for WhatsApp. */
+  /** Email subject or push title; empty for WhatsApp. */
   subject: string;
   body: string;
   isActive: boolean;

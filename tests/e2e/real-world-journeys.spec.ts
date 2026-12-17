@@ -281,6 +281,10 @@ test.describe("Tier 4: Real-World Pakistani Shopper & Admin Journeys (375 / 768 
 
       for (const label of ["Mark as Packed", "Mark as Shipped", "Mark as Delivered"]) {
         await adminPage.getByRole("button", { name: label }).click();
+        const statusDialog = adminPage.getByRole("alertdialog");
+        await expect(statusDialog).toBeVisible();
+        await statusDialog.getByRole("button", { name: label, exact: true }).click();
+        await expect(statusDialog).toBeHidden();
       }
 
       await adminPage.goto(`/admin/customers/${userId}`);

@@ -44,11 +44,13 @@ export function NotificationTemplateForm({
   const router = useRouter();
   const errors = useFormErrors();
   const isEmail = template.channel === "email";
+  const isPush = template.channel === "push";
+  const hasSubject = isEmail || isPush;
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const subjectRef = useRef<HTMLInputElement>(null);
   const lastFocused = useRef<"subject" | "body">("body");
 
-  const toInput = (v: Values) => (isEmail ? v : { isActive: v.isActive, body: v.body });
+  const toInput = (v: Values) => (hasSubject ? v : { isActive: v.isActive, body: v.body });
   const form = useForm({
     defaultValues: { isActive: template.isActive, subject: template.subject, body: template.body } satisfies Values as Values,
     validators: {
@@ -71,7 +73,7 @@ export function NotificationTemplateForm({
 
   function insertVariable(name: string) {
     const token = `{{${name}}}`;
-    const target = lastFocused.current === "subject" && isEmail ? "subject" : "body";
+    const target = lastFocused.current === "subject" && hasSubject ? "subject" : "body";
     const el = target === "subject" ? subjectRef.current : bodyRef.current;
     const current = form.getFieldValue(target);
     const start = el?.selectionStart ?? current.length;
@@ -86,7 +88,7 @@ export function NotificationTemplateForm({
   function resetToDefault() {
     const d = DEFAULT_TEMPLATES[template.event][template.channel];
     form.setFieldValue("body", d.body);
-    if (isEmail) form.setFieldValue("subject", d.subject);
+    if (hasSubject) form.setFieldValue("subject", d.subject);
     errors.reset();
     toast(t("notifications.ui.resetDone"));
   }
@@ -120,13 +122,13 @@ export function NotificationTemplateForm({
           )}
         </form.Field>
 
-        {isEmail ? (
+        {hasSubject ? (
           <form.Field name="subject">
             {(field) => (
               <FormField
                 id="template-subject"
-                label={t("notifications.ui.subject")}
-                hint={t("notifications.ui.subjectHint")}
+                label={t(isPush ? "notifications.ui.pushTitle" : "notifications.ui.subject")}
+                hint={t(isPush ? "notifications.ui.pushTitleHint" : "notifications.ui.subjectHint")}
                 errors={errors.errorsFor("subject", field.state.meta.errors)}
               >
                 <Input
@@ -226,40 +228,61 @@ export function NotificationTemplateForm({
           </div>
 
           <div className={cn("flex flex-col gap-4 bg-surface p-4 sm:p-6", !values.isActive && "opacity-60")}>
-            <div className="flex flex-col gap-1.5 rounded-lg border bg-card p-3.5 text-xs">
-              {isEmail ? (
-                <div className="flex items-center justify-between gap-2 text-muted-foreground">
-                  <span className="min-w-0 truncate">
-                    <strong className="text-foreground">{t("notifications.ui.from")}</strong> {from}
-                  </span>
-                  <span className="shrink-0">{t("notifications.ui.justNow")}</span>
+            {isPush ? (
+              <div className="flex items-start gap-3 rounded-xl border bg-card p-4 shadow-card">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/icon.svg" alt="" width={36} height={36} className="size-9 shrink-0 rounded-lg" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-medium text-muted-foreground">{sampleVars.store_name} · totbay.com</span>
+                    <span className="shrink-0 text-[11px] text-muted-foreground">{t("notifications.ui.justNow")}</span>
+                  </div>
+                  <p data-testid="preview-subject" className="mt-1 text-sm font-semibold text-foreground">
+                    {previewSubject}
+                  </p>
+                  <p data-testid="preview-body" className="mt-0.5 text-xs leading-relaxed text-muted-foreground break-words">
+                    {previewBody}
+                  </p>
                 </div>
-              ) : null}
-              <div className="flex items-center justify-between gap-2 text-muted-foreground">
-                <span className="min-w-0 truncate">
-                  <strong className="text-foreground">{t("notifications.ui.to")}</strong>{" "}
-                  {isEmail ? "ayesha.khan@example.com" : "+92 300 1234567"}
-                </span>
-                {!isEmail ? <span className="shrink-0">{t("notifications.ui.justNow")}</span> : null}
               </div>
-              {isEmail ? (
-                <p data-testid="preview-subject" className="border-t pt-2 text-sm font-semibold text-foreground">
-                  {t("notifications.ui.subjectLine")} {previewSubject}
-                </p>
-              ) : null}
-            </div>
-
-            <div className="flex flex-col gap-4 rounded-lg border bg-card p-5 text-xs leading-relaxed sm:p-6">
-              {isEmail ? (
-                <div className="flex items-center justify-between border-b pb-3">
-                  <Wordmark name={sampleVars.store_name} className="text-sm" />
-                  <span className="font-medium text-brand">Pakistan</span>
+            ) : (
+              <>
+                <div className="flex flex-col gap-1.5 rounded-lg border bg-card p-3.5 text-xs">
+                  {isEmail ? (
+                    <div className="flex items-center justify-between gap-2 text-muted-foreground">
+                      <span className="min-w-0 truncate">
+                        <strong className="text-foreground">{t("notifications.ui.from")}</strong> {from}
+                      </span>
+                      <span className="shrink-0">{t("notifications.ui.justNow")}</span>
+                    </div>
+                  ) : null}
+                  <div className="flex items-center justify-between gap-2 text-muted-foreground">
+                    <span className="min-w-0 truncate">
+                      <strong className="text-foreground">{t("notifications.ui.to")}</strong>{" "}
+                      {isEmail ? "ayesha.khan@example.com" : "+92 300 1234567"}
+                    </span>
+                    {!isEmail ? <span className="shrink-0">{t("notifications.ui.justNow")}</span> : null}
+                  </div>
+                  {isEmail ? (
+                    <p data-testid="preview-subject" className="border-t pt-2 text-sm font-semibold text-foreground">
+                      {t("notifications.ui.subjectLine")} {previewSubject}
+                    </p>
+                  ) : null}
                 </div>
-              ) : null}
-              <p data-testid="preview-body" className="break-words whitespace-pre-line">
-                {previewBody}
-              </p>
-            </div>
+
+                <div className="flex flex-col gap-4 rounded-lg border bg-card p-5 text-xs leading-relaxed sm:p-6">
+                  {isEmail ? (
+                    <div className="flex items-center justify-between border-b pb-3">
+                      <Wordmark name={sampleVars.store_name} className="text-sm" />
+                      <span className="font-medium text-brand">Pakistan</span>
+                    </div>
+                  ) : null}
+                  <p data-testid="preview-body" className="break-words whitespace-pre-line">
+                    {previewBody}
+                  </p>
+                </div>
+              </>
+            )}
             {!values.isActive ? <p className="text-xs text-muted-foreground">{t("notifications.ui.offNote")}</p> : null}
           </div>
 

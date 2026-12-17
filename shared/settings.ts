@@ -72,6 +72,9 @@ export const settingDefinitions = {
   "inventory.low_stock_threshold": { schema: z.number().int().min(0).max(10000), default: 5 },
   "inventory.allow_backorders": { schema: z.boolean(), default: false },
   "inventory.backorder_threshold": { schema: z.number().int().min(0).max(10000), default: 10 },
+  // Browser Web Push (RFC 8291/8292). Private JWK is stored separately with isSecret = true.
+  "push.enabled": { schema: z.boolean(), default: true },
+  "push.vapid_public_key": { schema: z.string().nullable(), default: null },
 } as const satisfies Record<string, { schema: z.ZodType; default: unknown }>;
 
 export type SettingKey = keyof typeof settingDefinitions;

@@ -24,6 +24,7 @@ import {
   StorePageShell,
   SummaryRow,
 } from "@/components/store/orders/order-parts";
+import { OrderPushCard } from "@/components/store/orders/order-push-card";
 import { cancelOrder, fetchOrderDetail } from "@/components/store/orders/orders-client";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -240,6 +241,12 @@ export function OrderDetailView({ orderNumber }: { orderNumber: string }) {
             : t("orders.ui.detail.refundDue", { amount: formatPKR(order.grandTotal) })}
         </p>
       ) : null}
+
+      <OrderPushCard
+        orderNumber={order.orderNumber}
+        token={token}
+        active={!["delivered", "cancelled", "refunded", "returned"].includes(order.status)}
+      />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8">
         <div className="flex min-w-0 flex-col gap-6 lg:col-span-8">

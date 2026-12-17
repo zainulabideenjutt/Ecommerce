@@ -1,5 +1,6 @@
 "use client";
 
+import Bell from "lucide-react/icons/bell";
 import ChevronRight from "lucide-react/icons/chevron-right";
 import Mail from "lucide-react/icons/mail";
 import MessageCircle from "lucide-react/icons/message-circle";
@@ -60,7 +61,8 @@ export function NotificationTemplateList({ templates }: { templates: Notificatio
               <div className="divide-y">
                 {eventRows.map((row) => {
                   const names = { event: eventLabel(row.event), channel: channelLabel(row.channel) };
-                  const Icon = row.channel === "whatsapp" ? MessageCircle : Mail;
+                  const Icon = row.channel === "whatsapp" ? MessageCircle : row.channel === "push" ? Bell : Mail;
+                  const hasSubject = row.channel === "email" || row.channel === "push";
                   return (
                     <div
                       key={row.id}
@@ -72,14 +74,16 @@ export function NotificationTemplateList({ templates }: { templates: Notificatio
                           aria-hidden
                           className={cn(
                             "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg",
-                            row.channel === "whatsapp" ? "bg-brand-soft text-brand" : "bg-surface-mid text-muted-foreground",
+                            row.channel === "whatsapp" || row.channel === "push"
+                              ? "bg-brand-soft text-brand"
+                              : "bg-surface-mid text-muted-foreground",
                           )}
                         >
                           <Icon className="size-[18px]" />
                         </span>
                         <div className={cn("min-w-0 flex-1", !row.isActive && "opacity-60")}>
                           <span className="block text-xs font-semibold">{channelLabel(row.channel)}</span>
-                          {row.channel === "email" ? (
+                          {hasSubject ? (
                             <>
                               <p className="mt-0.5 truncate text-sm font-medium">
                                 <VariableText text={row.subject} />

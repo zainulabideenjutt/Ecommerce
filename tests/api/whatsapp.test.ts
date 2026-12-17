@@ -197,8 +197,10 @@ describe("message templates", () => {
       ["otp", "in_review"],
       ["order_received", "in_review"],
       ["order_confirmed", "in_review"],
+      ["order_packed", "in_review"],
       ["order_shipped", "in_review"],
       ["order_delivered", "in_review"],
+      ["order_cancelled", "in_review"],
       ["refund_processed", "in_review"],
     ]);
 
@@ -230,7 +232,7 @@ describe("message templates", () => {
 
     // Pressing the button again creates nothing twice.
     await call("POST", "/whatsapp/templates");
-    expect(templates).toHaveLength(6);
+    expect(templates).toHaveLength(8);
   });
 
   it("looks again later until nothing is in review", async () => {
@@ -259,19 +261,19 @@ describe("message templates", () => {
     await edit("Order {{order_number}} is ready for {{customer_name}}");
     expect(row(await call("GET", "/whatsapp"), "order_confirmed").problem).toContain("ends with a variable");
     await call("POST", "/whatsapp/templates");
-    expect(templates).toHaveLength(6);
+    expect(templates).toHaveLength(8);
 
     await edit("Order {{order_number}} is confirmed. Thank you!");
     expect(row(await call("GET", "/whatsapp"), "order_confirmed")).toMatchObject({ changed: true, problem: null });
     expect(row(await call("POST", "/whatsapp/templates"), "order_confirmed")).toMatchObject({ changed: false, status: "in_review" });
-    expect(templates).toHaveLength(7);
+    expect(templates).toHaveLength(9);
   });
 
   it("skips a message that is switched off", async () => {
     await connect();
     getDb().update(notificationTemplates).set({ isActive: false }).where(eq(notificationTemplates.event, "refund_processed")).run();
     expect(row(await call("POST", "/whatsapp/templates"), "refund_processed")).toMatchObject({ status: "off", sending: false });
-    expect(templates).toHaveLength(5);
+    expect(templates).toHaveLength(7);
   });
 
   it("another WhatsApp account starts again, switched off", async () => {
@@ -359,7 +361,7 @@ describe("sending", () => {
     await goLive();
     updateStoreSettings(getDb(), makeActor(getDb()), { name: "ZW Sports" });
     await work();
-    expect(templates.filter((item) => JSON.stringify(item.definition).includes("ZW Sports"))).toHaveLength(5);
+    expect(templates.filter((item) => JSON.stringify(item.definition).includes("ZW Sports"))).toHaveLength(7);
   });
 
   it("gives up at once on an error that trying again can't fix, and shows it to the admin", async () => {

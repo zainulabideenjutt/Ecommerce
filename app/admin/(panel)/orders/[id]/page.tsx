@@ -186,7 +186,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
                     <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                       {t("adminOrders.ui.detail.progression")}
                     </p>
-                    <StatusButtons orderId={order.id} targets={caps.nextStatuses} />
+                    <StatusButtons orderId={order.id} orderNumber={order.orderNumber} targets={caps.nextStatuses} />
                   </div>
                 ) : null}
               </CardContent>

@@ -17,6 +17,7 @@ export function generateMetadata(): Metadata {
     title: { default: s["store.name"], template: `%s | ${s["store.name"]}` },
     description: s["store.tagline"] || undefined,
     applicationName: s["store.name"],
+    manifest: "/manifest.webmanifest",
   };
 }
 

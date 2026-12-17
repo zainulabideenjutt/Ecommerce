@@ -2,9 +2,10 @@ import type { NotificationEvent } from "@/shared/notifications";
 import { getDb } from "../db/client";
 import { env } from "../lib/env";
 import { ResendEmailProvider } from "../notify/resend";
+import { sendPushToSubscription } from "./push";
 import { cloudWhatsAppProvider } from "./whatsapp-settings";
 
-// D7: Store notifications are strictly WhatsApp + Email (no SMS).
+// D7: Store notifications are WhatsApp + Email (no SMS), plus optional Browser Push opt-in alerts.
 // Swappable providers allow local dev/testing without paid external gateways.
 
 export interface WhatsAppMessage {
@@ -115,7 +116,7 @@ export function clearDevResetTokens(): void {
   devResetTokens.clear();
 }
 
-export type NotifyChannel = "whatsapp" | "email";
+export type NotifyChannel = "whatsapp" | "email" | "push";
 
 /** Account messages (OTP, password reset) plus the order events in shared/notifications.ts. */
 export type NotifyEvent = "otp" | "password_reset_otp" | "password_reset" | "email_changed" | "test" | NotificationEvent;
@@ -129,6 +130,8 @@ export interface NotifySendPayload {
   html?: string;
   template?: string;
   params?: Record<string, string>;
+  subscriptionId?: number;
+  url?: string;
 }
 
 export async function processNotifySendJob(payload: NotifySendPayload): Promise<void> {
@@ -138,6 +141,16 @@ export async function processNotifySendJob(payload: NotifySendPayload): Promise<
       body: payload.body,
       template: payload.template,
       params: payload.params,
+    });
+    return;
+  }
+  if (payload.channel === "push") {
+    if (!payload.subscriptionId) return;
+    await sendPushToSubscription(getDb(), payload.subscriptionId, {
+      title: payload.subject ?? "TotBay",
+      body: payload.body,
+      url: payload.url ?? "/",
+      tag: payload.event,
     });
     return;
   }

@@ -19,6 +19,7 @@ import {
   paymentStatusLabel,
   SummaryRow,
 } from "@/components/store/orders/order-parts";
+import { OrderPushCard } from "@/components/store/orders/order-push-card";
 import { fetchOrderDetail } from "@/components/store/orders/orders-client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -141,6 +142,8 @@ export function OrderReceived({ orderNumber }: { orderNumber: string }) {
             </p>
           </div>
         </section>
+
+        <OrderPushCard orderNumber={orderNumber} />
 
         {/* 2. 4-Step Order Progress Tracker */}
         <section className="rounded-xl bg-card p-5 shadow-card sm:p-8">

@@ -308,8 +308,8 @@ export function OrderList({
             );
           }
 
-          const action = "h-12 w-full rounded-xl px-2 text-sm font-semibold";
-          const plain = `${action} bg-surface-mid text-foreground hover:bg-surface-high`;
+          const action = "h-11 rounded-xl px-3 text-sm font-semibold";
+          const plain = `${action} w-full bg-surface-mid text-foreground hover:bg-surface-high`;
           const canFulfil = o.status === "confirmed" || o.status === "packed";
           const next = getOrderDetailCapabilities(o).nextStatuses.slice(0, 1);
           return (
@@ -371,31 +371,68 @@ export function OrderList({
                   <ConfirmOrderButton
                     orderId={o.id}
                     orderNumber={o.orderNumber}
-                    className={`${action} bg-brand text-primary-foreground hover:bg-brand/90`}
+                    className="h-11 w-full rounded-xl px-2 text-sm font-semibold bg-brand text-brand-foreground hover:bg-brand/90"
                   />
                 </div>
-              ) : (
-                <div className="grid auto-cols-fr grid-flow-col gap-2">
-                  {canFulfil ? (
-                    // Courier booking arrives with the courier phase (FR-A3.3).
-                    <Button type="button" variant="ghost" disabled title={STAGE3_COURIER_UNAVAILABLE_REASON} className={plain}>
+              ) : next.length > 0 && canFulfil ? (
+                <div className="flex flex-col gap-2">
+                  <StatusButtons
+                    orderId={o.id}
+                    orderNumber={o.orderNumber}
+                    targets={next}
+                    variant="default"
+                    chevron={false}
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    {/* Courier booking arrives with the courier phase (FR-A3.3). */}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      disabled
+                      title={STAGE3_COURIER_UNAVAILABLE_REASON}
+                      className={`${action} w-full bg-surface-mid font-medium text-muted-foreground`}
+                    >
                       {t("adminOrders.ui.select.book")}
                     </Button>
-                  ) : null}
-                  {next.length ? (
-                    <div className="flex">
-                      <StatusButtons
-                        orderId={o.id}
-                        targets={next}
-                        chevron={false}
-                        className={`${action} justify-center bg-primary-soft text-primary-foreground hover:bg-primary-soft/90 hover:text-primary-foreground lg:h-12`}
-                      />
-                    </div>
-                  ) : null}
+                    <Button variant="ghost" asChild className={plain}>
+                      <Link href={`/admin/orders/${o.id}`}>View</Link>
+                    </Button>
+                  </div>
+                </div>
+              ) : next.length > 0 ? (
+                <div className="flex items-center gap-2">
+                  <div className="min-w-0 flex-1">
+                    <StatusButtons
+                      orderId={o.id}
+                      orderNumber={o.orderNumber}
+                      targets={next}
+                      variant="default"
+                      chevron={false}
+                    />
+                  </div>
+                  <Button variant="ghost" asChild className={`${action} shrink-0 bg-surface-mid px-5 text-foreground hover:bg-surface-high`}>
+                    <Link href={`/admin/orders/${o.id}`}>View</Link>
+                  </Button>
+                </div>
+              ) : canFulfil ? (
+                <div className="grid grid-cols-2 gap-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled
+                    title={STAGE3_COURIER_UNAVAILABLE_REASON}
+                    className={`${action} w-full bg-surface-mid font-medium text-muted-foreground`}
+                  >
+                    {t("adminOrders.ui.select.book")}
+                  </Button>
                   <Button variant="ghost" asChild className={plain}>
                     <Link href={`/admin/orders/${o.id}`}>View</Link>
                   </Button>
                 </div>
+              ) : (
+                <Button variant="ghost" asChild className={plain}>
+                  <Link href={`/admin/orders/${o.id}`}>View</Link>
+                </Button>
               )}
             </li>
           );

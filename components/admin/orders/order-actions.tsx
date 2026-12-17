@@ -3,7 +3,10 @@
 import Ban from "lucide-react/icons/ban";
 import Check from "lucide-react/icons/check";
 import ChevronRight from "lucide-react/icons/chevron-right";
+import Package from "lucide-react/icons/package";
+import PackageCheck from "lucide-react/icons/package-check";
 import ShieldX from "lucide-react/icons/shield-x";
+import Truck from "lucide-react/icons/truck";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -140,50 +143,88 @@ const statusActionKeys: Record<AdminStatusTarget, MessageKey> = {
   delivered: "adminOrders.ui.status.markDelivered",
 };
 
-/** Manual Stage 1 moves: packed → shipped → delivered (only the ones the server allows now). */
+const statusIcons = {
+  packed: Package,
+  shipped: Truck,
+  delivered: PackageCheck,
+} satisfies Record<AdminStatusTarget, typeof Package>;
+
+const statusConfirmTitleKeys: Record<AdminStatusTarget, MessageKey> = {
+  packed: "adminOrders.ui.status.confirmTitle.packed",
+  shipped: "adminOrders.ui.status.confirmTitle.shipped",
+  delivered: "adminOrders.ui.status.confirmTitle.delivered",
+};
+
+const statusConfirmDescriptionKeys: Record<AdminStatusTarget, MessageKey> = {
+  packed: "adminOrders.ui.status.confirmDescription.packed",
+  shipped: "adminOrders.ui.status.confirmDescription.shipped",
+  delivered: "adminOrders.ui.status.confirmDescription.delivered",
+};
+
+/** Manual Stage 1 moves: packed → shipped → delivered, each gated by a confirmation dialog. */
 export function StatusButtons({
   orderId,
+  orderNumber,
   targets,
   className,
+  variant = "ghost",
   chevron = true,
 }: {
   orderId: number;
+  orderNumber: string;
   targets: AdminStatusTarget[];
   className?: string;
+  variant?: "ghost" | "default";
   chevron?: boolean;
 }) {
   const router = useRouter();
-  const [busy, setBusy] = useState<AdminStatusTarget | null>(null);
   if (!targets.length) return null;
+
   async function move(to: AdminStatusTarget) {
-    setBusy(to);
     try {
       const { order } = await adminOrdersApi.changeStatus(orderId, { to });
       toast.success(t("adminOrders.ui.status.done", { status: order.statusLabel }));
       router.refresh();
     } catch (e) {
-      toast.error(errorText(e, t("adminOrders.ui.actionFailed")));
-    } finally {
-      setBusy(null);
+      throw new Error(errorText(e, t("adminOrders.ui.actionFailed")));
     }
   }
+
   return (
     <>
-      {targets.map((to) => (
-        <Button
-          key={to}
-          variant="ghost"
-          disabled={busy !== null}
-          onClick={() => void move(to)}
-          className={cn("h-11 w-full justify-between rounded-lg bg-surface px-4 lg:h-10", className)}
-        >
-          <span className="inline-flex items-center gap-2">
-            {busy === to ? <Spinner /> : null}
-            {t(statusActionKeys[to])}
-          </span>
-          {chevron ? <ChevronRight aria-hidden className="size-4 text-muted-foreground" /> : null}
-        </Button>
-      ))}
+      {targets.map((to) => {
+        const Icon = statusIcons[to];
+        const label = t(statusActionKeys[to]);
+        return (
+          <ConfirmDialog
+            key={to}
+            trigger={
+              <Button
+                type="button"
+                variant={variant}
+                className={cn(
+                  variant === "ghost"
+                    ? "h-11 w-full justify-between rounded-xl bg-surface px-4 text-sm font-medium text-foreground hover:bg-surface-mid dark:hover:bg-surface-mid lg:h-10"
+                    : "h-11 w-full justify-center gap-2 rounded-xl bg-brand px-4 text-sm font-semibold text-brand-foreground hover:bg-brand/90",
+                  className,
+                )}
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Icon aria-hidden className="size-4 shrink-0" />
+                  <span>{label}</span>
+                </span>
+                {chevron ? <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" /> : null}
+              </Button>
+            }
+            title={t(statusConfirmTitleKeys[to], { number: orderNumber })}
+            description={t(statusConfirmDescriptionKeys[to], { number: orderNumber })}
+            confirmLabel={label}
+            pendingLabel={t("adminOrders.ui.status.pending")}
+            cancelLabel={t("adminOrders.ui.status.cancel")}
+            onConfirm={() => move(to)}
+          />
+        );
+      })}
     </>
   );
 }

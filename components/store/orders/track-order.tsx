@@ -6,6 +6,7 @@ import PackageSearch from "lucide-react/icons/package-search";
 import TriangleAlert from "lucide-react/icons/triangle-alert";
 import { ordersApi, StoreApiError } from "@/client/orders-api";
 import { saveRecentOrder } from "@/client/orders-storage";
+import { syncPushForOrder } from "@/client/push";
 import { MyOrdersLink } from "@/components/store/my-orders-link";
 import { StorePageShell } from "@/components/store/orders/order-parts";
 import { Button } from "@/components/ui/button";
@@ -47,6 +48,7 @@ export function TrackOrder({ defaultNumber = "" }: { defaultNumber?: string }) {
     try {
       const res = await ordersApi.lookup(input);
       saveRecentOrder({ number: res.orderNumber, token: res.token, placedAt: Date.now() });
+      void syncPushForOrder(res.orderNumber, res.token);
       router.push(`/orders/${encodeURIComponent(res.orderNumber)}`);
     } catch (error) {
       setFormError(error instanceof StoreApiError ? error.message : t("orders.ui.error.generic"));

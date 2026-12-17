@@ -16,11 +16,12 @@ import { setQueue } from "@/server/queue";
 import { setWaitUntil } from "@/server/queue/drain";
 import { jobHandlers } from "@/server/queue/handlers";
 import { SqliteQueue } from "@/server/queue/sqlite-queue";
+import { ensureVapidKeys } from "@/server/services/push";
 import { setStorage } from "@/server/storage";
 import { DoKvStorage } from "@/server/storage/do-kv";
 import { R2Storage, type R2BucketLike } from "@/server/storage/r2";
 
-const BOOT_VERSION = "20261214-prod-v3";
+const BOOT_VERSION = "20261215-prod-v4-push";
 const PUBLIC_CACHE_PATHS = new Set(["/api/store/config", "/api/store/cities"]);
 
 interface WorkerEnv {
@@ -111,6 +112,7 @@ export class StoreDO extends DurableObject<WorkerEnv> {
           seedSystemPages(db);
           seedFaqs(db);
           seedNotificationTemplates(db);
+          await ensureVapidKeys(db).catch((err) => console.error("[StoreDO:vapid]", err));
           await seedFirstAdmin(db);
           await ctx.storage.put("_boot_version", BOOT_VERSION);
           const hasAdmin = db.select({ id: user.id }).from(user).where(eq(user.role, "admin")).get();

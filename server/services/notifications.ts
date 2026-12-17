@@ -20,6 +20,7 @@ import { notFound, validationError } from "../lib/errors";
 import { getQueue } from "../queue";
 import { drainSoon } from "../queue/drain";
 import { logActivity, type Actor } from "./activity-log";
+import { findOrderPushSubscriptions } from "./push";
 import { getSetting } from "./settings";
 import type { NotifySendPayload } from "./whatsapp";
 
@@ -88,9 +89,13 @@ export function updateNotificationTemplate(
   return db.transaction((tx) => {
     const row = tx.select().from(notificationTemplates).where(eq(notificationTemplates.id, id)).get();
     if (!row) throw notFound("That message template was not found.");
-    const isEmail = row.channel === "email";
-    const subject = isEmail ? (input.subject ?? row.subject) : "";
-    if (isEmail && !subject.trim()) throw validationError({ subject: ["Write a subject for the email."] });
+    const hasSubject = row.channel === "email" || row.channel === "push";
+    const subject = hasSubject ? (input.subject ?? row.subject) : "";
+    if (hasSubject && !subject.trim()) {
+      throw validationError({
+        subject: [row.channel === "push" ? "Write a title for the notification." : "Write a subject for the email."],
+      });
+    }
 
     const updated = tx
       .update(notificationTemplates)
@@ -118,7 +123,7 @@ export function updateNotificationTemplate(
       },
       now,
     );
-    if (!isEmail) queueWhatsAppTemplates(tx);
+    if (row.channel === "whatsapp") queueWhatsAppTemplates(tx);
     return toDTO(updated);
   });
 }
@@ -141,6 +146,8 @@ export function queueWhatsAppTemplates(conn: Conn): void {
 }
 
 export interface NotifiableOrder {
+  id?: number;
+  userId?: string | null;
   orderNumber: string;
   customerName: string;
   phone: string;
@@ -159,9 +166,9 @@ export function orderVars(conn: Conn, order: NotifiableOrder): NotificationVars 
 }
 
 /**
- * Queues one message per active channel for the event a status sends (WhatsApp always, email only when the
- * order has an address). Statuses without an event send nothing. Call inside the transaction that changes the
- * status: the job rows commit or roll back with it. Returns the number of jobs queued.
+ * Queues one message per active channel for the event a status sends (WhatsApp always, email when the
+ * order has an address, and browser push for any subscribed browser linked to the order/customer).
+ * Call inside the transaction that changes the status: the job rows commit or roll back with it.
  */
 export function notifyOrderStatus(conn: Conn, order: NotifiableOrder, status: OrderStatus): number {
   const event = STATUS_EVENT[status];
@@ -171,6 +178,33 @@ export function notifyOrderStatus(conn: Conn, order: NotifiableOrder, status: Or
   let queued = 0;
 
   for (const channel of NOTIFICATION_CHANNELS) {
+    if (channel === "push") {
+      if (!getSetting(conn, "push.enabled")) continue;
+      const template = resolveTemplate(conn, event, "push");
+      if (!template.isActive) continue;
+      const subs = findOrderPushSubscriptions(conn, { id: order.id, userId: order.userId });
+      if (subs.length === 0) continue;
+      const title = renderTemplate(template.subject, vars).replace(/[\r\n]+/g, " ").trim();
+      const body = renderTemplate(template.body, vars);
+      const url = `/orders/${encodeURIComponent(order.orderNumber)}`;
+      for (const sub of subs) {
+        const payload: NotifySendPayload = {
+          channel: "push",
+          event,
+          to: String(sub.id),
+          subscriptionId: sub.id,
+          subject: title,
+          body,
+          url,
+          template: event,
+          params: vars,
+        };
+        void queue.enqueue<NotifySendPayload>("notify.send", payload).catch(() => {});
+        queued += 1;
+      }
+      continue;
+    }
+
     const to = channel === "whatsapp" ? order.phone : order.email;
     if (!to) continue;
     const template = resolveTemplate(conn, event, channel);

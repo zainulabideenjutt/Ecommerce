@@ -132,6 +132,10 @@ test.describe("Admin Dashboard, Products, Orders, Customers CRM, Coupons & Staff
         const btn = page.getByRole("button", { name: actionLabel });
         await expect(btn).toBeVisible();
         await btn.click();
+        const statusDialog = page.getByRole("alertdialog");
+        await expect(statusDialog).toBeVisible();
+        await statusDialog.getByRole("button", { name: actionLabel, exact: true }).click();
+        await expect(statusDialog).toBeHidden();
       }
       await expect(page.getByTestId("payment-status")).toContainText(/Paid/i);
       await assertNoOverflow(page, "/admin/orders/[id]");

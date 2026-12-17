@@ -16,6 +16,7 @@ import { meRoutes } from "./routes/me";
 import { checkoutRoutes, orderRoutes } from "./routes/orders";
 import { storeRoutes } from "./routes/store";
 import { paymentRoutes } from "./routes/payments";
+import { pushRoutes } from "./routes/push";
 import { reviewRoutes } from "./routes/reviews";
 import { storefrontRoutes } from "./routes/storefront";
 
@@ -54,6 +55,7 @@ const app = new Hono()
   .route("/checkout", checkoutRoutes)
   .route("/orders", orderRoutes)
   .route("/payments", paymentRoutes)
+  .route("/push", pushRoutes)
   .route("/admin", adminRoutes)
   .route("/", contentRoutes)
   .route("/", reviewRoutes)
