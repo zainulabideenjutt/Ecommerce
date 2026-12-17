@@ -290,6 +290,14 @@
   box-shadow: var(--overlay-shadow), 0 0 0 1px var(--border);
 }
 
+/* Hides the scrollbar but keeps scrolling (wheel, touch, keyboard). */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

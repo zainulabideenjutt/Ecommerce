@@ -1,8 +1,10 @@
 "use client";
 
 import * as React from "react";
+import ChevronDown from "lucide-react/icons/chevron-down";
 import ChevronLeft from "lucide-react/icons/chevron-left";
 import ChevronRight from "lucide-react/icons/chevron-right";
+import ChevronUp from "lucide-react/icons/chevron-up";
 import Package from "lucide-react/icons/package";
 import RefreshCw from "lucide-react/icons/refresh-cw";
 import RotateCcw from "lucide-react/icons/rotate-ccw";
@@ -136,6 +138,65 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
   );
 
   const goPrev = React.useCallback(() => selectIndex(safeIndex - 1), [safeIndex, selectIndex]);
+
+  // Thumbnail strip: no browser scrollbar. Fades (and arrows on desktop) show when more thumbnails
+  // are hidden at either end, and the selected thumbnail is always scrolled into view.
+  const stripRef = React.useRef<HTMLDivElement>(null);
+  const [stripOverflow, setStripOverflow] = React.useState({ start: false, end: false });
+
+  const updateStripOverflow = React.useCallback(() => {
+    const el = stripRef.current;
+    if (!el) return;
+    const vertical = el.scrollHeight > el.clientHeight + 1;
+    const pos = vertical ? el.scrollTop : el.scrollLeft;
+    const max = vertical ? el.scrollHeight - el.clientHeight : el.scrollWidth - el.clientWidth;
+    const next = { start: pos > 1, end: pos < max - 1 };
+    setStripOverflow((prev) => (prev.start === next.start && prev.end === next.end ? prev : next));
+  }, []);
+
+  React.useEffect(() => {
+    const el = stripRef.current;
+    if (!el) return;
+    updateStripOverflow();
+    el.addEventListener("scroll", updateStripOverflow, { passive: true });
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(updateStripOverflow) : null;
+    observer?.observe(el);
+    return () => {
+      el.removeEventListener("scroll", updateStripOverflow);
+      observer?.disconnect();
+    };
+  }, [count, updateStripOverflow]);
+
+  const scrollBehavior = (): ScrollBehavior =>
+    typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+
+  // A thumbnail picked by mouse hover is already under the pointer: don't move the strip under it.
+  const hoverPickRef = React.useRef(false);
+
+  // Scrolls only the strip, never the page.
+  React.useEffect(() => {
+    if (hoverPickRef.current) {
+      hoverPickRef.current = false;
+      return;
+    }
+    const strip = stripRef.current;
+    const thumb = strip?.querySelector<HTMLElement>(`[data-thumb-index="${safeIndex}"]`);
+    if (!strip || !thumb) return;
+    const s = strip.getBoundingClientRect();
+    const r = thumb.getBoundingClientRect();
+    const pad = 24;
+    const vertical = strip.scrollHeight > strip.clientHeight + 1;
+    const delta = vertical
+      ? r.top < s.top ? r.top - s.top - pad : r.bottom > s.bottom ? r.bottom - s.bottom + pad : 0
+      : r.left < s.left ? r.left - s.left - pad : r.right > s.right ? r.right - s.right + pad : 0;
+    if (delta !== 0) strip.scrollBy({ [vertical ? "top" : "left"]: delta, behavior: scrollBehavior() });
+  }, [safeIndex]);
+
+  const scrollStrip = (direction: 1 | -1) => {
+    const el = stripRef.current;
+    if (!el) return;
+    el.scrollBy({ top: direction * el.clientHeight * 0.75, behavior: scrollBehavior() });
+  };
   const goNext = React.useCallback(() => selectIndex(safeIndex + 1), [safeIndex, selectIndex]);
 
   const clearHoverZoom = React.useCallback(() => {
@@ -548,42 +609,100 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
         </Button>
       </div>
 
-      {/* Thumbnail strip */}
+      {/* Thumbnail strip: as tall as the main photo on desktop, hidden scrollbar, fades + arrows */}
       {count > 1 ? (
-        <div className="flex gap-2 overflow-x-auto px-4 pt-1 pb-1 sm:px-1 lg:order-1 lg:max-h-[38rem] lg:flex-col lg:gap-3 lg:overflow-y-auto lg:p-0.5">
-          {images.map((img, index) => {
-            const isSelected = index === safeIndex;
-            return (
-              <button
-                key={img.id}
+        <div className="relative lg:order-1 lg:self-stretch">
+          <div
+            ref={stripRef}
+            className="flex scrollbar-none gap-2 overflow-x-auto overscroll-contain px-4 pt-1 pb-1 sm:px-1 lg:absolute lg:inset-0 lg:flex-col lg:gap-3 lg:overflow-x-hidden lg:overflow-y-auto lg:p-0.5"
+          >
+            {images.map((img, index) => {
+              const isSelected = index === safeIndex;
+              return (
+                <button
+                  key={img.id}
+                  data-thumb-index={index}
+                  type="button"
+                  onClick={() => selectIndex(index)}
+                  onMouseEnter={() => preloadImage(img)}
+                  onFocus={() => preloadImage(img)}
+                  onTouchStart={() => preloadImage(img)}
+                  onPointerEnter={(event) => {
+                    // Desktop: hovering a thumbnail shows it. Touch keeps tap-to-select.
+                    if (event.pointerType !== "mouse" || index === safeIndex) return;
+                    hoverPickRef.current = true;
+                    selectIndex(index);
+                  }}
+                  aria-label={t("product.gallery.thumbnail", { index: index + 1 })}
+                  aria-current={isSelected ? "true" : undefined}
+                  className={cn(
+                    "relative aspect-square w-14 shrink-0 overflow-hidden rounded-lg bg-surface-mid transition-opacity outline-none focus-visible:ring-3 focus-visible:ring-ring/50 lg:w-full",
+                    isSelected
+                      ? "ring-2 ring-brand"
+                      : "opacity-75 hover:opacity-100",
+                  )}
+                >
+                  <img
+                    src={img.src}
+                    srcSet={img.srcSet}
+                    sizes="80px"
+                    alt={img.alt || `${productName} ${index + 1}`}
+                    width={img.width ?? 320}
+                    height={img.height ?? 320}
+                    loading="lazy"
+                    decoding="async"
+                    className="size-full object-cover"
+                  />
+                </button>
+              );
+            })}
+          </div>
+          {/* Phone/tablet: side fades on the horizontal strip */}
+          <div
+            aria-hidden
+            className={cn(
+              "pointer-events-none absolute inset-y-0 left-0 w-8 bg-linear-to-r from-background to-transparent transition-opacity lg:hidden",
+              stripOverflow.start ? "opacity-100" : "opacity-0",
+            )}
+          />
+          <div
+            aria-hidden
+            className={cn(
+              "pointer-events-none absolute inset-y-0 right-0 w-8 bg-linear-to-l from-background to-transparent transition-opacity lg:hidden",
+              stripOverflow.end ? "opacity-100" : "opacity-0",
+            )}
+          />
+          {/* Desktop: top/bottom fades with scroll arrows */}
+          {stripOverflow.start ? (
+            <div className="pointer-events-none absolute inset-x-0 top-0 hidden h-14 justify-center bg-linear-to-b from-background via-background/80 to-transparent lg:flex">
+              <Button
                 type="button"
-                onClick={() => selectIndex(index)}
-                onMouseEnter={() => preloadImage(img)}
-                onFocus={() => preloadImage(img)}
-                onTouchStart={() => preloadImage(img)}
-                aria-label={t("product.gallery.thumbnail", { index: index + 1 })}
-                aria-current={isSelected ? "true" : undefined}
-                className={cn(
-                  "relative aspect-square w-14 shrink-0 overflow-hidden rounded-lg bg-surface-mid transition-opacity outline-none focus-visible:ring-3 focus-visible:ring-ring/50 lg:w-full",
-                  isSelected
-                    ? "ring-2 ring-brand"
-                    : "opacity-75 hover:opacity-100",
-                )}
+                variant="secondary"
+                size="icon-sm"
+                tabIndex={-1}
+                onClick={() => scrollStrip(-1)}
+                aria-label={t("product.gallery.scrollUp")}
+                className="pointer-events-auto rounded-full bg-background shadow-sm"
               >
-                <img
-                  src={img.src}
-                  srcSet={img.srcSet}
-                  sizes="80px"
-                  alt={img.alt || `${productName} ${index + 1}`}
-                  width={img.width ?? 320}
-                  height={img.height ?? 320}
-                  loading="lazy"
-                  decoding="async"
-                  className="size-full object-cover"
-                />
-              </button>
-            );
-          })}
+                <ChevronUp aria-hidden className="size-4" />
+              </Button>
+            </div>
+          ) : null}
+          {stripOverflow.end ? (
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-14 items-end justify-center bg-linear-to-t from-background via-background/80 to-transparent lg:flex">
+              <Button
+                type="button"
+                variant="secondary"
+                size="icon-sm"
+                tabIndex={-1}
+                onClick={() => scrollStrip(1)}
+                aria-label={t("product.gallery.scrollDown")}
+                className="pointer-events-auto rounded-full bg-background shadow-sm"
+              >
+                <ChevronDown aria-hidden className="size-4" />
+              </Button>
+            </div>
+          ) : null}
         </div>
       ) : null}
 
