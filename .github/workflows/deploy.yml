@@ -53,6 +53,9 @@ jobs:
       - name: Install dependencies
         run: npm ci --prefer-offline --no-audit --no-fund
 
+      - name: Generate Cloudflare Worker types
+        run: npx cf workers types
+
       - name: Typecheck app and worker in parallel
         run: |
           npm run typecheck &
