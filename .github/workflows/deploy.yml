@@ -1,0 +1,68 @@
+name: Deploy to Cloudflare Workers
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "tests/**"
+      - "test-results/**"
+      - ".agents/**"
+      - ".claude/**"
+      - "skills-lock.json"
+      - ".gitignore"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Cancel any older in-progress build as soon as a newer commit lands on main
+concurrency:
+  group: deploy-production
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Build & Deploy (zainwear)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Verify Cloudflare token is configured
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN secret is not set in repository Actions secrets."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci --prefer-offline --no-audit --no-fund
+
+      - name: Typecheck app and worker in parallel
+        run: |
+          npm run typecheck &
+          PID_APP=$!
+          npx tsc -p worker/tsconfig.json --noEmit &
+          PID_WORKER=$!
+          wait $PID_APP && wait $PID_WORKER
+
+      - name: Build and deploy to Cloudflare Workers
+        run: npx cf deploy --force
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          APP_URL: https://totbay.com
