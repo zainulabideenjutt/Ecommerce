@@ -425,13 +425,14 @@ export function useCartItems(): { items: GuestCartItem[]; isReady: boolean } {
   }, []);
 
   const { data } = useLiveQuery({
-    query: (q) => q.from({ item: guestCartCollection }),
+    query: (q) =>
+      q
+        .from({ item: guestCartCollection })
+        .orderBy(({ item }) => item.addedAt, "asc")
+        .orderBy(({ item }) => item.variantId, "asc"),
   });
 
-  const items = React.useMemo<GuestCartItem[]>(() => {
-    if (!mounted) return EMPTY_ITEMS;
-    return [...data].sort((a, b) => a.addedAt - b.addedAt || a.variantId - b.variantId);
-  }, [mounted, data]);
+  const items = mounted ? data : EMPTY_ITEMS;
 
   return { items, isReady: mounted };
 }
