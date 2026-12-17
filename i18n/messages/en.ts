@@ -202,6 +202,8 @@ export const en = {
   "product.gallery.closeZoom": "Close zoom",
   "product.gallery.prev": "Previous photo",
   "product.gallery.next": "Next photo",
+  "product.gallery.scrollUp": "Show earlier photos",
+  "product.gallery.scrollDown": "Show more photos",
   "product.gallery.noImage": "No photo yet",
   "product.gallery.expand": "Click to Expand Lightbox",
   "product.reviews.heading": "Customer reviews",
