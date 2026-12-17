@@ -11,6 +11,6 @@ export const metadata: Metadata = {
 };
 
 export default async function AccountOrdersPage() {
-  await requireCustomerPage("/account/orders");
+  await requireCustomerPage();
   return <AccountOrdersView />;
 }

@@ -4,6 +4,7 @@ import { authClient } from "@/client/auth-client";
 import { clearGuestWishlist, getGuestWishlistItems } from "@/client/wishlist-store";
 import { t } from "@/i18n";
 import { normalizePkMobile, pkMobileSchema } from "@/shared/phone";
+import { safeRedirectPath } from "@/shared/safe-redirect";
 
 const AUTH_LOOP_PATHS = new Set([
   "/account/login",
@@ -12,27 +13,9 @@ const AUTH_LOOP_PATHS = new Set([
   "/account/verify-phone",
 ]);
 
-/**
- * Validates post-auth redirect paths so open redirects, protocol-relative URLs,
- * backslashes, and auth self-redirect loops safely fall back to "/account".
- */
+/** Customer return path after sign-in; anything unsafe, or a sign-in page itself, falls back to "/account". */
 export function resolveSafeRedirect(next?: string | null, redirect?: string | null): string {
-  const candidate = (next ?? redirect ?? "").trim();
-  if (!candidate) return "/account";
-  if (!candidate.startsWith("/")) return "/account";
-  if (candidate.startsWith("//") || candidate.startsWith("/\\")) return "/account";
-  for (let i = 0; i < candidate.length; i++) {
-    const code = candidate.charCodeAt(i);
-    if (code < 32 || code === 127) return "/account";
-  }
-  if (candidate.includes("\\") || candidate.includes("://")) return "/account";
-
-  const pathname = candidate.split(/[?#]/, 1)[0]?.replace(/\/+$/, "") || "/";
-  if (AUTH_LOOP_PATHS.has(pathname)) {
-    return "/account";
-  }
-
-  return candidate;
+  return safeRedirectPath(next ?? redirect, { fallback: "/account", loopPaths: [...AUTH_LOOP_PATHS] });
 }
 
 export function getAuthNextUrl(searchParams: Record<string, string | string[] | undefined>): string {

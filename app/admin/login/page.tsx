@@ -6,13 +6,17 @@ import { LoginForm } from "@/components/admin/login-form";
 import { ZipVisual } from "@/components/store/home/zip-visual";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getStaffFromHeaders } from "@/server/auth/middleware";
+import { resolveAdminRedirect } from "@/shared/safe-redirect";
 
 export const metadata: Metadata = { title: "Sign in" };
 export const dynamic = "force-dynamic";
 
 // shadcn "login" block: form on the left, brand panel on the right from 1024px.
-export default async function AdminLoginPage() {
-  if (await getStaffFromHeaders(await headers())) redirect("/admin");
+// ?next= is the admin page that sent the visitor here (requireStaffPage); they return to it after sign-in.
+export default async function AdminLoginPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const next = (await searchParams).next;
+  const nextUrl = resolveAdminRedirect(Array.isArray(next) ? next[0] : next);
+  if (await getStaffFromHeaders(await headers())) redirect(nextUrl);
   return (
     <div className="grid min-h-dvh lg:grid-cols-2">
       <div className="flex flex-col gap-4 p-6 md:p-10">
@@ -26,7 +30,7 @@ export default async function AdminLoginPage() {
               <h1 className="text-2xl font-semibold tracking-tight">Admin sign in</h1>
               <p className="text-sm text-muted-foreground">Enter your work email and password to continue.</p>
             </div>
-            <LoginForm />
+            <LoginForm nextUrl={nextUrl} />
             <p className="mt-6 text-center text-xs text-muted-foreground">For the TotBay team only. Ask an admin if you need an account.</p>
           </div>
         </main>

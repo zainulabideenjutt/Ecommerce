@@ -210,13 +210,14 @@ export function useWishlist(): UseWishlistReturn {
   const isAuthenticated = Boolean(userId);
 
   const { data: guestRows } = useLiveQuery({
-    query: (q) => q.from({ item: guestWishlistCollection }),
+    query: (q) =>
+      q
+        .from({ item: guestWishlistCollection })
+        .orderBy(({ item }) => item.addedAt, "desc")
+        .orderBy(({ item }) => item.productId, "desc"),
   });
 
-  const guestItems = React.useMemo<GuestWishlistItem[]>(() => {
-    if (!mounted) return EMPTY_GUEST_ITEMS;
-    return [...guestRows].sort((a, b) => b.addedAt - a.addedAt || b.productId - a.productId);
-  }, [mounted, guestRows]);
+  const guestItems = mounted ? guestRows : EMPTY_GUEST_ITEMS;
 
   const queryKey = React.useMemo(() => ["me", "wishlist", userId] as const, [userId]);
 

@@ -30,7 +30,7 @@ Top-level `app/` (UI only, no business rules), `server/` (all business rules: `r
 
 ## API
 - Routes: Zod-validate (`@hono/zod-validator`) → service → JSON. No SQL in routes. One error shape `{ error: { code, message, fields? } }`, friendly English.
-- Mutating admin endpoints: role check in middleware (`requireStaff` + `requireAdmin` / `requirePermission` from `server/auth/middleware.ts`) and `logActivity()` (FR-A8.2). Admin pages call `requireStaffPage()` themselves.
+- Mutating admin endpoints: role check in middleware (`requireStaff` + `requireAdmin` / `requirePermission` from `server/auth/middleware.ts`) and `logActivity()` (FR-A8.2). Protected pages call `requireStaffPage()` (admin) or `requireCustomerPage()` (account) themselves; a signed-out visitor is sent to sign-in and back to the same URL (`proxy.ts` supplies it).
 - Rate-limit login, OTP, checkout, order lookup, contact form (NFR-7). CSRF: Better Auth origin checks + same-site cookies + Hono `csrf()`.
 - Gateways/couriers only through `PaymentGateway` / `CourierProvider` (one class per provider). Side effects (email, WhatsApp, courier sync, CSV import, images) only through `Queue`.
 - Auth schema regen: `npx auth generate --config server/auth/cli-config.ts --output server/db/schema/auth.ts --yes` (no `--adapter`), then `npm run db:generate`.

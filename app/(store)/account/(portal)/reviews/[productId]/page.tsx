@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 export default async function WriteReviewPage({ params }: { params: Promise<{ productId: string }> }) {
   const productId = Number((await params).productId);
   if (!Number.isInteger(productId) || productId < 1) notFound();
-  const user = await requireCustomerPage(`/account/reviews/${productId}`);
+  const user = await requireCustomerPage();
   const mine = listMyReviews(getDb(), user);
   const product = mine.reviewable.find((p) => p.productId === productId);
   const reviewed = mine.reviews.some((r) => r.productId === productId);
