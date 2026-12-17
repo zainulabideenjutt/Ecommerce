@@ -4,16 +4,10 @@ import { getUserFromHeaders, type AuthenticatedUser } from "@/server/auth/middle
 import { currentRequestPath } from "@/server/auth/request-path";
 import { resolveSafeRedirect } from "./auth-helpers";
 
-/**
- * Signed-out visitors go to sign-in and come back to the page they opened, query included
- * (e.g. /account/orders?status=shipped). `returnTo` is the fallback when the URL isn't known.
- */
-export async function requireCustomerPage(returnTo: string): Promise<AuthenticatedUser> {
+// Customer pages check the session themselves. A signed-out visitor goes to sign-in and comes back
+// to the page they opened, query included (e.g. /account/orders?status=shipped).
+export async function requireCustomerPage(): Promise<AuthenticatedUser> {
   const user = await getUserFromHeaders(await headers());
-  if (!user) {
-    const opened = await currentRequestPath();
-    const path = opened?.split("?", 1)[0] === returnTo.split("?", 1)[0] ? opened : returnTo;
-    redirect(`/account/login?next=${encodeURIComponent(resolveSafeRedirect(path))}`);
-  }
+  if (!user) redirect(`/account/login?next=${encodeURIComponent(resolveSafeRedirect(await currentRequestPath()))}`);
   return user;
 }
