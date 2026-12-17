@@ -12,7 +12,7 @@ export function AnnouncementBar({
     <div className="bg-inverse text-inverse-foreground dark:bg-surface dark:text-muted-foreground">
       <p className="mx-auto h-8 max-w-7xl truncate px-3 text-center text-[0.6875rem] leading-8 font-medium tracking-wide lg:px-6 lg:text-xs lg:font-normal">
         <span>{deliveryMessage.replace(/\.$/, "")}</span>
-        <span> · {openParcel.replace(/\.$/, "")}</span>
+        {openParcel ? <span> · {openParcel.replace(/\.$/, "")}</span> : null}
         {cod ? <span className="hidden md:inline"> · {cod}</span> : null}
       </p>
     </div>

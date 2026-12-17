@@ -103,6 +103,7 @@ export function quoteCart(
     "inventory.low_stock_threshold",
     "inventory.allow_backorders",
     "inventory.backorder_threshold",
+    "policy.open_parcel_enabled",
     "policy.open_parcel_text",
   ]);
 
@@ -112,7 +113,7 @@ export function quoteCart(
   const lowStockThreshold = s["inventory.low_stock_threshold"];
   const allowBackorders = s["inventory.allow_backorders"];
   const backorderThreshold = s["inventory.backorder_threshold"];
-  const openParcelText = s["policy.open_parcel_text"];
+  const openParcelText = s["policy.open_parcel_enabled"] ? s["policy.open_parcel_text"] : "";
 
   // Deduplicate by variantId while preserving first-seen order and capping summed quantity.
   const requestedOrder: number[] = [];

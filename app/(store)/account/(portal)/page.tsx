@@ -4,6 +4,7 @@ import { requireCustomerPage } from "@/components/store/account/auth-guard";
 import { t } from "@/i18n";
 import { getDb } from "@/server/db/client";
 import { getCustomerProfile } from "@/server/services/customer-account";
+import { isWhatsAppOtpEnabled } from "@/server/services/whatsapp-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -14,5 +15,6 @@ export const metadata: Metadata = {
 
 export default async function AccountPage() {
   const user = await requireCustomerPage("/account");
-  return <AccountDashboard initialProfile={getCustomerProfile(getDb(), user.id)} />;
+  const db = getDb();
+  return <AccountDashboard initialProfile={getCustomerProfile(db, user.id)} whatsappOtpEnabled={isWhatsAppOtpEnabled(db)} />;
 }

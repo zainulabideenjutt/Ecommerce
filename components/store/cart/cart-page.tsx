@@ -627,10 +627,12 @@ function OrderSummary({
       </div>
 
       <ul className="flex flex-col gap-2 rounded-lg bg-muted/60 px-3.5 py-3 text-xs text-muted-foreground">
-        <li className="flex items-start gap-2">
-          <PackageCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-brand" />
-          <span>{quote.openParcelText}</span>
-        </li>
+        {quote.openParcelText ? (
+          <li className="flex items-start gap-2">
+            <PackageCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-brand" />
+            <span>{quote.openParcelText}</span>
+          </li>
+        ) : null}
         <li className="flex items-start gap-2">
           <Banknote aria-hidden className="mt-0.5 size-4 shrink-0 text-brand" />
           <span>{quote.hasCodDisabledItem ? t("cart.summary.codDisabledNotice") : t("cart.summary.codAvailable")}</span>

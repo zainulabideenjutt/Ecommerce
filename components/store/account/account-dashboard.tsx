@@ -96,7 +96,13 @@ function itemsLabel(count: number) {
   return count === 1 ? t("cart.itemCountOne") : t("cart.itemCountMany", { count });
 }
 
-export function AccountDashboard({ initialProfile }: { initialProfile: CustomerProfileDTO }) {
+export function AccountDashboard({
+  initialProfile,
+  whatsappOtpEnabled = false,
+}: {
+  initialProfile: CustomerProfileDTO;
+  whatsappOtpEnabled?: boolean;
+}) {
   const queryClient = useQueryClient();
   const { count: liveWishlistCount, isReady: wishlistReady } = useWishlistCount();
 
@@ -168,7 +174,7 @@ export function AccountDashboard({ initialProfile }: { initialProfile: CustomerP
               <span className="tabular-nums">{formatPkMobile(profile.phoneNumber)}</span>
               <span>· {t("account.phoneVerified")}</span>
             </Badge>
-          ) : (
+          ) : whatsappOtpEnabled ? (
             <>
               {profile.phoneNumber ? (
                 <Badge variant="warning" className="h-8 px-3 text-xs">
@@ -180,7 +186,11 @@ export function AccountDashboard({ initialProfile }: { initialProfile: CustomerP
                 <Link href="/account/verify-phone">{t("account.verifyNow")}</Link>
               </Button>
             </>
-          )}
+          ) : profile.phoneNumber ? (
+            <Badge variant="secondary" className="h-8 px-3 text-xs">
+              <span className="tabular-nums">{formatPkMobile(profile.phoneNumber)}</span>
+            </Badge>
+          ) : null}
         </div>
       </header>
 

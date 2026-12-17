@@ -23,7 +23,13 @@ import { toPkLocalDisplay } from "./auth-helpers";
 import { PasswordInput } from "./password-input";
 import { PkPhoneInput } from "./pk-phone-input";
 
-export function ProfileSecurityForms({ profile }: { profile: CustomerProfileDTO }) {
+export function ProfileSecurityForms({
+  profile,
+  whatsappOtpEnabled = false,
+}: {
+  profile: CustomerProfileDTO;
+  whatsappOtpEnabled?: boolean;
+}) {
   const router = useRouter();
   const queryClient = useQueryClient();
 
@@ -177,7 +183,7 @@ export function ProfileSecurityForms({ profile }: { profile: CustomerProfileDTO 
                           <ShieldCheck aria-hidden />
                           {t("account.phoneVerified")}
                         </Badge>
-                      ) : (
+                      ) : whatsappOtpEnabled ? (
                         <div className="flex items-center gap-2">
                           <Badge variant="warning">{t("account.phoneUnverified")}</Badge>
                           <Link
@@ -187,7 +193,7 @@ export function ProfileSecurityForms({ profile }: { profile: CustomerProfileDTO 
                             {t("account.verifyNow")}
                           </Link>
                         </div>
-                      )
+                      ) : null
                     ) : null}
                   </div>
                   <PkPhoneInput

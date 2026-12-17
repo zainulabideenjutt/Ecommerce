@@ -369,10 +369,12 @@ export function OrderDetailView({ orderNumber }: { orderNumber: string }) {
                 <span className="font-medium text-foreground">{t("orders.ui.detail.notes")}</span> {order.notes}
               </p>
             ) : null}
-            <p className="flex items-start gap-2 rounded-lg bg-brand-soft p-3 text-xs text-brand-soft-foreground">
-              <PackageCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-brand" />
-              <span className="leading-relaxed">{order.openParcelText}</span>
-            </p>
+            {order.openParcelText ? (
+              <p className="flex items-start gap-2 rounded-lg bg-brand-soft p-3 text-xs text-brand-soft-foreground">
+                <PackageCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-brand" />
+                <span className="leading-relaxed">{order.openParcelText}</span>
+              </p>
+            ) : null}
           </SectionCard>
         </div>
       </div>

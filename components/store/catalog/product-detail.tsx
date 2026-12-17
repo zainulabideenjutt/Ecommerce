@@ -560,10 +560,12 @@ export function ProductDetail({
                 <Truck aria-hidden className="mt-0.5 size-4 shrink-0" />
                 <span className="font-semibold">{product.delivery.message}</span>
               </li>
-              <li className="flex items-start gap-2.5">
-                <PackageOpen aria-hidden className="mt-0.5 size-4 shrink-0" />
-                <span>{product.openParcelText}</span>
-              </li>
+              {product.openParcelText ? (
+                <li className="flex items-start gap-2.5">
+                  <PackageOpen aria-hidden className="mt-0.5 size-4 shrink-0" />
+                  <span>{product.openParcelText}</span>
+                </li>
+              ) : null}
               <li className="flex items-start gap-2.5">
                 {product.codDisabled ? (
                   <CreditCard aria-hidden className="mt-0.5 size-4 shrink-0" />
@@ -623,7 +625,7 @@ export function ProductDetail({
               <AccordionContent>
                 <div className="flex flex-col gap-2 text-sm/relaxed text-muted-foreground">
                   <p>{product.delivery.message}</p>
-                  <p>{product.openParcelText}</p>
+                  {product.openParcelText ? <p>{product.openParcelText}</p> : null}
                   <p>
                     {t("product.accordion.deliveryReturns")}{" "}
                     <Link href={exchangePolicyHref} className="font-medium text-brand underline underline-offset-4">

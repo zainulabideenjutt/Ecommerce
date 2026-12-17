@@ -177,10 +177,12 @@ export type StoreSettingsPatch = z.input<typeof storeSettingsPatchSchema>;
 /** GET · PATCH /api/admin/settings/delivery (Admin only). Zone fees: shared/delivery.ts. */
 export interface DeliverySettings {
   chargeEnabled: boolean;
+  standardDeliveryFee: number | null;
   freeAboveEnabled: boolean;
   freeAboveAmount: number | null;
   codEnabled: boolean;
   codMaxOrderValue: number | null;
+  openParcelEnabled: boolean;
   openParcelText: string;
   /** FR-R.4: days after delivery a customer can ask for a return or exchange. */
   returnWindowDays: number;
@@ -188,10 +190,12 @@ export interface DeliverySettings {
 export const deliverySettingsPatchSchema = z
   .object({
     chargeEnabled: z.boolean(),
+    standardDeliveryFee: z.number().int().nonnegative().nullable(),
     freeAboveEnabled: z.boolean(),
     freeAboveAmount: z.number().int().positive().nullable(),
     codEnabled: z.boolean(),
     codMaxOrderValue: z.number().int().positive().nullable(),
+    openParcelEnabled: z.boolean(),
     openParcelText: z.string().trim().min(1, "Enter the open-parcel text.").max(300),
     returnWindowDays: z.number({ message: "Enter the number of days." }).int("Enter whole days.").min(0, "Enter 0 to 90 days.").max(90, "Enter 0 to 90 days."),
   })

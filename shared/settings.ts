@@ -49,6 +49,7 @@ export const settingDefinitions = {
   // FR-S.1: the zone for cities that aren't in any other zone.
   "delivery.default_zone_id": { schema: z.number().int().positive().nullable(), default: null },
   "cod.max_order_value": { schema: z.number().int().positive().nullable(), default: null },
+  "policy.open_parcel_enabled": { schema: z.boolean(), default: true },
   "policy.open_parcel_text": {
     schema: z.string().trim().min(1).max(300),
     default: "Open your parcel and check it before you pay the rider.",

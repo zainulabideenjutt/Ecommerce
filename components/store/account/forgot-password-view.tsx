@@ -2,8 +2,12 @@
 
 import * as React from "react";
 import Link from "next/link";
+import ArrowLeft from "lucide-react/icons/arrow-left";
 import CircleAlert from "lucide-react/icons/circle-alert";
 import CircleCheck from "lucide-react/icons/circle-check";
+import Clock from "lucide-react/icons/clock";
+import KeyRound from "lucide-react/icons/key-round";
+import MailCheck from "lucide-react/icons/mail-check";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -13,6 +17,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useHydrated } from "@/components/use-hydrated";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { normalizePkMobile } from "@/shared/phone";
 import {
   forgotEmailSchema,
   forgotPhoneSchema,
@@ -27,11 +32,12 @@ import { WhatsappOtpCallout } from "./whatsapp-otp-callout";
 
 export interface ForgotPasswordViewProps {
   initialToken?: string | null;
+  whatsappOtpEnabled?: boolean;
 }
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
-export function ForgotPasswordView({ initialToken = null }: ForgotPasswordViewProps) {
+export function ForgotPasswordView({ initialToken = null, whatsappOtpEnabled = false }: ForgotPasswordViewProps) {
   const hydrated = useHydrated();
   const [mode, setMode] = React.useState<"email" | "phone">("email");
   const [email, setEmail] = React.useState("");
@@ -106,26 +112,37 @@ export function ForgotPasswordView({ initialToken = null }: ForgotPasswordViewPr
     setError(null);
     setFields({});
 
-    const parsed = forgotEmailSchema.safeParse({ email });
-    if (!parsed.success) {
-      setFields({ email: parsed.error.issues[0]?.message ?? t("errors.validation") });
+    const trimmed = email.trim();
+    const isEmail = forgotEmailSchema.safeParse({ email: trimmed }).success;
+    const isPhone = !whatsappOtpEnabled && normalizePkMobile(trimmed) !== null;
+
+    if (!isEmail && !isPhone) {
+      setFields({
+        email: whatsappOtpEnabled
+          ? t("errors.validation")
+          : t("auth.forgot.identifierInvalid"),
+      });
       return;
     }
 
     setPending(true);
     try {
-      const res = await fetch("/api/auth/request-password-reset", {
+      const endpoint = whatsappOtpEnabled ? "/api/auth/request-password-reset" : "/api/auth/forgot-password";
+      const payload = whatsappOtpEnabled
+        ? { email: trimmed.toLowerCase(), redirectTo: "/account/forgot-password" }
+        : { identifier: trimmed };
+      const res = await fetch(endpoint, {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: parsed.data.email,
-          redirectTo: "/account/forgot-password",
-        }),
+        body: JSON.stringify(payload),
       });
       if (!res.ok) {
         const mapped = await parseAuthResponseError(res);
         setError(mapped.message);
+        if (mapped.fields?.identifier) {
+          setFields({ email: mapped.fields.identifier });
+        }
         return;
       }
       setEmailSent(true);
@@ -239,22 +256,32 @@ export function ForgotPasswordView({ initialToken = null }: ForgotPasswordViewPr
   };
 
   const title = initialToken ? t("auth.forgot.resetTitle") : t("auth.forgot.title");
-  const subtitle = initialToken ? t("auth.signIn.subtitle") : t("auth.forgot.subtitle");
+  const subtitle = initialToken
+    ? t("auth.signIn.subtitle")
+    : whatsappOtpEnabled
+      ? t("auth.forgot.subtitle")
+      : t("auth.forgot.subtitleEmail");
 
   return (
     <AuthShell title={title} subtitle={subtitle}>
       {resetSuccess ? (
-        <div className="flex flex-col gap-5">
-          <div className="flex items-start gap-3 rounded-xl bg-success-soft p-4 text-sm text-success-soft-foreground">
-            <CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0" />
-            <span>{t("auth.forgot.success")}</span>
+        <div className="flex flex-col items-center gap-5 text-center">
+          <div className="flex size-12 items-center justify-center rounded-2xl bg-success-soft text-success-soft-foreground">
+            <CircleCheck aria-hidden className="size-6" />
           </div>
-          <Button asChild size="lg" className="w-full">
+          <p className="text-sm text-foreground">{t("auth.forgot.success")}</p>
+          <Button asChild size="lg" className="h-11 w-full rounded-xl lg:h-11">
             <Link href="/account/login">{t("auth.tab.signIn")}</Link>
           </Button>
         </div>
       ) : initialToken ? (
         <form method="post" onSubmit={handleTokenReset} noValidate className="flex flex-col gap-5">
+          <div className="flex justify-center">
+            <div className="flex size-11 items-center justify-center rounded-2xl bg-brand-soft text-brand">
+              <KeyRound aria-hidden className="size-5" />
+            </div>
+          </div>
+
           {error ? (
             <Alert variant="destructive">
               <CircleAlert aria-hidden />
@@ -303,44 +330,46 @@ export function ForgotPasswordView({ initialToken = null }: ForgotPasswordViewPr
         </form>
       ) : (
         <div className="flex flex-col gap-5">
-          <div className="flex justify-center">
-            <div role="group" aria-label={t("auth.forgot.title")} className="inline-flex rounded-full bg-muted p-1">
-              <button
-                type="button"
-                aria-pressed={mode === "email"}
-                onClick={() => {
-                  setMode("email");
-                  setError(null);
-                  setFields({});
-                }}
-                className={cn(
-                  "min-h-11 rounded-full px-4 text-xs font-medium transition-colors lg:min-h-9",
-                  mode === "email"
-                    ? "bg-primary text-primary-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {t("auth.mode.email")}
-              </button>
-              <button
-                type="button"
-                aria-pressed={mode === "phone"}
-                onClick={() => {
-                  setMode("phone");
-                  setError(null);
-                  setFields({});
-                }}
-                className={cn(
-                  "min-h-11 rounded-full px-4 text-xs font-medium transition-colors lg:min-h-9",
-                  mode === "phone"
-                    ? "bg-primary text-primary-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {t("auth.mode.phone")}
-              </button>
+          {whatsappOtpEnabled ? (
+            <div className="flex justify-center">
+              <div role="group" aria-label={t("auth.forgot.title")} className="inline-flex rounded-full bg-muted p-1">
+                <button
+                  type="button"
+                  aria-pressed={mode === "email"}
+                  onClick={() => {
+                    setMode("email");
+                    setError(null);
+                    setFields({});
+                  }}
+                  className={cn(
+                    "min-h-11 rounded-full px-4 text-xs font-medium transition-colors lg:min-h-9",
+                    mode === "email"
+                      ? "bg-primary text-primary-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {t("auth.mode.email")}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={mode === "phone"}
+                  onClick={() => {
+                    setMode("phone");
+                    setError(null);
+                    setFields({});
+                  }}
+                  className={cn(
+                    "min-h-11 rounded-full px-4 text-xs font-medium transition-colors lg:min-h-9",
+                    mode === "phone"
+                      ? "bg-primary text-primary-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {t("auth.mode.phone")}
+                </button>
+              </div>
             </div>
-          </div>
+          ) : null}
 
           {error ? (
             <Alert variant="destructive">
@@ -351,33 +380,69 @@ export function ForgotPasswordView({ initialToken = null }: ForgotPasswordViewPr
 
           {mode === "email" ? (
             emailSent ? (
-              <div className="flex flex-col gap-4">
-                <div className="flex items-start gap-3 rounded-xl bg-brand-soft p-4 text-sm text-brand-soft-foreground">
-                  <CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0" />
-                  <span>{t("auth.forgot.subtitle")}</span>
+              <div className="flex flex-col items-center gap-5 text-center">
+                <div className="flex size-12 items-center justify-center rounded-2xl bg-brand-soft text-brand">
+                  <MailCheck aria-hidden className="size-6" />
                 </div>
-                <Button asChild variant="outline" size="lg" className="w-full">
-                  <Link href="/account/login">{t("auth.tab.signIn")}</Link>
-                </Button>
+                <div className="flex flex-col gap-2">
+                  <h2 className="font-heading text-lg font-semibold text-foreground">
+                    {t("auth.forgot.sentTitle")}
+                  </h2>
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    {t("auth.forgot.emailSent")}
+                  </p>
+                </div>
+                <div className="flex w-full items-start gap-2.5 rounded-xl bg-surface px-3.5 py-3 text-left text-xs text-muted-foreground">
+                  <Clock aria-hidden className="mt-0.5 size-4 shrink-0 text-brand" />
+                  <span>{t("auth.forgot.sentTip")}</span>
+                </div>
+                <div className="flex w-full flex-col gap-2">
+                  <Button asChild size="lg" className="h-11 w-full rounded-xl lg:h-11">
+                    <Link href="/account/login">{t("auth.forgot.backToSignIn")}</Link>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="min-h-11 w-full text-muted-foreground hover:text-foreground lg:min-h-9"
+                    onClick={() => {
+                      setEmailSent(false);
+                      setError(null);
+                      setFields({});
+                    }}
+                  >
+                    {t("auth.forgot.tryAnother")}
+                  </Button>
+                </div>
               </div>
             ) : (
               <form method="post" onSubmit={handleEmailRequest} noValidate className="flex flex-col gap-5">
                 <Field data-invalid={Boolean(fields.email) || undefined}>
-                  <FieldLabel htmlFor="forgot-email">{t("auth.field.email")}</FieldLabel>
+                  <FieldLabel htmlFor="forgot-email">
+                    {whatsappOtpEnabled ? t("auth.field.email") : t("auth.forgot.identifierLabel")}
+                  </FieldLabel>
                   <Input
                     id="forgot-email"
                     name="email"
-                    type="email"
-                    autoComplete="email"
+                    type={whatsappOtpEnabled ? "email" : "text"}
+                    autoComplete="username"
+                    placeholder={
+                      whatsappOtpEnabled ? "bilal@example.pk" : t("auth.forgot.identifierPlaceholder")
+                    }
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     disabled={!hydrated || pending}
                     aria-invalid={Boolean(fields.email) || undefined}
-                    placeholder="bilal@example.pk"
                   />
+                  {!whatsappOtpEnabled ? (
+                    <FieldDescription className="flex items-center gap-1.5 text-xs">
+                      <Clock aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+                      <span>{t("auth.forgot.identifierHint")}</span>
+                    </FieldDescription>
+                  ) : null}
                   {fields.email ? <FieldError>{fields.email}</FieldError> : null}
                 </Field>
-                <Button type="submit" size="lg" className="w-full" disabled={!hydrated || pending}>
+                <Button type="submit" size="lg" className="h-11 w-full rounded-xl lg:h-11" disabled={!hydrated || pending}>
                   {pending ? <Spinner /> : null}
                   {t("auth.forgot.sendCode")}
                 </Button>
@@ -459,14 +524,17 @@ export function ForgotPasswordView({ initialToken = null }: ForgotPasswordViewPr
             </form>
           )}
 
-          <div className="text-center">
-            <Link
-              href="/account/login"
-              className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline lg:min-h-0"
-            >
-              {t("auth.tab.signIn")}
-            </Link>
-          </div>
+          {!(mode === "email" && emailSent) ? (
+            <div className="text-center">
+              <Link
+                href="/account/login"
+                className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground lg:min-h-0"
+              >
+                <ArrowLeft aria-hidden className="size-3.5" />
+                <span>{t("auth.forgot.backToSignIn")}</span>
+              </Link>
+            </div>
+          ) : null}
         </div>
       )}
     </AuthShell>

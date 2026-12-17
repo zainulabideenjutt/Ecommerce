@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import Link from "next/link";
 import ArrowLeft from "lucide-react/icons/arrow-left";
 import Lock from "lucide-react/icons/lock";
@@ -8,6 +9,8 @@ import { StoreLogo } from "@/components/store/content/store-logo";
 import { routes } from "@/components/store/links";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { t } from "@/i18n";
+import { getUserFromHeaders } from "@/server/auth/middleware";
+import { isStaffRole } from "@/server/auth/permissions";
 import { getDb } from "@/server/db/client";
 import { getPublicStoreConfig } from "@/server/services/store-config";
 
@@ -15,14 +18,16 @@ import { getPublicStoreConfig } from "@/server/services/store-config";
 // with zero search/mega-menu so the shopper stays focused on completing checkout.
 export const dynamic = "force-dynamic";
 
-export default function CheckoutLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function CheckoutLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const config = getPublicStoreConfig(getDb());
+  const user = await getUserFromHeaders(await headers()).catch(() => null);
+  const isStaff = isStaffRole(user?.role);
   const year = new Date().getFullYear();
   return (
     <div className="flex min-h-dvh flex-col bg-background">
       <CurrencyFormatSync format={config.store.currencyFormat} />
       <CartSync />
-      <AnalyticsScripts config={config.analytics} />
+      {!isStaff ? <AnalyticsScripts config={config.analytics} /> : null}
       <a
         href="#main"
         className="sr-only z-50 rounded-md bg-primary px-4 py-3 text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2"

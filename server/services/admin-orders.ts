@@ -501,19 +501,24 @@ export function editOrder(db: DB, actor: StaffUser, orderId: number, input: Edit
       if (itemChanges.length) fields.push("items");
     }
 
-    // A new city or new items change the totals; fixing a name or phone number never does. An order that
-    // is already paid keeps its delivery fee when only the city changes.
+    // A new city, new items, or a custom delivery fee change the totals; fixing a name or phone number never does.
+    // An order that is already paid keeps its delivery fee when only the city changes (unless admin overrides deliveryFee).
     const cityChanged = fields.includes("cityId");
-    if (itemChanges.length || (cityChanged && order.paymentStatus !== "paid")) {
+    const customFeeChanged = input.deliveryFee !== undefined && input.deliveryFee !== order.deliveryFee;
+    if (customFeeChanged) fields.push("deliveryFee");
+    if (itemChanges.length || customFeeChanged || (cityChanged && order.paymentStatus !== "paid")) {
       // Totals from the stored lines (D6: free delivery uses the subtotal before coupon).
       const lines = tx.select({ lineTotal: orderItems.lineTotal, lineTax: orderItems.lineTax }).from(orderItems).where(eq(orderItems.orderId, order.id)).all();
       const subtotal = lines.reduce((a, l) => a + l.lineTotal, 0);
       const taxTotal = lines.reduce((a, l) => a + l.lineTax, 0);
-      // Replacement orders are always delivered free (D5).
-      const deliveryFee = order.replacementForOrderId
-        ? 0
-        : computeDeliveryQuote(subtotal, loadDeliveryRule(tx), cityDeliveryFee(tx, input.cityId ?? order.cityId)).fee;
-      const grandTotal = subtotal - order.discountTotal + deliveryFee + (order.pricesIncludeTax ? 0 : taxTotal);
+      // Replacement orders are always delivered free (D5) unless admin explicitly sets a fee.
+      const deliveryFee =
+        input.deliveryFee !== undefined
+          ? input.deliveryFee
+          : order.replacementForOrderId
+            ? 0
+            : computeDeliveryQuote(subtotal, loadDeliveryRule(tx), cityDeliveryFee(tx, input.cityId ?? order.cityId)).fee;
+      const grandTotal = Math.max(0, subtotal - order.discountTotal + deliveryFee + (order.pricesIncludeTax ? 0 : taxTotal));
       Object.assign(patch, { subtotal, taxTotal, deliveryFee, grandTotal });
     }
 

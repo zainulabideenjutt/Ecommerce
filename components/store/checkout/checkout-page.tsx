@@ -893,10 +893,12 @@ export function CheckoutPage() {
                 </p>
               ) : null}
 
-              <p className="flex items-start gap-2 rounded-lg bg-brand-soft px-3.5 py-2.5 text-sm text-brand-soft-foreground lg:hidden">
-                <PackageCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-brand" />
-                <span>{data.quote.openParcelText}</span>
-              </p>
+              {data.quote.openParcelText ? (
+                <p className="flex items-start gap-2 rounded-lg bg-brand-soft px-3.5 py-2.5 text-sm text-brand-soft-foreground lg:hidden">
+                  <PackageCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-brand" />
+                  <span>{data.quote.openParcelText}</span>
+                </p>
+              ) : null}
             </section>
 
             <PlaceOrder
@@ -1348,10 +1350,12 @@ function CheckoutSummary({
           </span>
         </div>
 
-        <div className="flex items-start gap-2.5 rounded-xl bg-brand-soft p-3.5 text-xs text-brand-soft-foreground">
-          <PackageCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-brand" />
-          <span className="leading-relaxed font-medium">{quote.openParcelText}</span>
-        </div>
+        {quote.openParcelText ? (
+          <div className="flex items-start gap-2.5 rounded-xl bg-brand-soft p-3.5 text-xs text-brand-soft-foreground">
+            <PackageCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-brand" />
+            <span className="leading-relaxed font-medium">{quote.openParcelText}</span>
+          </div>
+        ) : null}
       </div>
 
       {quoteFailed ? (

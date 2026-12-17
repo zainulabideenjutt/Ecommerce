@@ -28,19 +28,26 @@ const CURRENCY = "PKR";
 const PURCHASE_KEY = "zw-analytics-purchase:";
 
 let state: "pending" | "on" | "off" = "pending";
+let activeGa4Id: string | null = null;
 let queue: Array<() => void> = [];
 /** Fallback when localStorage is blocked (private mode): at least once per page load. */
 const sentThisLoad = new Set<string>();
 
+function isAdminPath(): boolean {
+  return typeof window !== "undefined" && Boolean(window.location?.pathname?.startsWith("/admin"));
+}
+
 /** Installs the gtag / fbq stubs once per page load and sends anything queued before that. */
 export function startAnalytics(config: AnalyticsConfig): void {
   if (state !== "pending" || typeof window === "undefined") return;
-  if (!config.ga4Id && !config.metaPixelId) {
+  if (isAdminPath() || (!config.ga4Id && !config.metaPixelId)) {
     state = "off";
     queue = [];
     return;
   }
+  activeGa4Id = config.ga4Id;
   if (config.ga4Id) {
+    (window as unknown as Record<string, unknown>)[`ga-disable-${config.ga4Id}`] = false;
     window.dataLayer = window.dataLayer || [];
     // gtag.js reads the `arguments` object itself, as in Google's snippet.
     window.gtag = function gtag() {
@@ -72,15 +79,38 @@ export function startAnalytics(config: AnalyticsConfig): void {
   for (const send of pending) send();
 }
 
+/** Stops GA4 and Meta Pixel if previously loaded in the same tab (e.g. storefront → /admin SPA nav). */
+export function disableAnalyticsForAdmin(ga4Id?: string | null): void {
+  state = "off";
+  queue = [];
+  if (typeof window === "undefined") return;
+  const id = ga4Id ?? activeGa4Id;
+  if (id) {
+    (window as unknown as Record<string, unknown>)[`ga-disable-${id}`] = true;
+  }
+  if (window.gtag) {
+    window.gtag = () => {};
+  }
+  if (window.fbq) {
+    const noop = (() => {}) as Fbq;
+    noop.push = noop;
+    noop.loaded = true;
+    noop.version = "2.0";
+    noop.queue = [];
+    window.fbq = noop;
+  }
+}
+
 /** Test helper: forget the set-up so the next startAnalytics() runs again. */
 export function resetAnalyticsForTests(): void {
   state = "pending";
+  activeGa4Id = null;
   queue = [];
   sentThisLoad.clear();
 }
 
 function send(fn: () => void): void {
-  if (typeof window === "undefined" || state === "off") return;
+  if (typeof window === "undefined" || state === "off" || isAdminPath()) return;
   if (state === "pending") queue.push(fn);
   else fn();
 }

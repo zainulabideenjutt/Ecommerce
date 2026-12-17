@@ -22,10 +22,12 @@ import { deliverySettingsPatchSchema, type DeliverySettings } from "@/shared/con
 
 type Values = {
   chargeEnabled: boolean;
+  standardDeliveryFee: string;
   freeAboveEnabled: boolean;
   freeAboveAmount: string;
   codEnabled: boolean;
   codMaxOrderValue: string;
+  openParcelEnabled: boolean;
   openParcelText: string;
   returnWindowDays: string;
 };
@@ -33,8 +35,10 @@ type Values = {
 // Client checks: rupee text → paisa, then the contract schema. Errors land on each field.
 function validate({ value }: { value: Values }) {
   const fields: Record<string, string> = {};
+  const std = parseRupees(value.standardDeliveryFee);
   const free = parseRupees(value.freeAboveAmount);
   const max = parseRupees(value.codMaxOrderValue);
+  if (Number.isNaN(std)) fields.standardDeliveryFee = t("settings.ui.delivery.standardFeeInvalid");
   if (Number.isNaN(free) || free === 0) fields.freeAboveAmount = t("settings.ui.delivery.amountInvalid");
   else if (value.freeAboveEnabled && free === null) fields.freeAboveAmount = t("settings.ui.delivery.freeAboveRequired");
   if (Number.isNaN(max) || max === 0) fields.codMaxOrderValue = t("settings.ui.delivery.amountInvalid");
@@ -48,10 +52,12 @@ function validate({ value }: { value: Values }) {
 function toPatch(v: Values) {
   return {
     chargeEnabled: v.chargeEnabled,
+    standardDeliveryFee: parseRupees(v.standardDeliveryFee),
     freeAboveEnabled: v.freeAboveEnabled,
     freeAboveAmount: parseRupees(v.freeAboveAmount),
     codEnabled: v.codEnabled,
     codMaxOrderValue: parseRupees(v.codMaxOrderValue),
+    openParcelEnabled: v.openParcelEnabled,
     openParcelText: v.openParcelText,
     returnWindowDays: v.returnWindowDays.trim() === "" ? Number.NaN : Number(v.returnWindowDays),
   };
@@ -70,10 +76,12 @@ export function DeliverySettingsForm({
   const form = useForm({
     defaultValues: {
       chargeEnabled: settings.chargeEnabled,
+      standardDeliveryFee: rupeesText(settings.standardDeliveryFee),
       freeAboveEnabled: settings.freeAboveEnabled,
       freeAboveAmount: rupeesText(settings.freeAboveAmount),
       codEnabled: settings.codEnabled,
       codMaxOrderValue: rupeesText(settings.codMaxOrderValue),
+      openParcelEnabled: settings.openParcelEnabled,
       openParcelText: settings.openParcelText,
       returnWindowDays: String(settings.returnWindowDays),
     } satisfies Values as Values,
@@ -90,7 +98,7 @@ export function DeliverySettingsForm({
     },
   });
 
-  const rupees = (name: "freeAboveAmount" | "codMaxOrderValue", id: string, label: string, hint: string, disabled: boolean) => (
+  const rupees = (name: "standardDeliveryFee" | "freeAboveAmount" | "codMaxOrderValue", id: string, label: string, hint: string, disabled: boolean) => (
     <form.Field name={name}>
       {(field) => {
         const errs = errors.errorsFor(name, field.state.meta.errors);
@@ -161,6 +169,7 @@ export function DeliverySettingsForm({
             <form.Subscribe selector={(s) => [s.values.chargeEnabled, s.values.freeAboveEnabled] as const}>
               {([chargeEnabled, freeAboveEnabled]) => (
                 <>
+                  {rupees("standardDeliveryFee", "delivery-standard-fee", t("settings.ui.delivery.standardFee"), t("settings.ui.delivery.standardFeeHint"), !chargeEnabled)}
                   <form.Field name="freeAboveEnabled">
                     {(field) => (
                       <SwitchField
@@ -200,13 +209,28 @@ export function DeliverySettingsForm({
             <form.Subscribe selector={(s) => s.values.codEnabled}>
               {(codEnabled) => rupees("codMaxOrderValue", "delivery-cod-max", t("settings.ui.delivery.codMax"), t("settings.ui.delivery.codMaxHint"), !codEnabled)}
             </form.Subscribe>
-            <form.Field name="openParcelText">
+            <form.Field name="openParcelEnabled">
               {(field) => (
-                <FormField id="delivery-open-parcel" label={t("settings.ui.delivery.openParcel")} hint={t("settings.ui.delivery.openParcelHint")} errors={errors.errorsFor("openParcelText", field.state.meta.errors)}>
-                  <Textarea id="delivery-open-parcel" rows={2} maxLength={300} value={field.state.value} onBlur={field.handleBlur} onChange={(e) => field.handleChange(e.target.value)} />
-                </FormField>
+                <SwitchField
+                  id="delivery-open-parcel-enabled"
+                  label={t("settings.ui.delivery.openParcelEnabled")}
+                  hint={t("settings.ui.delivery.openParcelEnabledHint")}
+                  checked={field.state.value}
+                  onCheckedChange={field.handleChange}
+                />
               )}
             </form.Field>
+            <form.Subscribe selector={(s) => s.values.openParcelEnabled}>
+              {(openParcelEnabled) => (
+                <form.Field name="openParcelText">
+                  {(field) => (
+                    <FormField id="delivery-open-parcel" label={t("settings.ui.delivery.openParcel")} hint={t("settings.ui.delivery.openParcelHint")} errors={errors.errorsFor("openParcelText", field.state.meta.errors)}>
+                      <Textarea id="delivery-open-parcel" rows={2} maxLength={300} disabled={!openParcelEnabled} value={field.state.value} onBlur={field.handleBlur} onChange={(e) => field.handleChange(e.target.value)} />
+                    </FormField>
+                  )}
+                </form.Field>
+              )}
+            </form.Subscribe>
             <form.Field name="returnWindowDays">
               {(field) => (
                 <FormField id="delivery-return-window" label={t("settings.ui.delivery.returnWindow")} hint={t("settings.ui.delivery.returnWindowHint")} errors={errors.errorsFor("returnWindowDays", field.state.meta.errors)}>

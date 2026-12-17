@@ -701,7 +701,8 @@ export function orderDetail(db: Conn, order: Order): OrderDetail {
     for (const p of live) urls.set(p.id, `/${p.categorySlug}/${p.slug}`);
   }
   const history = db.select().from(orderStatusHistory).where(eq(orderStatusHistory.orderId, order.id)).orderBy(asc(orderStatusHistory.createdAt), asc(orderStatusHistory.id)).all();
-  const openParcelText = getSettings(db, ["policy.open_parcel_text"])["policy.open_parcel_text"];
+  const openParcelSettings = getSettings(db, ["policy.open_parcel_enabled", "policy.open_parcel_text"]);
+  const openParcelText = openParcelSettings["policy.open_parcel_enabled"] ? openParcelSettings["policy.open_parcel_text"] : "";
 
   return {
     orderNumber: order.orderNumber,

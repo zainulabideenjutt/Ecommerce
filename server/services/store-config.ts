@@ -65,7 +65,7 @@ export function getPublicStoreConfig(db: DB): PublicStoreConfig {
     },
     analytics: { ga4Id: s["analytics.ga4_id"], metaPixelId: s["analytics.meta_pixel_id"] },
     delivery: { ...delivery, message: deliveryMessage({ ...delivery, fees }) },
-    openParcelText: s["policy.open_parcel_text"],
+    openParcelText: s["policy.open_parcel_enabled"] ? s["policy.open_parcel_text"] : "",
     // An online method shows only once its credentials are saved (FR-A6.4).
     paymentMethods: PAYMENT_METHODS.filter((m) => s[`payments.${m}.enabled`] && (m === "cod" || getGateway(db, m) !== null)),
     cod: { maxOrderValue: s["cod.max_order_value"] },

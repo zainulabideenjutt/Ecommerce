@@ -46,6 +46,12 @@ const phoneOtpVerifySchema = z.object({
   disableSession: z.boolean().optional(),
 });
 
+const forgotPasswordSchema = z.object({
+  identifier: z.string().trim().min(1, "Enter your email address or mobile number.").max(120),
+});
+
+const plainEmailSchema = z.string().trim().toLowerCase().pipe(z.email().max(120));
+
 function buildForwardedRequest(c: Context, targetPathname: string, payload: unknown): Request {
   const url = new URL(c.req.url);
   url.pathname = targetPathname;
@@ -217,6 +223,55 @@ export const authExtrasRoutes = new Hono()
 
     return copyResponseWithBody(res, JSON.stringify(data));
   })
+
+  .post(
+    "/forgot-password",
+    rateLimit({ name: "forgot-password-ip", limit: 5, windowMs: TEN_MINUTES }),
+    validate("json", forgotPasswordSchema),
+    async (c) => {
+      const { identifier } = c.req.valid("json");
+      const db = getDb();
+
+      const emailParsed = plainEmailSchema.safeParse(identifier);
+      const normalizedPhone = emailParsed.success ? null : normalizePkMobile(identifier);
+
+      if (!emailParsed.success && !normalizedPhone) {
+        throw validationError({
+          identifier: ["Enter a valid email address or Pakistani mobile number (03XX XXXXXXX)."],
+        });
+      }
+
+      const rateKey = emailParsed.success ? `email:${emailParsed.data}` : `phone:${normalizedPhone}`;
+      const idLimit = consumeRateLimit(db, `forgot-password:${rateKey}`, 3, TEN_MINUTES);
+      if (!idLimit.allowed) {
+        const retryAfter = Math.max(1, Math.ceil((idLimit.resetAt - Date.now()) / 1000));
+        c.header("Retry-After", String(retryAfter));
+        return c.json(errorBody("RATE_LIMITED", t("errors.rateLimited")), 429);
+      }
+
+      let targetEmail: string | null = emailParsed.success ? emailParsed.data : null;
+      if (!targetEmail && normalizedPhone) {
+        const matched = db
+          .select({ email: user.email })
+          .from(user)
+          .where(eq(user.phoneNumber, normalizedPhone))
+          .get();
+        if (matched?.email && !isPlaceholderEmail(matched.email)) {
+          targetEmail = matched.email;
+        }
+      }
+
+      if (targetEmail && !isPlaceholderEmail(targetEmail)) {
+        const res = await forwardAndNormalizeError(c, "/api/auth/request-password-reset", {
+          email: targetEmail,
+          redirectTo: "/account/forgot-password",
+        });
+        if (!res.ok && res.status === 429) return res;
+      }
+
+      return c.json({ ok: true, expiresInMinutes: 10 });
+    },
+  )
 
   .post(
     "/phone-otp/send",

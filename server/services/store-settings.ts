@@ -14,7 +14,7 @@ import type { Conn, DB } from "../db/client";
 import { cities } from "../db/schema";
 import { notFound, validationError } from "../lib/errors";
 import { logActivity, type Actor } from "./activity-log";
-import { getDeliveryZone, hasDefaultZone } from "./delivery";
+import { getDefaultZoneFee, getDeliveryZone, hasDefaultZone, setDefaultZoneFee } from "./delivery";
 import { deleteStoreLogoFiles, uploadStoreLogo, type ImageDeps, type UploadFile } from "./images";
 import { queueWhatsAppTemplates } from "./notifications";
 import { getSetting, getSettings, setSettings } from "./settings";
@@ -52,9 +52,10 @@ const DELIVERY_KEYS = {
   freeAboveAmount: "delivery.free_above_amount",
   codEnabled: "payments.cod.enabled",
   codMaxOrderValue: "cod.max_order_value",
+  openParcelEnabled: "policy.open_parcel_enabled",
   openParcelText: "policy.open_parcel_text",
   returnWindowDays: "returns.window_days",
-} as const satisfies Record<keyof DeliverySettings, SettingKey>;
+} as const satisfies Record<Exclude<keyof DeliverySettings, "standardDeliveryFee">, SettingKey>;
 
 const KEEP_EMPTY_STRING = new Set(["tagline", "whatsappGreeting", "whatsappProductMessage"]);
 
@@ -139,10 +140,12 @@ export function getDeliverySettings(conn: Conn): DeliverySettings {
   const s = getSettings(conn, Object.values(DELIVERY_KEYS));
   return {
     chargeEnabled: s["delivery.charge_enabled"],
+    standardDeliveryFee: getDefaultZoneFee(conn),
     freeAboveEnabled: s["delivery.free_above_enabled"],
     freeAboveAmount: s["delivery.free_above_amount"],
     codEnabled: s["payments.cod.enabled"],
     codMaxOrderValue: s["cod.max_order_value"],
+    openParcelEnabled: s["policy.open_parcel_enabled"],
     openParcelText: s["policy.open_parcel_text"],
     returnWindowDays: s["returns.window_days"],
   };
@@ -159,10 +162,15 @@ export function updateDeliverySettings(
     throw validationError({ freeAboveAmount: [t("content.server.freeAboveAmountRequired")] });
   }
   // Charging without a zone would let customers order with no delivery fee (FR-S.1).
-  if (patch.chargeEnabled && !hasDefaultZone(db)) throw validationError({ chargeEnabled: [t("delivery.server.zoneRequired")] });
+  if (patch.chargeEnabled && patch.standardDeliveryFee == null && !hasDefaultZone(db)) {
+    throw validationError({ chargeEnabled: [t("delivery.server.zoneRequired")] });
+  }
   const values = toSettingValues(DELIVERY_KEYS, patch);
   db.transaction((tx) => {
     setSettings(tx, values, { updatedBy: actor.id });
+    if (patch.standardDeliveryFee !== undefined && patch.standardDeliveryFee !== null) {
+      setDefaultZoneFee(tx, patch.standardDeliveryFee, actor.id);
+    }
     logActivity(tx, actor, {
       action: "settings.delivery",
       entityType: "settings",

@@ -89,6 +89,31 @@ export function getDeliveryZone(conn: Conn, id: number): DeliveryZoneDetail {
 /** Whether charges may be on: some zone has to cover the cities that aren't in one. */
 export const hasDefaultZone = (conn: Conn): boolean => zoneFee(conn, defaultZoneId(conn)) !== null;
 
+/** Current fee of the default delivery zone ("Rest of Pakistan"), or null if no default zone exists yet. */
+export const getDefaultZoneFee = (conn: Conn): number | null => zoneFee(conn, defaultZoneId(conn));
+
+/** Updates the default zone's fee, or creates a default "Rest of Pakistan" zone if none exists yet. */
+export function setDefaultZoneFee(tx: Conn, fee: number, actorId: string): void {
+  const now = Date.now();
+  const id = defaultZoneId(tx);
+  if (id !== null && zoneFee(tx, id) !== null) {
+    tx.update(deliveryZones).set({ fee, updatedAt: now }).where(eq(deliveryZones.id, id)).run();
+    return;
+  }
+  const existing = tx.select({ id: deliveryZones.id }).from(deliveryZones).where(eq(deliveryZones.name, "Rest of Pakistan")).get();
+  if (existing) {
+    tx.update(deliveryZones).set({ fee, updatedAt: now }).where(eq(deliveryZones.id, existing.id)).run();
+    setSettings(tx, { "delivery.default_zone_id": existing.id }, { updatedBy: actorId });
+    return;
+  }
+  const created = tx
+    .insert(deliveryZones)
+    .values({ name: "Rest of Pakistan", fee, sortOrder: 99, createdAt: now, updatedAt: now })
+    .returning({ id: deliveryZones.id })
+    .get();
+  setSettings(tx, { "delivery.default_zone_id": created.id }, { updatedBy: actorId });
+}
+
 function assertNameFree(tx: Conn, name: string, excludeId?: number) {
   const taken = tx
     .select({ id: deliveryZones.id, name: deliveryZones.name })

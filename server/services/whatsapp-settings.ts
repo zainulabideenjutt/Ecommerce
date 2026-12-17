@@ -507,6 +507,11 @@ export function cloudWhatsAppProvider(db: DB, { ignoreSwitch = false } = {}): Cl
   return credentials && new CloudWhatsAppProvider(db, credentials);
 }
 
+/** True when WhatsApp Cloud API is connected and switched on for automated messages/OTPs. */
+export function isWhatsAppOtpEnabled(db: DB): boolean {
+  return cloudWhatsAppProvider(db) !== null;
+}
+
 // ── Test message ────────────────────────────────────────────────────────────
 
 /** Queues one sample order message. Works before sending is switched on, so it can be checked first. */

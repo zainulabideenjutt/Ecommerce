@@ -198,6 +198,7 @@ export const editOrderSchema = z
     email: z.union([z.email("Enter a valid email address.").max(120), z.literal("")]).optional().nullable(),
     cityId: z.number().int().positive().optional(),
     addressLine: z.string().trim().min(10, "Enter the full address (house, street, area).").max(300).optional(),
+    deliveryFee: z.number().int().min(0, "Delivery fee cannot be negative.").max(10_000_000).optional(),
     notes: z.string().trim().max(500).optional().nullable(),
   })
   .refine((v) => Object.values(v).some((x) => x !== undefined), "Nothing to update");

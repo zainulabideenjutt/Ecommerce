@@ -7,6 +7,7 @@ import { t } from "@/i18n";
 import { getUserFromHeaders } from "@/server/auth/middleware";
 import { getDb } from "@/server/db/client";
 import { getPublicStoreConfig } from "@/server/services/store-config";
+import { isWhatsAppOtpEnabled } from "@/server/services/whatsapp-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -29,5 +30,14 @@ export default async function LoginPage({
   const googleEnabled = Boolean(
     process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET,
   );
-  return <CustomerAuthView initialTab="signin" nextUrl={nextUrl} googleEnabled={googleEnabled} storeName={getPublicStoreConfig(getDb()).store.name} />;
+  const db = getDb();
+  return (
+    <CustomerAuthView
+      initialTab="signin"
+      nextUrl={nextUrl}
+      googleEnabled={googleEnabled}
+      storeName={getPublicStoreConfig(db).store.name}
+      whatsappOtpEnabled={isWhatsAppOtpEnabled(db)}
+    />
+  );
 }

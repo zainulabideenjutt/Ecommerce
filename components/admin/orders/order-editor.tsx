@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { ApiError } from "@/client/admin-api";
+import { ApiError, parseRupees, rupeesText } from "@/client/admin-api";
 import { adminOrdersApi } from "@/client/admin-orders";
 import { OptionSelect } from "@/components/admin/fields";
 import { FormField } from "@/components/admin/form-field";
@@ -79,6 +79,7 @@ export function OrderEditor({ order, cities }: { order: AdminOrderDetail; cities
   const [email, setEmail] = useState(order.email ?? "");
   const [cityId, setCityId] = useState(order.cityId ? String(order.cityId) : "");
   const [addressLine, setAddressLine] = useState(order.addressLine);
+  const [deliveryFeeInput, setDeliveryFeeInput] = useState(rupeesText(order.deliveryFee));
   const [notes, setNotes] = useState(order.notes ?? "");
   const [fields, setFields] = useState<Fields>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -132,6 +133,12 @@ export function OrderEditor({ order, cities }: { order: AdminOrderDetail; cities
     setFields({});
     setFormError(null);
     if (lines.length === 0) return setFormError(t("adminOrders.ui.edit.needItem"));
+    const parsedDeliveryFee = deliveryFeeInput.trim() === "" ? 0 : parseRupees(deliveryFeeInput);
+    if (parsedDeliveryFee === null || Number.isNaN(parsedDeliveryFee)) {
+      setFields({ deliveryFee: [t("settings.ui.delivery.standardFeeInvalid")] });
+      setFormError(t("adminOrders.ui.edit.checkFields"));
+      return;
+    }
     setSaving(true);
     try {
       await adminOrdersApi.edit(order.id, {
@@ -141,6 +148,7 @@ export function OrderEditor({ order, cities }: { order: AdminOrderDetail; cities
         email: email.trim(),
         ...(cityId ? { cityId: Number(cityId) } : {}),
         addressLine: addressLine.trim(),
+        ...(parsedDeliveryFee !== order.deliveryFee ? { deliveryFee: parsedDeliveryFee } : {}),
         notes: notes.trim() || null,
       });
       toast.success(t("adminOrders.ui.edit.saved", { number: order.orderNumber }));
@@ -311,6 +319,23 @@ export function OrderEditor({ order, cities }: { order: AdminOrderDetail; cities
             </div>
             <FormField id="eo-address" label={t("adminOrders.ui.edit.address")} errors={err("addressLine")}>
               <Textarea id="eo-address" rows={2} maxLength={300} value={addressLine} onChange={(e) => setAddressLine(e.target.value)} aria-invalid={err("addressLine").length > 0 || undefined} />
+            </FormField>
+            <FormField
+              id="eo-delivery-fee"
+              label={t("adminOrders.ui.edit.deliveryFee")}
+              hint={t("adminOrders.ui.edit.deliveryFeeHint")}
+              errors={err("deliveryFee")}
+            >
+              <Input
+                id="eo-delivery-fee"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                className="max-w-44"
+                value={deliveryFeeInput}
+                onChange={(e) => setDeliveryFeeInput(e.target.value)}
+                aria-invalid={err("deliveryFee").length > 0 || undefined}
+              />
             </FormField>
             <FormField id="eo-notes" label={t("adminOrders.ui.edit.notes")} errors={err("notes")}>
               <Textarea id="eo-notes" rows={2} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} />

@@ -321,10 +321,12 @@ export function OrderReceived({ orderNumber }: { orderNumber: string }) {
                 <p className="text-sm font-semibold text-foreground">
                   {order.paymentMethodLabel} · {paymentStatusLabel(order.paymentStatus)}
                 </p>
-                <div className="flex items-start gap-2.5 rounded-lg bg-brand-soft p-3 text-xs text-brand-soft-foreground">
-                  <PackageCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-brand" />
-                  <span className="leading-relaxed">{order.openParcelText}</span>
-                </div>
+                {order.openParcelText ? (
+                  <div className="flex items-start gap-2.5 rounded-lg bg-brand-soft p-3 text-xs text-brand-soft-foreground">
+                    <PackageCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-brand" />
+                    <span className="leading-relaxed">{order.openParcelText}</span>
+                  </div>
+                ) : null}
               </section>
             </div>
           </div>

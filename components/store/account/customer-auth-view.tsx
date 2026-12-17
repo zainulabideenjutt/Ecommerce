@@ -66,6 +66,7 @@ export interface CustomerAuthViewProps {
   nextUrl: string;
   googleEnabled: boolean;
   storeName: string;
+  whatsappOtpEnabled?: boolean;
 }
 
 export function CustomerAuthView({
@@ -73,6 +74,7 @@ export function CustomerAuthView({
   nextUrl,
   googleEnabled,
   storeName,
+  whatsappOtpEnabled = false,
 }: CustomerAuthViewProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -233,7 +235,7 @@ export function CustomerAuthView({
         password: parsed.data.password,
       };
       if (parsed.data.email) payload.email = parsed.data.email;
-      if (parsed.data.phoneNumber) {
+      if (parsed.data.phoneNumber && whatsappOtpEnabled) {
         payload.phoneNumber = parsed.data.phoneNumber;
       }
 
@@ -254,7 +256,7 @@ export function CustomerAuthView({
       await authClient.getSession({ fetchOptions: { cache: "no-store" } });
       await syncGuestWishlistAfterAuth(queryClient);
 
-      if (parsed.data.phoneNumber) {
+      if (parsed.data.phoneNumber && whatsappOtpEnabled) {
         let otpSent = false;
         try {
           const otpRes = await fetch("/api/auth/phone-otp/send", {
@@ -419,7 +421,7 @@ export function CustomerAuthView({
               </Field>
             </FieldGroup>
 
-            {signInMode === "phone" ? (
+            {signInMode === "phone" && whatsappOtpEnabled ? (
               <div className="flex items-center justify-between rounded-xl bg-surface px-3 py-2 text-xs text-muted-foreground">
                 <span className="inline-flex items-center gap-1.5">
                   <Smartphone aria-hidden className="size-3.5 text-brand" />

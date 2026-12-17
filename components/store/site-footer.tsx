@@ -138,7 +138,7 @@ export function SiteFooter({ config, categories = [] }: { config: PublicStoreCon
           </Fold>
           <Fold title={t("footer.deliveryTitle")}>
             <p className="text-sm text-muted-foreground">
-              {config.delivery.message}. {config.openParcelText}
+              {config.delivery.message}.{config.openParcelText ? ` ${config.openParcelText}` : ""}
             </p>
             <LinkList links={help} />
           </Fold>

@@ -49,6 +49,7 @@ export function createAuth(db: DB) {
       maxPasswordLength: 128,
       // A reset (email link or WhatsApp OTP) signs out every older session.
       revokeSessionsOnPasswordReset: true,
+      resetPasswordTokenExpiresIn: 600,
       password: {
         hash: (password) => hashPassword(password),
         verify: ({ hash: stored, password }) => verifyPassword(stored, password),
@@ -61,7 +62,7 @@ export function createAuth(db: DB) {
           event: "password_reset",
           to: u.email,
           subject: "Reset your TotBay password",
-          body: `Reset your TotBay password using this link: ${url}`,
+          body: `Reset your TotBay password using this link (expires in 10 minutes): ${url}`,
         });
         drainSoon();
       },

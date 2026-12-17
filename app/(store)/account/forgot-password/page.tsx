@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { ForgotPasswordView } from "@/components/store/account/forgot-password-view";
 import { t } from "@/i18n";
+import { getDb } from "@/server/db/client";
+import { isWhatsAppOtpEnabled } from "@/server/services/whatsapp-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -17,5 +19,5 @@ export default async function ForgotPasswordPage({
   const sp = await searchParams;
   const rawToken = sp.token;
   const token = Array.isArray(rawToken) ? (rawToken[0] ?? null) : (rawToken ?? null);
-  return <ForgotPasswordView initialToken={token} />;
+  return <ForgotPasswordView initialToken={token} whatsappOtpEnabled={isWhatsAppOtpEnabled(getDb())} />;
 }
