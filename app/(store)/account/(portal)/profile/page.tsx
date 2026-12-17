@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 };
 
 export default async function AccountProfilePage() {
-  const user = await requireCustomerPage("/account/profile");
+  const user = await requireCustomerPage();
   // FR-A8.4: team accounts change their details on /admin/profile, never here.
   if (isStaffRole(user.role)) return <TeamProfileCard name={user.name} email={user.email} role={user.role} />;
   return <AccountProfileView initialProfile={getCustomerProfile(getDb(), user.id)} />;

@@ -13,6 +13,6 @@ export const metadata: Metadata = {
 };
 
 export default async function AccountReviewsPage() {
-  const user = await requireCustomerPage("/account/reviews");
+  const user = await requireCustomerPage();
   return <MyReviewsView {...listMyReviews(getDb(), user)} />;
 }

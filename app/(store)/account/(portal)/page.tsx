@@ -13,6 +13,6 @@ export const metadata: Metadata = {
 };
 
 export default async function AccountPage() {
-  const user = await requireCustomerPage("/account");
+  const user = await requireCustomerPage();
   return <AccountDashboard initialProfile={getCustomerProfile(getDb(), user.id)} />;
 }
