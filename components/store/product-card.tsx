@@ -70,7 +70,7 @@ export function ProductCard({
           )}
 
           {product.image && product.hoverImage ? (
-            // Image rollover on devices with hover support.
+            // Image rollover on desktop devices with hover support; hidden + lazy so mobile never downloads a second image.
             <img
               src={product.hoverImage.src}
               srcSet={product.hoverImage.srcSet}
@@ -79,8 +79,9 @@ export function ProductCard({
               aria-hidden
               width={640}
               height={640}
+              loading="lazy"
               decoding="async"
-              className="product-card-hover-img absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-300 group-hover/card:opacity-100 motion-reduce:transition-none"
+              className="product-card-hover-img absolute inset-0 hidden h-full w-full object-cover opacity-0 transition-opacity duration-300 group-hover/card:opacity-100 lg:block motion-reduce:transition-none"
             />
           ) : null}
 

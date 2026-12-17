@@ -16,21 +16,35 @@ import { Card, CardContent } from "@/components/ui/card";
 import { t } from "@/i18n";
 import { getDb } from "@/server/db/client";
 import { getStorefrontHome } from "@/server/services/home";
-import { largestImage, shareMetadata } from "@/server/services/seo";
+import { absoluteUrl, largestImage, shareMetadata } from "@/server/services/seo";
 import { getSettings } from "@/server/services/settings";
 import { getPublicStoreConfig } from "@/server/services/store-config";
 
-// NFR-10: the home page's title is the store name itself (no "| store" suffix); the first
-// banner is the share picture, else the logo.
+// NFR-10: rich brand + category title and description so Google recognises the brand and ranks the
+// homepage first; the first banner is the share picture, else the logo.
 export function generateMetadata(): Metadata {
   const db = getDb();
   const s = getSettings(db, ["store.name", "store.tagline"]);
+  const name = s["store.name"];
+  const title = `${name} — ${t("home.seo.titleSuffix")}`;
+  const description = s["store.tagline"]
+    ? `${s["store.tagline"]} ${t("home.seo.defaultDescription", { name })}`
+    : t("home.seo.defaultDescription", { name });
   const banner = getStorefrontHome(db).banners.find((b) => b.image);
-  const description = s["store.tagline"] || undefined;
   return {
-    title: { absolute: s["store.name"] },
+    title: { absolute: title },
     description,
-    ...shareMetadata(db, { title: s["store.name"], description, path: "/", image: largestImage(banner?.image), imageAlt: banner?.title }),
+    keywords: [
+      name,
+      `${name} Pakistan`,
+      "kids toys Pakistan",
+      "creative activity books for kids",
+      "fun books for kids Pakistan",
+      "acrylic LED board Pakistan",
+      "kids essentials online Pakistan",
+      "cash on delivery toys Pakistan",
+    ],
+    ...shareMetadata(db, { title, description, path: "/", image: largestImage(banner?.image), imageAlt: banner?.title }),
   };
 }
 
@@ -43,10 +57,56 @@ export default function Home() {
 
   const benefits = [
     { Icon: Truck, title: config.delivery.message, body: t("home.benefit.deliveryBody") },
-    { Icon: PackageOpen, title: t("home.benefit.openTitle"), body: t("home.benefit.openBody") },
+    ...(config.openParcelText
+      ? [{ Icon: PackageOpen, title: t("home.benefit.openTitle"), body: t("home.benefit.openBody") }]
+      : []),
     { Icon: Banknote, title: t("home.benefit.codTitle"), body: t("home.benefit.codBody") },
     { Icon: MessageCircleMore, title: t("home.benefit.confirmTitle"), body: t("home.benefit.confirmBody") },
   ];
+
+  const homeUrl = absoluteUrl("/");
+  const socialProfiles = Object.values(config.social).filter((url): url is string => Boolean(url));
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": `${homeUrl}#website`,
+        name: config.store.name,
+        alternateName: [`${config.store.name} Pakistan`, `${config.store.name}.com`],
+        url: homeUrl,
+        description: t("home.seo.defaultDescription", { name: config.store.name }),
+        inLanguage: "en-PK",
+        potentialAction: {
+          "@type": "SearchAction",
+          target: {
+            "@type": "EntryPoint",
+            urlTemplate: `${absoluteUrl("/search")}?q={search_term_string}`,
+          },
+          "query-input": "required name=search_term_string",
+        },
+      },
+      {
+        "@type": "Organization",
+        "@id": `${homeUrl}#organization`,
+        name: config.store.name,
+        url: homeUrl,
+        ...(config.store.logoUrl ? { logo: absoluteUrl(config.store.logoUrl) } : {}),
+        ...(socialProfiles.length > 0 ? { sameAs: socialProfiles } : {}),
+        ...(config.store.phone || config.store.email
+          ? {
+              contactPoint: {
+                "@type": "ContactPoint",
+                contactType: "customer service",
+                areaServed: "PK",
+                ...(config.store.phone ? { telephone: config.store.phone } : {}),
+                ...(config.store.email ? { email: config.store.email } : {}),
+              },
+            }
+          : {}),
+      },
+    ],
+  };
 
   const steps = [
     { title: t("home.step1.title"), body: t("home.step1.body") },
@@ -69,10 +129,14 @@ export default function Home() {
 
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}
+      />
       {home.banners.length > 0 ? (
         <>
           <h1 className="sr-only">
-            {config.store.name} — {config.store.tagline}
+            {config.store.name} — {t("home.seo.titleSuffix")}
           </h1>
           <BannerSlider banners={home.banners} kicker={t("home.hero.kicker")} tagline={config.store.tagline} />
         </>
@@ -182,6 +246,21 @@ export default function Home() {
                 <Link href={routes.faqs}>{t("home.help.faqs")}</Link>
               </Button>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="about-store-heading" className="mx-auto w-full max-w-7xl px-4 pb-10 lg:px-12 lg:pb-16">
+        <div className="rounded-xl border border-border/60 bg-card/60 p-5 sm:p-8">
+          <p className="mb-1.5 font-mono text-xs tracking-widest text-brand uppercase">
+            {t("home.seo.kicker", { name: config.store.name })}
+          </p>
+          <h2 id="about-store-heading" className="mb-3 text-lg font-semibold tracking-tight text-foreground sm:text-xl">
+            {t("home.seo.heading")}
+          </h2>
+          <div className="grid gap-3 text-sm leading-relaxed text-muted-foreground md:grid-cols-2 md:gap-6">
+            <p>{t("home.seo.body1", { name: config.store.name })}</p>
+            <p>{t("home.seo.body2", { name: config.store.name })}</p>
           </div>
         </div>
       </section>

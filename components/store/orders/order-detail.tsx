@@ -24,6 +24,7 @@ import {
   StorePageShell,
   SummaryRow,
 } from "@/components/store/orders/order-parts";
+import { InstallAppPrompt } from "@/components/store/install-app-prompt";
 import { OrderPushCard } from "@/components/store/orders/order-push-card";
 import { cancelOrder, fetchOrderDetail } from "@/components/store/orders/orders-client";
 import { Button } from "@/components/ui/button";
@@ -247,6 +248,7 @@ export function OrderDetailView({ orderNumber }: { orderNumber: string }) {
         token={token}
         active={!["delivered", "cancelled", "refunded", "returned"].includes(order.status)}
       />
+      <InstallAppPrompt />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8">
         <div className="flex min-w-0 flex-col gap-6 lg:col-span-8">

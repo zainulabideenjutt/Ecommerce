@@ -6,6 +6,7 @@ import { CartSync } from "@/components/store/cart/cart-sync";
 import { CurrencyFormatSync } from "@/components/store/content/currency-format";
 import { SiteFooter } from "@/components/store/site-footer";
 import { SiteHeader } from "@/components/store/site-header";
+import { NavProgress } from "@/components/store/nav-progress";
 import { PushPrompt } from "@/components/store/push-prompt";
 import { WhatsAppButton } from "@/components/store/whatsapp-button";
 import { StoreWhatsAppProvider } from "@/components/store/whatsapp-context";
@@ -28,6 +29,7 @@ export default async function StoreLayout({ children }: Readonly<{ children: Rea
   return (
     <div className="group/store flex min-h-dvh flex-col max-lg:pb-[calc(4rem+env(safe-area-inset-bottom))] max-lg:has-data-mobile-buybar:pb-0">
       <CurrencyFormatSync format={config.store.currencyFormat} />
+      <NavProgress />
       <CartSync />
       {!isStaff ? <AnalyticsScripts config={config.analytics} /> : null}
       <a

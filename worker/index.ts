@@ -216,22 +216,39 @@ export default {
       url.hostname = "totbay.com";
       return Response.redirect(url.toString(), 301);
     }
-    const canEdgeCache =
+    const isPublicMedia =
       request.method === "GET" &&
-      PUBLIC_CACHE_PATHS.has(url.pathname) &&
-      !request.headers.has("cookie") &&
-      !request.headers.has("authorization");
+      (url.pathname.startsWith("/uploads/") || url.pathname === "/api/push/icon.png");
+
+    const canEdgeCache =
+      isPublicMedia ||
+      (request.method === "GET" &&
+        PUBLIC_CACHE_PATHS.has(url.pathname) &&
+        !request.headers.has("cookie") &&
+        !request.headers.has("authorization"));
 
     if (canEdgeCache) {
       try {
         const cache = (caches as unknown as { default?: Cache }).default;
         if (cache) {
-          const hit = await cache.match(request);
+          // Normalize cache key for public media so cookies/headers don't split the edge cache.
+          const cacheKey = isPublicMedia ? new Request(url.toString(), { method: "GET" }) : request;
+          const hit = await cache.match(cacheKey);
           if (hit) return hit;
           const stub = env.STORE.get(env.STORE.idFromName("main"), { locationHint: "apac" });
           const res = await stub.fetch(request);
           if (res.status === 200) {
-            ctx.waitUntil(cache.put(request, res.clone()));
+            const toCache = isPublicMedia
+              ? new Response(res.clone().body, {
+                  status: res.status,
+                  headers: (() => {
+                    const h = new Headers(res.headers);
+                    if (!h.has("Cache-Control")) h.set("Cache-Control", "public, max-age=31536000, immutable");
+                    return h;
+                  })(),
+                })
+              : res.clone();
+            ctx.waitUntil(cache.put(cacheKey, toCache));
           }
           return res;
         }

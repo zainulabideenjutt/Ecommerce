@@ -4,11 +4,13 @@ import * as React from "react";
 import ChevronLeft from "lucide-react/icons/chevron-left";
 import ChevronRight from "lucide-react/icons/chevron-right";
 import Package from "lucide-react/icons/package";
+import RefreshCw from "lucide-react/icons/refresh-cw";
 import RotateCcw from "lucide-react/icons/rotate-ccw";
 import X from "lucide-react/icons/x";
 import ZoomIn from "lucide-react/icons/zoom-in";
 import ZoomOut from "lucide-react/icons/zoom-out";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import type { StorefrontProductImage } from "@/shared/storefront";
@@ -47,6 +49,10 @@ function touchDistance(t1: React.Touch, t2: React.Touch): number {
 
 export function ProductGallery({ images, productName }: ProductGalleryProps) {
   const [activeIndex, setActiveIndex] = React.useState(0);
+  const [imageStatus, setImageStatus] = React.useState<"loading" | "loaded" | "error">("loaded");
+  const [retryKey, setRetryKey] = React.useState(0);
+  const mainImgRef = React.useRef<HTMLImageElement | null>(null);
+  const preloadedRef = React.useRef<Set<string>>(new Set());
   const [zoomOpen, setZoomOpen] = React.useState(false);
   const [scale, setScale] = React.useState(1);
   const [offset, setOffset] = React.useState({ x: 0, y: 0 });
@@ -78,6 +84,41 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
   const safeIndex = count > 0 ? Math.min(activeIndex, count - 1) : 0;
   const activeImage = images[safeIndex] ?? null;
 
+  const preloadImage = React.useCallback((img: StorefrontProductImage | undefined) => {
+    if (!img || typeof window === "undefined") return;
+    if (preloadedRef.current.has(img.src)) return;
+    preloadedRef.current.add(img.src);
+    const loader = new window.Image();
+    if (img.srcSet) loader.srcset = img.srcSet;
+    loader.sizes = "(min-width: 1024px) 46vw, 100vw";
+    loader.src = img.src;
+  }, []);
+
+  // Sync loading state on image switch: if already cached by the browser, show immediately so
+  // the loader never gets stuck; otherwise show shimmer + spinner until onLoad or onError fires.
+  React.useEffect(() => {
+    if (!activeImage) return;
+    const el = mainImgRef.current;
+    if (el && el.complete && el.naturalWidth > 0) {
+      setImageStatus("loaded");
+    } else {
+      setImageStatus("loading");
+    }
+  }, [activeImage?.src, retryKey]);
+
+  // Gently preload adjacent images in the background for snappier switching on slow networks.
+  React.useEffect(() => {
+    if (count <= 1) return;
+    preloadImage(images[(safeIndex + 1) % count]);
+    if (count > 2) preloadImage(images[(safeIndex - 1 + count) % count]);
+  }, [safeIndex, count, images, preloadImage]);
+
+  const activeImageSrc = activeImage
+    ? retryKey > 0
+      ? `${activeImage.src}${activeImage.src.includes("?") ? "&" : "?"}r=${retryKey}`
+      : activeImage.src
+    : "";
+
   const resetZoomTransform = React.useCallback(() => {
     setScale(1);
     setOffset({ x: 0, y: 0 });
@@ -88,6 +129,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
       if (count === 0) return;
       const wrapped = ((index % count) + count) % count;
       setActiveIndex(wrapped);
+      setRetryKey(0);
       resetZoomTransform();
     },
     [count, resetZoomTransform],
@@ -381,8 +423,10 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
           className="group relative block size-full cursor-crosshair focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           <img
-            src={activeImage.src}
-            srcSet={activeImage.srcSet}
+            ref={mainImgRef}
+            key={`${activeImage.id}-${retryKey}`}
+            src={activeImageSrc}
+            srcSet={retryKey > 0 ? undefined : activeImage.srcSet}
             sizes="(min-width: 1024px) 46vw, 100vw"
             alt={activeImage.alt || productName}
             width={activeImage.width ?? 800}
@@ -390,10 +434,47 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
             loading="eager"
             fetchPriority="high"
             decoding="async"
-            className="size-full object-cover"
+            onLoad={() => setImageStatus("loaded")}
+            onError={() => setImageStatus("error")}
+            className={cn(
+              "size-full object-cover transition-opacity duration-200",
+              imageStatus === "loaded" ? "opacity-100" : "opacity-0",
+            )}
           />
-          {isHoverZooming ? <ZoomLens image={activeImage} zoom={hoverZoom} /> : null}
+          {imageStatus === "loading" ? (
+            <div
+              role="status"
+              aria-live="polite"
+              className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-surface-mid/90"
+            >
+              <div className="absolute inset-0 animate-pulse bg-muted/50" />
+              <div className="relative z-10 inline-flex items-center gap-2 rounded-full bg-background/90 px-3.5 py-1.5 text-xs font-medium text-foreground shadow-sm backdrop-blur-xs">
+                <Spinner className="size-3.5" />
+                <span>{t("product.gallery.loading")}</span>
+              </div>
+            </div>
+          ) : null}
+          {isHoverZooming && imageStatus === "loaded" ? <ZoomLens image={activeImage} zoom={hoverZoom} /> : null}
         </button>
+
+        {imageStatus === "error" ? (
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-surface-mid px-4 text-center">
+            <Package aria-hidden className="size-10 text-muted-foreground/60" />
+            <p className="text-sm text-muted-foreground">{t("product.gallery.loadFailed")}</p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setImageStatus("loading");
+                setRetryKey((k) => k + 1);
+              }}
+            >
+              <RefreshCw aria-hidden className="size-3.5" />
+              {t("product.gallery.retry")}
+            </Button>
+          </div>
+        ) : null}
 
         {/* Prev / Next arrows */}
         {count > 1 ? (
@@ -477,6 +558,9 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
                 key={img.id}
                 type="button"
                 onClick={() => selectIndex(index)}
+                onMouseEnter={() => preloadImage(img)}
+                onFocus={() => preloadImage(img)}
+                onTouchStart={() => preloadImage(img)}
                 aria-label={t("product.gallery.thumbnail", { index: index + 1 })}
                 aria-current={isSelected ? "true" : undefined}
                 className={cn(
