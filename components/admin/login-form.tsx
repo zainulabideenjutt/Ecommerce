@@ -26,12 +26,13 @@ function messageFor(status: number | undefined, serverMessage: string | undefine
   return "We couldn't sign you in. Check your connection and try again.";
 }
 
-export function LoginForm() {
+/** `nextUrl` is already validated by the login page (resolveAdminRedirect). */
+export function LoginForm({ nextUrl = "/admin" }: { nextUrl?: string }) {
   const hydrated = useHydrated();
   const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
   // Stays true after a successful sign-in so the button keeps its spinner
-  // until the navigation to /admin finishes (the form unmounts then).
+  // until the navigation to the next page finishes (the form unmounts then).
   const [redirecting, setRedirecting] = useState(false);
 
   const form = useForm({
@@ -52,7 +53,7 @@ export function LoginForm() {
         return;
       }
       setRedirecting(true);
-      router.replace("/admin");
+      router.replace(nextUrl);
       router.refresh();
     },
   });
