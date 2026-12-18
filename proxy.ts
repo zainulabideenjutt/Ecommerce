@@ -9,7 +9,14 @@ export function proxy(request: NextRequest) {
   url.searchParams.delete("_rsc"); // client navigation's cache-busting value, not part of the page URL
   const headers = new Headers(request.headers);
   headers.set(REQUEST_PATH_HEADER, url.pathname + url.search);
-  return NextResponse.next({ request: { headers } });
+  const response = NextResponse.next({ request: { headers } });
+  // Defense-in-depth page security headers (clickjacking, MIME sniffing, referrer & object/base injection).
+  response.headers.set("X-Frame-Options", "DENY");
+  response.headers.set("X-Content-Type-Options", "nosniff");
+  response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  response.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  response.headers.set("Content-Security-Policy", "frame-ancestors 'none'; base-uri 'self'; object-src 'none'");
+  return response;
 }
 
 export const config = {

@@ -253,4 +253,84 @@ describe("Customer auth: sign-up, WhatsApp OTP, password reset & ban guard", () 
     // banUser revokes active sessions, so the old session cookie is rejected with 401.
     expect((await app.request("/api/me", { headers: { cookie, origin: ORIGIN } })).status).toBe(401);
   });
+
+  it("blocks raw /api/auth/admin/* HTTP routes and prevents role elevation via /api/auth/update-user", async () => {
+    const reg = await signUp({
+      name: "Normal Customer",
+      email: "cust-sec@zainwear.test",
+      password: PASSWORD,
+    });
+    const customerId = (await reg.json()).user.id as string;
+    const customerCookie = reg.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+
+    // Attempt to elevate role via Better Auth's update-user endpoint.
+    await app.request("/api/auth/update-user", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: customerCookie, origin: ORIGIN },
+      body: JSON.stringify({ name: "Updated Name", role: "admin" }),
+    });
+    const afterUpdate = getDb().select().from(user).where(eq(user.id, customerId)).get();
+    expect(afterUpdate?.role).toBe("customer");
+
+    // Even an authenticated admin cannot call raw /api/auth/admin/* HTTP endpoints directly.
+    const admin = await getAuth().api.createUser({
+      body: { name: "Admin", email: "adm-sec@zainwear.test", password: PASSWORD, role: "admin" },
+    });
+    const admRes = await signInRequest(admin.user.email);
+    const admCookie = admRes.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+
+    const rawSetRole = await app.request("/api/auth/admin/set-role", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: admCookie, origin: ORIGIN },
+      body: JSON.stringify({ userId: customerId, role: "admin" }),
+    });
+    expect(rawSetRole.status).toBe(404);
+
+    const rawImpersonate = await app.request("/api/auth/admin/impersonate-user", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: admCookie, origin: ORIGIN },
+      body: JSON.stringify({ userId: customerId }),
+    });
+    expect(rawImpersonate.status).toBe(404);
+  });
+
+  it("revokes other customer sessions on password change and rate-limits /api/me/password", async () => {
+    const reg = await signUp({
+      name: "Session User",
+      email: "sess-sec@zainwear.test",
+      password: PASSWORD,
+    });
+    const cookie1 = reg.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+
+    const signIn2 = await signInRequest("sess-sec@zainwear.test");
+    const cookie2 = signIn2.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+
+    const changeRes = await app.request("/api/me/password", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: cookie2, origin: ORIGIN },
+      body: JSON.stringify({ currentPassword: PASSWORD, newPassword: "new-strong-password-999" }),
+    });
+    expect(changeRes.status).toBe(200);
+
+    // Other device session (cookie1) must be revoked immediately.
+    expect((await app.request("/api/me", { headers: { cookie: cookie1, origin: ORIGIN } })).status).toBe(401);
+    // Current session (cookie2) remains active.
+    expect((await app.request("/api/me", { headers: { cookie: cookie2, origin: ORIGIN } })).status).toBe(200);
+
+    // 4 more attempts (total 5) allowed; 6th within window is rate-limited (429).
+    for (let i = 0; i < 4; i++) {
+      const res = await app.request("/api/me/password", {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: cookie2, origin: ORIGIN },
+        body: JSON.stringify({ currentPassword: "wrong-password-123", newPassword: "another-password-999" }),
+      });
+      expect(res.status).toBe(422);
+    }
+    const limited = await app.request("/api/me/password", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: cookie2, origin: ORIGIN },
+      body: JSON.stringify({ currentPassword: "wrong-password-123", newPassword: "another-password-999" }),
+    });
+    expect(limited.status).toBe(429);
+  });
 });

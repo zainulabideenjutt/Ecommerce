@@ -14,6 +14,7 @@ import { isStaffRole } from "../auth/permissions";
 import { requireAuth, type AuthEnv } from "../auth/middleware";
 import { AppError } from "../lib/errors";
 import { getDb } from "../db/client";
+import { rateLimit } from "../lib/rate-limit";
 import { validate } from "../lib/validate";
 import {
   addToCustomerWishlist,
@@ -47,10 +48,16 @@ export const meRoutes = new Hono<AuthEnv>()
   .patch("/", customersOnly, validate("json", updateProfileSchema), (c) =>
     c.json(updateCustomerProfile(getDb(), c.get("user").id, c.req.valid("json")), 200),
   )
-  .post("/password", customersOnly, validate("json", changePasswordSchema), async (c) => {
-    await changeCustomerPassword(c.req.raw.headers, c.req.valid("json"));
-    return c.json({ ok: true }, 200);
-  })
+  .post(
+    "/password",
+    customersOnly,
+    rateLimit({ name: "me-password", limit: 5, windowMs: 10 * 60 * 1000 }),
+    validate("json", changePasswordSchema),
+    async (c) => {
+      await changeCustomerPassword(c.req.raw.headers, c.req.valid("json"));
+      return c.json({ ok: true }, 200);
+    },
+  )
   .get("/addresses", (c) => c.json({ addresses: listCustomerAddresses(getDb(), c.get("user").id) }, 200))
   .post("/addresses", validate("json", addressInputSchema), (c) =>
     c.json({ address: createCustomerAddress(getDb(), c.get("user").id, c.req.valid("json")) }, 201),

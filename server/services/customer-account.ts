@@ -139,7 +139,7 @@ export async function changeCustomerPassword(headers: Headers, input: ChangePass
       body: {
         currentPassword: input.currentPassword,
         newPassword: input.newPassword,
-        revokeOtherSessions: false,
+        revokeOtherSessions: true,
       },
     });
   } catch {

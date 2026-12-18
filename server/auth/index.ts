@@ -35,10 +35,14 @@ const TEAM_BLOCKED_PATHS = new Set(["/update-user", "/change-email", "/change-pa
 // admin plugin roles, argon2id password hashes (NFR-6), login rate limit stored in SQLite (NFR-7).
 export function createAuth(db: DB) {
   const { appUrl, nodeEnv } = env();
+  const authSecret = process.env.BETTER_AUTH_SECRET;
+  if (nodeEnv === "production" && (!authSecret || authSecret.length < 32)) {
+    throw new Error("BETTER_AUTH_SECRET must be set to at least 32 characters in production.");
+  }
   return betterAuth({
     appName: "TotBay",
     baseURL: process.env.BETTER_AUTH_URL ?? appUrl,
-    secret: process.env.BETTER_AUTH_SECRET,
+    secret: authSecret,
     // Extra origins (comma-separated), e.g. the LAN URL used to test on a phone during development.
     trustedOrigins: trustedOrigins(),
     database: drizzleAdapter(db, { provider: "sqlite", schema }),
@@ -96,9 +100,38 @@ export function createAuth(db: DB) {
             return { data: user };
           },
         },
+        update: {
+          before: async (data, ctx) => {
+            // Defense-in-depth: non-admin auth endpoints can never alter role or ban fields.
+            if (ctx?.path && !ctx.path.startsWith("/admin/")) {
+              const sanitized = { ...data } as Record<string, unknown>;
+              delete sanitized.role;
+              delete sanitized.banned;
+              delete sanitized.banReason;
+              delete sanitized.banExpires;
+              return { data: sanitized };
+            }
+            return { data };
+          },
+        },
       },
       session: {
         create: {
+          before: async (session) => {
+            // Defense-in-depth: block session creation for banned users across every auth flow
+            // (email, OAuth, and direct phone OTP endpoints).
+            const u = db
+              .select({ banned: userTable.banned })
+              .from(userTable)
+              .where(eq(userTable.id, session.userId))
+              .get();
+            if (u?.banned) {
+              throw new APIError("FORBIDDEN", {
+                message: "This account has been disabled. Contact the store admin.",
+              });
+            }
+            return { data: session };
+          },
           // FR-A8.2: record every Admin/Staff sign-in.
           after: async (session) => {
             const u = db.select().from(userTable).where(eq(userTable.id, session.userId)).get();

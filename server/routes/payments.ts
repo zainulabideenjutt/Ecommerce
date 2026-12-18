@@ -2,6 +2,7 @@ import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { ONLINE_PAYMENT_METHODS, type GatewayForm, type OnlinePaymentMethod } from "@/shared/payments";
 import { getDb } from "../db/client";
+import { rateLimit } from "../lib/rate-limit";
 import { validate } from "../lib/validate";
 import { getGateway, InvalidGatewayResponse } from "../payments";
 import { applyVerdict, gatewayReturnUrl, orderNumberForRef } from "../services/payments";
@@ -41,14 +42,23 @@ export function autoPostPage(form: GatewayForm, label: string): string {
 const payPage = (number: string | null, result: string) =>
   number ? `/checkout/pay/${encodeURIComponent(number)}?result=${result}` : "/";
 
+const TEN_MINUTES = 10 * 60 * 1000;
+
 export const paymentRoutes = new Hono()
   // Browser return from the gateway: verify, record, then show the order's pay page.
-  .on(["GET", "POST"], "/:gateway/return", gatewayParam, async (c) => {
+  .on(["GET", "POST"], "/:gateway/return", rateLimit({ name: "payment-return", limit: 60, windowMs: TEN_MINUTES }), gatewayParam, async (c) => {
     const db = getDb();
     const method = c.req.valid("param").gateway as OnlinePaymentMethod;
     const gateway = getGateway(db, method);
     const params = await readParams(c);
     if (!gateway) return c.redirect("/", 303);
+    // For Easypaisa (whose return triggers an outbound inquiry), reject unknown refs before calling the gateway.
+    if (method === "easypaisa" && !params.auth_token) {
+      const ref = gateway.claimedRef(params);
+      if (ref && !orderNumberForRef(db, method, ref)) {
+        return c.redirect("/", 303);
+      }
+    }
     try {
       const outcome = await gateway.handleReturn(params, gatewayReturnUrl(method));
       if (outcome.kind === "continue") {
@@ -64,13 +74,21 @@ export const paymentRoutes = new Hono()
     }
   })
   // Server-to-server notification (IPN). Safe to repeat: applyVerdict is idempotent.
-  .on(["GET", "POST"], "/:gateway/callback", gatewayParam, async (c) => {
+  .on(["GET", "POST"], "/:gateway/callback", rateLimit({ name: "payment-callback", limit: 60, windowMs: TEN_MINUTES }), gatewayParam, async (c) => {
     const db = getDb();
     const method = c.req.valid("param").gateway as OnlinePaymentMethod;
     const gateway = getGateway(db, method);
     if (!gateway) return c.json({ error: { code: "GATEWAY_DISABLED", message: "This payment method is not set up." } }, 404);
+    const params = await readParams(c);
+    // Avoid outbound Easypaisa inquiry calls for forged/unknown references.
+    if (method === "easypaisa") {
+      const ref = gateway.claimedRef(params);
+      if (ref && !orderNumberForRef(db, method, ref)) {
+        return c.json({ error: { code: "UNKNOWN_REFERENCE", message: "Unknown payment reference." } }, 404);
+      }
+    }
     try {
-      const verdict = await gateway.handleCallback(await readParams(c));
+      const verdict = await gateway.handleCallback(params);
       const applied = applyVerdict(db, method, verdict);
       if (!applied) return c.json({ error: { code: "UNKNOWN_REFERENCE", message: "Unknown payment reference." } }, 404);
       return c.json({ ok: true, result: applied.result, pp_ResponseCode: "000", pp_ResponseMessage: "Received" }, 200);

@@ -46,7 +46,15 @@ const app = new Hono()
   // have their own, larger limits on their routes.
   .use((c, next) => (c.req.header("content-type")?.startsWith("multipart/form-data") ? next() : jsonLimit(c, next)))
   // Better Auth (www.better-auth.com/docs/integrations/hono): sign-in, sign-out, session.
+  // Raw Better Auth admin endpoints (/api/auth/admin/*) are blocked over HTTP so all team/user
+  // management goes through /api/admin/users with audit logging and LAST_ADMIN/self-edit guards.
   .route("/auth", authExtrasRoutes)
+  .all("/auth/admin", () => {
+    throw new AppError(404, "NOT_FOUND", t("errors.notFound"));
+  })
+  .all("/auth/admin/*", () => {
+    throw new AppError(404, "NOT_FOUND", t("errors.notFound"));
+  })
   .all("/auth/*", (c) => getAuth().handler(withTrustedIp(c.req.raw)))
   .route("/health", healthRoutes)
   .route("/me", meRoutes)

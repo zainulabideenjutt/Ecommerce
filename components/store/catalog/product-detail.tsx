@@ -219,7 +219,7 @@ export function ProductDetail({
   };
 
   // Sticky bar: a sold-out selection sends the shopper back to the pickers instead of failing silently.
-  const handleStickyAdd = () => {
+  const handleStickyBuyNow = () => {
     if (outOfStock || !selectedVariant) {
       const group = product.attributes.find((g) => g.kind === "size") ?? product.attributes[0];
       setOptionHint(
@@ -229,7 +229,7 @@ export function ProductDetail({
       optionsRef.current?.querySelector<HTMLElement>('[role="radio"]')?.focus({ preventScroll: true });
       return;
     }
-    handleAddToCart();
+    handleBuyNow();
   };
 
   const handleBuyNow = () => {
@@ -305,7 +305,24 @@ export function ProductDetail({
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-8">
         {/* Left: Photo gallery with hover zoom + pinch-zoom lightbox */}
         <div className="-mx-4 min-w-0 sm:mx-0 lg:col-span-7">
-          <ProductGallery images={product.images} productName={product.name} />
+          <ProductGallery
+            images={product.images}
+            productName={product.name}
+            topRightOverlay={
+              <Button
+                type="button"
+                variant="secondary"
+                size="icon"
+                onClick={handleWishlist}
+                aria-pressed={isWishlisted}
+                aria-label={isWishlisted ? t("wishlist.remove") : t("wishlist.add")}
+                title={isWishlisted ? t("wishlist.remove") : t("wishlist.add")}
+                className="size-11 rounded-full bg-background/85 shadow-sm backdrop-blur-xs hover:bg-background lg:hidden"
+              >
+                <Heart aria-hidden className={cn("size-5 transition-colors", isWishlisted && "fill-current text-sale")} />
+              </Button>
+            }
+          />
         </div>
 
         {/* Right: info column, sticky on desktop */}
@@ -515,7 +532,7 @@ export function ProductDetail({
                 aria-pressed={isWishlisted}
                 aria-label={isWishlisted ? t("wishlist.remove") : t("wishlist.add")}
                 title={isWishlisted ? t("wishlist.remove") : t("wishlist.add")}
-                className="size-12 shrink-0 rounded-lg bg-surface hover:bg-surface-high lg:size-12"
+                className="hidden size-12 shrink-0 rounded-lg bg-surface hover:bg-surface-high lg:inline-flex lg:size-12"
               >
                 <Heart aria-hidden className={cn("size-5", isWishlisted && "fill-current text-sale")} />
               </Button>
@@ -688,47 +705,50 @@ export function ProductDetail({
         </section>
       ) : null}
 
-      {/* Sticky Add-to-bag bar below lg, only while the main button is out of view (NFR-1) */}
+      {/* Sticky Buy-now + Buy-on-WhatsApp bar below lg, only while the main CTAs are out of view (NFR-1) */}
       <div
         role="region"
         aria-label={t("product.sticky.aria")}
         data-mobile-buybar=""
         inert={mainCtaInView}
         className={cn(
-          "fixed inset-x-0 bottom-0 z-30 bg-background/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgb(0_0_0/0.06)] backdrop-blur-xl transition-[transform,visibility] duration-200 ease-out motion-reduce:transition-none lg:hidden",
+          "fixed inset-x-0 bottom-0 z-30 bg-background/95 px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgb(0_0_0/0.06)] backdrop-blur-xl transition-[transform,visibility] duration-200 ease-out motion-reduce:transition-none lg:hidden",
           mainCtaInView ? "invisible translate-y-full" : "visible translate-y-0",
         )}
       >
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-col">
+        <div className="mx-auto flex max-w-7xl flex-col gap-2">
+          <div className="flex items-baseline justify-between gap-2">
             <span className="text-sm font-bold whitespace-nowrap text-foreground tabular-nums">{formatPKR(effectivePrice)}</span>
-            <span className="truncate text-[0.6875rem] text-muted-foreground">
+            <span className="truncate text-xs text-muted-foreground">
               {selectedVariantLabel ?? (outOfStock ? t("product.stock.outOfStock") : t("product.stock.inStock"))}
             </span>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              size="icon"
-              onClick={handleWishlist}
-              aria-pressed={isWishlisted}
-              aria-label={isWishlisted ? t("wishlist.remove") : t("wishlist.add")}
-              className="size-11 shrink-0 rounded-xl bg-surface"
-            >
-              <Heart
-                aria-hidden
-                className={cn("size-4", isWishlisted && "fill-current text-sale")}
-              />
-            </Button>
+          <div className="flex items-center gap-2">
             <Button
               type="button"
               disabled={!selectedVariant}
-              onClick={handleStickyAdd}
-              className="h-11 shrink-0 rounded-xl px-5 text-xs lg:h-11"
+              onClick={handleStickyBuyNow}
+              className="h-11 min-w-0 flex-1 rounded-xl text-xs font-semibold lg:h-11"
             >
-              {t("product.addToCart")}
+              {t("product.buyNow")}
             </Button>
+            {whatsappChatHref ? (
+              <Button
+                asChild
+                className="h-11 min-w-0 flex-1 rounded-xl bg-whatsapp text-xs font-semibold text-whatsapp-foreground hover:bg-whatsapp-hover lg:h-11"
+              >
+                <a
+                  href={whatsappChatHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={t("whatsappFab.label")}
+                  data-testid="sticky-whatsapp-btn"
+                >
+                  <WhatsAppIcon className="size-4 shrink-0" />
+                  <span className="truncate">{t("product.whatsappOrder")}</span>
+                </a>
+              </Button>
+            ) : null}
           </div>
         </div>
       </div>

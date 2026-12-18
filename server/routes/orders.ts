@@ -100,8 +100,11 @@ export const checkoutRoutes = new Hono()
 
 // Mounted at "/orders". Access by guest token (X-Order-Token / ?token=) OR authenticated owner.
 export const orderRoutes = new Hono()
-  .post("/recent", validate("json", recentOrdersRequestSchema), (c) =>
-    c.json(recentOrders(getDb(), c.req.valid("json").orders), 200),
+  .post(
+    "/recent",
+    rateLimit({ name: "orders-recent", limit: 30, windowMs: TEN_MINUTES }),
+    validate("json", recentOrdersRequestSchema),
+    (c) => c.json(recentOrders(getDb(), c.req.valid("json").orders), 200),
   )
   .post(
     "/lookup",
@@ -130,7 +133,12 @@ export const orderRoutes = new Hono()
     c.header("Cache-Control", "private, no-store");
     return c.json(orderDetail(db, getOrderForViewer(db, c.req.valid("param").number, { token: guestToken(c), user })), 200);
   })
-  .post("/:number/cancel", numberParam, validate("json", cancelOrderRequestSchema), async (c) => {
+  .post(
+    "/:number/cancel",
+    rateLimit({ name: "orders-cancel", limit: 10, windowMs: TEN_MINUTES }),
+    numberParam,
+    validate("json", cancelOrderRequestSchema),
+    async (c) => {
     const user = await getUserFromHeaders(c.req.raw.headers);
     return c.json(
       cancelOrderForViewer(

@@ -20,6 +20,8 @@ import type { StorefrontProductImage } from "@/shared/storefront";
 export interface ProductGalleryProps {
   images: StorefrontProductImage[];
   productName: string;
+  /** Optional control overlaid on the top-right corner of the main photo (e.g. wishlist heart on mobile). */
+  topRightOverlay?: React.ReactNode;
 }
 
 const MIN_SCALE = 1;
@@ -49,7 +51,7 @@ function touchDistance(t1: React.Touch, t2: React.Touch): number {
   return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
 }
 
-export function ProductGallery({ images, productName }: ProductGalleryProps) {
+export function ProductGallery({ images, productName, topRightOverlay }: ProductGalleryProps) {
   const [activeIndex, setActiveIndex] = React.useState(0);
   const [imageStatus, setImageStatus] = React.useState<"loading" | "loaded" | "error">("loaded");
   const [retryKey, setRetryKey] = React.useState(0);
@@ -447,10 +449,11 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
     return (
       <div
         aria-label={t("product.gallery.label")}
-        className="flex aspect-square w-full flex-col items-center justify-center gap-3 rounded-xl bg-surface-mid text-muted-foreground"
+        className="relative flex aspect-square w-full flex-col items-center justify-center gap-3 rounded-xl bg-surface-mid text-muted-foreground"
       >
         <Package aria-hidden className="size-12 opacity-60" />
         <p className="text-sm">{t("product.gallery.noImage")}</p>
+        {topRightOverlay ? <div className="absolute top-3 right-3 z-10">{topRightOverlay}</div> : null}
       </div>
     );
   }
@@ -563,12 +566,13 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
           </>
         ) : null}
 
-        {/* Photo counter, phone carousel dots and the zoom trigger */}
+        {/* Photo counter, top-right overlay, phone carousel dots and the zoom trigger */}
         {count > 1 ? (
           <span className="pointer-events-none absolute top-3 left-3 rounded-full bg-background/85 px-2.5 py-1 text-xs font-medium text-foreground shadow-xs backdrop-blur-xs tabular-nums">
             {safeIndex + 1} / {count}
           </span>
         ) : null}
+        {topRightOverlay ? <div className="absolute top-3 right-3 z-10">{topRightOverlay}</div> : null}
         {count > 1 ? (
           <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
             <div className="pointer-events-auto inline-flex h-5 items-center rounded-full bg-black/45 px-2 backdrop-blur-xs lg:hidden">

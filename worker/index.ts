@@ -62,6 +62,11 @@ function syncEnvVars(workerEnv: WorkerEnv): void {
       process.env[key] = value;
     }
   }
+  // Cloudflare Workers always populates CF-Connecting-IP; use it by default so rate limits
+  // never fall back to client-spoofable X-Forwarded-For headers.
+  if (!process.env.CLIENT_IP_HEADER) {
+    process.env.CLIENT_IP_HEADER = "cf-connecting-ip";
+  }
   resetEnvCache();
 }
 
