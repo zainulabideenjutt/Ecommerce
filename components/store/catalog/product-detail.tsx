@@ -716,26 +716,18 @@ export function ProductDetail({
           mainCtaInView ? "invisible translate-y-full" : "visible translate-y-0",
         )}
       >
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 sm:gap-3">
-          <div className="flex min-w-0 flex-col">
+        <div className="mx-auto flex max-w-7xl items-center gap-2 sm:gap-3">
+          <div className="flex max-w-[32%] shrink-0 flex-col">
             <span className="text-sm font-bold whitespace-nowrap text-foreground tabular-nums">{formatPKR(effectivePrice)}</span>
             <span className="truncate text-[0.6875rem] text-muted-foreground">
               {selectedVariantLabel ?? (outOfStock ? t("product.stock.outOfStock") : t("product.stock.inStock"))}
             </span>
           </div>
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <Button
-              type="button"
-              disabled={!selectedVariant}
-              onClick={handleStickyBuyNow}
-              className="h-11 shrink-0 rounded-xl px-3.5 text-xs font-semibold sm:px-5 lg:h-11"
-            >
-              {t("product.buyNow")}
-            </Button>
+          <div className={cn("grid min-w-0 flex-1 gap-1.5 sm:gap-2", whatsappChatHref ? "grid-cols-2" : "grid-cols-1")}>
             {whatsappChatHref ? (
               <Button
                 asChild
-                className="h-11 shrink-0 rounded-xl bg-whatsapp px-3 text-xs font-semibold text-whatsapp-foreground hover:bg-whatsapp-hover sm:px-4 lg:h-11"
+                className="h-11 w-full min-w-0 gap-1 rounded-xl bg-whatsapp px-1.5 text-[0.6875rem] font-semibold text-whatsapp-foreground hover:bg-whatsapp-hover sm:gap-1.5 sm:px-3 sm:text-xs lg:h-11"
               >
                 <a
                   href={whatsappChatHref}
@@ -744,11 +736,19 @@ export function ProductDetail({
                   aria-label={t("whatsappFab.label")}
                   data-testid="sticky-whatsapp-btn"
                 >
-                  <WhatsAppIcon className="size-4 shrink-0" />
-                  <span>{t("product.whatsappOrder")}</span>
+                  <WhatsAppIcon className="size-3.5 shrink-0 sm:size-4" />
+                  <span className="truncate">{t("product.whatsappOrder")}</span>
                 </a>
               </Button>
             ) : null}
+            <Button
+              type="button"
+              disabled={!selectedVariant}
+              onClick={handleStickyBuyNow}
+              className="h-11 w-full min-w-0 rounded-xl px-2 text-[0.6875rem] font-semibold sm:px-4 sm:text-xs lg:h-11"
+            >
+              <span className="truncate">{t("product.buyNow")}</span>
+            </Button>
           </div>
         </div>
       </div>
