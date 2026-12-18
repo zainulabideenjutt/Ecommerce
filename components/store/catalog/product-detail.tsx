@@ -712,30 +712,30 @@ export function ProductDetail({
         data-mobile-buybar=""
         inert={mainCtaInView}
         className={cn(
-          "fixed inset-x-0 bottom-0 z-30 bg-background/95 px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgb(0_0_0/0.06)] backdrop-blur-xl transition-[transform,visibility] duration-200 ease-out motion-reduce:transition-none lg:hidden",
+          "fixed inset-x-0 bottom-0 z-30 bg-background/95 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgb(0_0_0/0.06)] backdrop-blur-xl transition-[transform,visibility] duration-200 ease-out motion-reduce:transition-none sm:px-4 lg:hidden",
           mainCtaInView ? "invisible translate-y-full" : "visible translate-y-0",
         )}
       >
-        <div className="mx-auto flex max-w-7xl flex-col gap-2">
-          <div className="flex items-baseline justify-between gap-2">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 sm:gap-3">
+          <div className="flex min-w-0 flex-col">
             <span className="text-sm font-bold whitespace-nowrap text-foreground tabular-nums">{formatPKR(effectivePrice)}</span>
-            <span className="truncate text-xs text-muted-foreground">
+            <span className="truncate text-[0.6875rem] text-muted-foreground">
               {selectedVariantLabel ?? (outOfStock ? t("product.stock.outOfStock") : t("product.stock.inStock"))}
             </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <Button
               type="button"
               disabled={!selectedVariant}
               onClick={handleStickyBuyNow}
-              className="h-11 min-w-0 flex-1 rounded-xl text-xs font-semibold lg:h-11"
+              className="h-11 shrink-0 rounded-xl px-3.5 text-xs font-semibold sm:px-5 lg:h-11"
             >
               {t("product.buyNow")}
             </Button>
             {whatsappChatHref ? (
               <Button
                 asChild
-                className="h-11 min-w-0 flex-1 rounded-xl bg-whatsapp text-xs font-semibold text-whatsapp-foreground hover:bg-whatsapp-hover lg:h-11"
+                className="h-11 shrink-0 rounded-xl bg-whatsapp px-3 text-xs font-semibold text-whatsapp-foreground hover:bg-whatsapp-hover sm:px-4 lg:h-11"
               >
                 <a
                   href={whatsappChatHref}
@@ -745,7 +745,7 @@ export function ProductDetail({
                   data-testid="sticky-whatsapp-btn"
                 >
                   <WhatsAppIcon className="size-4 shrink-0" />
-                  <span className="truncate">{t("product.whatsappOrder")}</span>
+                  <span>{t("product.whatsappOrder")}</span>
                 </a>
               </Button>
             ) : null}
