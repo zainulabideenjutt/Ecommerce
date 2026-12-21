@@ -10,7 +10,7 @@ test-results/
 
 # runtime data (SQLite DB + uploads live outside the repo)
 .data/
-uploads/
+/uploads/
 *.db
 *.db-wal
 *.db-shm
