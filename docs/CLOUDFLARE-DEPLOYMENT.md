@@ -1,8 +1,24 @@
-# Deploying Zain Wear to Cloudflare Workers + SQLite Durable Objects
+# Deploying TotBay (`totbay.com`) to Cloudflare Workers + SQLite Durable Objects
 
-This guide covers deploying the `cloudflare` branch of this Vinext e-commerce store to **Cloudflare Workers (Free plan) + SQLite-backed Durable Objects**, with optional **Cloudflare R2** object storage and **Resend** transactional email.
+This guide covers deploying **TotBay (`https://totbay.com`)** to **Cloudflare Workers + SQLite-backed Durable Objects**, with automated GitHub Actions CI/CD on push to `main`, optional **Cloudflare R2** object storage, and **Resend** transactional email.
 
-> **Important:** Replace every `<PLACEHOLDER>` (such as `<YOUR_CLOUDFLARE_ACCOUNT_ID>`, `<YOUR_WORKERS_SUBDOMAIN>`, `example.com`, `admin@example.com`, and `<STRONG_PASSWORD>`) with your own values. Never commit real secrets, account IDs, or credentials to Git.
+> **Important:** In Cloudflare, the live Worker's technical identifier is `"zainwear"` (binding `StoreDO`, ID `"main"`). **Never rename `"zainwear"` or `"StoreDO"` in `cloudflare.config.ts`** — doing so orphans the live SQLite database. Replace any `<PLACEHOLDER>` with your own values and never commit real secrets or credentials to Git.
+
+---
+
+## 0. Automated CI/CD Deployment (Push to `main` → Live `totbay.com`)
+
+Production deployments are automated via [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml):
+
+- **Trigger:** Every push to `main` that modifies application, server, worker, or config files automatically builds and deploys to **`https://totbay.com`** (pushes touching only `**/*.md`, `docs/**`, `tests/**`, `.agents/**`, `.claude/**`, or `skills-lock.json` are skipped via `paths-ignore`). Manual deploys are also available via **Actions → Deploy to Cloudflare Workers → Run workflow** (`workflow_dispatch`).
+- **Required GitHub Actions Secret:** `CLOUDFLARE_API_TOKEN` (Repository Settings → Secrets and variables → Actions).
+- **Pipeline steps:**
+  1. Verify `CLOUDFLARE_API_TOKEN` is present
+  2. `npm ci --prefer-offline --no-audit --no-fund` (Node.js 22)
+  3. `npx cf workers types`
+  4. Parallel typecheck: `npm run typecheck` & `npx tsc -p worker/tsconfig.json --noEmit`
+  5. `npx cf deploy --force` with `APP_URL=https://totbay.com`
+- **Concurrency:** Newer commits on `main` automatically cancel any older in-progress deploy (`cancel-in-progress: true`).
 
 ---
 
@@ -16,7 +32,7 @@ Customer Browser
   └─► /* (SSR pages, /api/*, /uploads/*)
         │
         ▼
-  Cloudflare Worker ("zainwear", worker/index.ts)
+  Cloudflare Worker ("zainwear" → totbay.com, worker/index.ts)
     ├─► Edge Cache API (caches.default) for unauthenticated GET:
     │     /api/store/config, /api/store/cities (60s TTL)
     └─► Global Singleton Durable Object: StoreDO
@@ -55,7 +71,7 @@ Customer Browser
 
 ### Workers & Durable Objects Free Plan Quotas
 
-| Resource | Cloudflare Free Plan Limit | Notes for Zain Wear |
+| Resource | Cloudflare Free Plan Limit | Notes for TotBay (`totbay.com`) |
 | --- | --- | --- |
 | **Worker Requests** | **100,000 / day** (resets 00:00 UTC) | Static `/_next/static/*` assets are excluded via `runWorkerFirst: ["/*", "!/_next/static/*", "!/*/_next/static/*"]`, so JS/CSS chunks do **not** consume Worker or DO requests. |
 | **DO Requests** | **100,000 / day** (HTTP + Alarms) | Edge caching on `/api/store/config` and `/api/store/cities` avoids waking `StoreDO` for repeated anonymous reads. |
@@ -103,7 +119,7 @@ This section explains how your live store data survives deployments and how to p
 
 ### 3.2 How `_boot_version` Guards Migrations & Seeders
 
-Inside `StoreDO`'s constructor (`worker/index.ts`), `ctx.blockConcurrencyWhile(...)` checks a persistent KV marker named `"_boot_version"` against the constant `BOOT_VERSION` (currently `"20261213-prod-v1"`):
+Inside `StoreDO`'s constructor (`worker/index.ts`), `ctx.blockConcurrencyWhile(...)` checks a persistent KV marker named `"_boot_version"` against the constant `BOOT_VERSION` (currently `"20261215-prod-v4-push"`):
 
 ```ts
 const bootVersion = await ctx.storage.get<string>("_boot_version");
@@ -223,10 +239,10 @@ export default defineConfig({
       }),
       // Uncomment after creating your R2 bucket (Section 8):
       // UPLOADS: bindings.r2({ bucketName: "zainwear-uploads" }),
-      APP_URL: bindings.text("https://zainwear.<YOUR_WORKERS_SUBDOMAIN>.workers.dev"),
-      BETTER_AUTH_URL: bindings.text("https://zainwear.<YOUR_WORKERS_SUBDOMAIN>.workers.dev"),
+      APP_URL: bindings.text("https://totbay.com"),
+      BETTER_AUTH_URL: bindings.text("https://totbay.com"),
       CLIENT_IP_HEADER: bindings.text("cf-connecting-ip"),
-      MAIL_FROM: bindings.text("Zain Wear <onboarding@resend.dev>"),
+      MAIL_FROM: bindings.text("TotBay <info@totbay.com>"),
     },
     exports: {
       StoreDO: exports.durableObject({
@@ -255,10 +271,10 @@ Non-sensitive configuration lives in `worker.env` inside `cloudflare.config.ts` 
 
 | Variable | Value | Purpose |
 | --- | --- | --- |
-| `APP_URL` | `https://zainwear.<YOUR_WORKERS_SUBDOMAIN>.workers.dev` (or `https://example.com`) | Canonical public URL used for absolute links, CORS/CSP, and guest/payment redirects |
-| `BETTER_AUTH_URL` | Must match `APP_URL` | Base URL for Better Auth cookies, CSRF origin validation (`trustedOrigins()`), and OAuth callbacks |
-| `CLIENT_IP_HEADER` | `cf-connecting-ip` | Reads Cloudflare's verified client IP header for rate limiting login, OTP, checkout, order lookup, and contact forms |
-| `MAIL_FROM` | `"Zain Wear <onboarding@resend.dev>"` (or `"Zain Wear <orders@example.com>"`) | `From` header passed to Resend |
+| `APP_URL` | `https://totbay.com` | Canonical public URL used for absolute links, CORS/CSP, and guest/payment redirects |
+| `BETTER_AUTH_URL` | Must match `APP_URL` (`https://totbay.com`) | Base URL for Better Auth cookies, CSRF origin validation (`trustedOrigins()`), and OAuth callbacks |
+| `CLIENT_IP_HEADER` | `cf-connecting-ip` | Reads Cloudflare's verified client IP header for rate limiting login, OTP, checkout, order lookup, contact forms, and Meta CAPI `client_ip_address` |
+| `MAIL_FROM` | `"TotBay <info@totbay.com>"` | `From` header passed to Resend |
 | `R2_PUBLIC_URL` | *(Optional)* Custom public R2 base URL | Only needed if serving R2 assets from a separate public bucket domain (see Section 8 CSP note) |
 
 > Never set `NODE_ENV` in `cloudflare.config.ts` or secrets. Vite sets `NODE_ENV` automatically during builds, and `syncEnvVars` in `worker/index.ts` explicitly skips `NODE_ENV`.
@@ -270,7 +286,7 @@ Never put secrets in `cloudflare.config.ts` or `.env` committed to Git. Set them
 | Secret | Required? | Purpose |
 | --- | --- | --- |
 | `BETTER_AUTH_SECRET` | **Required** | 32-byte random secret (`openssl rand -base64 32`) used by Better Auth to sign session cookies |
-| `APP_ENCRYPTION_KEY` | **Required** | 32-byte base64 key (`openssl rand -base64 32`) used for AES-256-GCM encryption of payment gateway keys, courier credentials, and WhatsApp tokens in SQLite, plus signing guest order tokens. **Save a copy in your password manager!** |
+| `APP_ENCRYPTION_KEY` | **Required** | 32-byte base64 key (`openssl rand -base64 32`) used for AES-256-GCM encryption of payment gateway keys, courier credentials, WhatsApp tokens, and Meta CAPI access tokens in SQLite, plus signing guest order tokens. **Save a copy in your password manager!** |
 | `ADMIN_EMAIL` | **Required (first boot)** | Email address for the initial admin user (e.g., `admin@example.com`) |
 | `ADMIN_PASSWORD` | **Required (first boot)** | Initial admin password (`>= 10` characters, e.g., `<STRONG_PASSWORD>`). Change via Admin after first login. |
 | `ADMIN_NAME` | Recommended | Display name for the first admin (defaults to `"Store admin"`) |
@@ -393,7 +409,7 @@ By default, `cf deploy` updates Durable Objects using **`deferred`** code update
    - *(Optional)* Add a Redirect Rule (**Rules → Redirect Rules**) to redirect `www.example.com` to `example.com` so customers and search engines use one canonical host.
 3. **Update `cloudflare.config.ts`:**
    - Update `APP_URL` and `BETTER_AUTH_URL` to `https://example.com` (no trailing slash).
-   - Update `MAIL_FROM` to your domain email (e.g., `"Zain Wear <orders@example.com>"`) once verified in Resend.
+   - Update `MAIL_FROM` to your domain email (e.g., `"TotBay <info@totbay.com>"`) once verified in Resend.
    - Optionally set `workersDev: false` so visitors cannot bypass your custom domain via `*.workers.dev`.
 4. **Update Google OAuth (if enabled):**
    - In Google Cloud Console → Credentials → your OAuth 2.0 Client → **Authorized redirect URIs**, add:
@@ -453,7 +469,7 @@ Cloudflare Workers cannot open raw outbound TCP sockets for SMTP (`server/notify
      ```bash
      printf '%s' "<YOUR_RESEND_API_KEY>" | ./node_modules/.bin/cf workers secrets update RESEND_API_KEY --worker zainwear --type secret_text
      ```
-  3. Update `MAIL_FROM` in `cloudflare.config.ts` to your verified domain sender (e.g., `"Zain Wear <orders@example.com>"`) and redeploy.
+  3. Update `MAIL_FROM` in `cloudflare.config.ts` to your verified domain sender (e.g., `"TotBay <info@totbay.com>"`) and redeploy.
 - **Fallback behavior:** While `RESEND_API_KEY` is unset, `ConsoleEmailProvider` logs emails to Worker logs (`cf observability tail`). With `onboarding@resend.dev`, Resend only delivers to your own Resend account email until you verify a domain.
 
 ### WhatsApp Cloud API (OTP & Order Updates)

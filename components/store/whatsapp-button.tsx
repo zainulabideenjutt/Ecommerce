@@ -1,3 +1,6 @@
+"use client";
+
+import { trackWhatsAppContact } from "@/client/analytics";
 import { t } from "@/i18n";
 import { buildWhatsAppChatUrl, DEFAULT_WHATSAPP_GREETING } from "@/shared/whatsapp";
 import { WhatsAppIcon } from "./whatsapp-icon";
@@ -26,6 +29,7 @@ export function WhatsAppButton({
         rel="noopener noreferrer"
         aria-label={t("whatsappFab.label")}
         data-testid="whatsapp-fab"
+        onClick={() => trackWhatsAppContact({ source: "floating_button" })}
         className="flex size-13 items-center justify-center rounded-full bg-whatsapp text-whatsapp-foreground shadow-[0_8px_24px_rgb(0_0_0/0.18)] transition-[translate,background-color] duration-200 ease-out hover:-translate-y-0.5 hover:bg-whatsapp-hover focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none lg:size-14"
       >
         <WhatsAppIcon className="size-6.5" />

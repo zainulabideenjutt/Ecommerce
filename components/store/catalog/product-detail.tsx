@@ -16,7 +16,7 @@ import ShoppingBag from "lucide-react/icons/shopping-bag";
 import Star from "lucide-react/icons/star";
 import Truck from "lucide-react/icons/truck";
 import { toast } from "sonner";
-import { trackViewItem } from "@/client/analytics";
+import { trackViewItem, trackWhatsAppContact } from "@/client/analytics";
 import { openCartDrawer } from "@/client/cart-drawer";
 import { addCartItem, getCartItemQuantity } from "@/client/cart-store";
 import { useWishlist } from "@/client/wishlist-store";
@@ -279,6 +279,13 @@ export function ProductDetail({
         }),
       )
     : null;
+  const handleWhatsAppOrder = (source: "product_page" | "sticky_bar") => {
+    const item = selectedVariant
+      ? { ...trackItem(selectedVariant), quantity: clampedQty || 1 }
+      : { id: product.id, name: product.name, price: effectivePrice, quantity: clampedQty || 1, category: product.category.name };
+    trackWhatsAppContact({ source, item });
+  };
+
   const whatsappShareHref = `https://wa.me/?text=${encodeURIComponent(`${product.name} — ${shareUrl}`)}`;
   const facebookShareHref = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`;
   const hasSizeGroup = product.attributes.some((g) => g.kind === "size");
@@ -558,6 +565,7 @@ export function ProductDetail({
                     rel="noopener noreferrer"
                     aria-label={t("whatsappFab.label")}
                     data-testid="product-whatsapp-btn"
+                    onClick={() => handleWhatsAppOrder("product_page")}
                   >
                     <WhatsAppIcon className="size-4.5 shrink-0" />
                     <span>{t("product.whatsappOrder")}</span>
@@ -735,6 +743,7 @@ export function ProductDetail({
                   rel="noopener noreferrer"
                   aria-label={t("whatsappFab.label")}
                   data-testid="sticky-whatsapp-btn"
+                  onClick={() => handleWhatsAppOrder("sticky_bar")}
                 >
                   <WhatsAppIcon className="size-3.5 shrink-0 sm:size-4" />
                   <span className="truncate">{t("product.whatsappOrder")}</span>

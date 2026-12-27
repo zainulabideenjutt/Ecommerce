@@ -37,6 +37,9 @@ type Values = {
   currencyFormat: CurrencyFormat;
   ga4Id: string;
   metaPixelId: string;
+  metaCapiToken: string;
+  clearMetaCapiToken: boolean;
+  metaCapiTestCode: string;
   allowBackorders: boolean;
   backorderThreshold: string;
 };
@@ -67,6 +70,12 @@ function toPatch(v: Values) {
     currencyFormat: v.currencyFormat,
     ga4Id: blank(v.ga4Id),
     metaPixelId: blank(v.metaPixelId),
+    ...(v.metaCapiToken.trim() !== ""
+      ? { metaCapiToken: v.metaCapiToken.trim() }
+      : v.clearMetaCapiToken
+        ? { metaCapiToken: null }
+        : {}),
+    metaCapiTestCode: blank(v.metaCapiTestCode),
     allowBackorders: v.allowBackorders,
     backorderThreshold: Number.isFinite(Number.parseInt(v.backorderThreshold, 10))
       ? Math.max(0, Math.min(10000, Number.parseInt(v.backorderThreshold, 10)))
@@ -87,6 +96,7 @@ export function StoreSettingsForm({ settings }: { settings: StoreSettings }) {
   const router = useRouter();
   const errors = useFormErrors();
   const [logoUrl, setLogoUrl] = useState(settings.logoUrl);
+  const [capiTokenMasked, setCapiTokenMasked] = useState(settings.metaCapiTokenMasked);
 
   const form = useForm({
     defaultValues: {
@@ -105,6 +115,9 @@ export function StoreSettingsForm({ settings }: { settings: StoreSettings }) {
       currencyFormat: settings.currencyFormat,
       ga4Id: settings.ga4Id ?? "",
       metaPixelId: settings.metaPixelId ?? "",
+      metaCapiToken: "",
+      clearMetaCapiToken: false,
+      metaCapiTestCode: settings.metaCapiTestCode ?? "",
       allowBackorders: settings.allowBackorders,
       backorderThreshold: String(settings.backorderThreshold),
     } satisfies Values as Values,
@@ -112,7 +125,10 @@ export function StoreSettingsForm({ settings }: { settings: StoreSettings }) {
     onSubmit: async ({ value }) => {
       errors.reset();
       try {
-        await adminContentApi.updateStoreSettings(toPatch(value));
+        const updated = await adminContentApi.updateStoreSettings(toPatch(value));
+        setCapiTokenMasked(updated.metaCapiTokenMasked);
+        form.setFieldValue("metaCapiToken", "");
+        form.setFieldValue("clearMetaCapiToken", false);
         toast.success(t("settings.ui.saved"));
         router.refresh();
       } catch (e) {
@@ -134,7 +150,7 @@ export function StoreSettingsForm({ settings }: { settings: StoreSettings }) {
     }
   }
 
-  const text = (name: Exclude<keyof Values, "currencyFormat" | "allowBackorders" | "backorderThreshold" | "whatsappProductMessage">, id: string, label: string, opts: { hint?: string; type?: string; inputMode?: "tel" | "email" | "url" | "numeric"; placeholder?: string; autoComplete?: string; maxLength?: number } = {}) => (
+  const text = (name: Exclude<keyof Values, "currencyFormat" | "allowBackorders" | "backorderThreshold" | "whatsappProductMessage" | "clearMetaCapiToken">, id: string, label: string, opts: { hint?: string; type?: string; inputMode?: "tel" | "email" | "url" | "numeric"; placeholder?: string; autoComplete?: string; maxLength?: number } = {}) => (
     <form.Field name={name}>
       {(field) => (
         <FormField id={id} label={label} hint={opts.hint} errors={errors.errorsFor(name, field.state.meta.errors)}>
@@ -407,6 +423,63 @@ export function StoreSettingsForm({ settings }: { settings: StoreSettings }) {
           <div className="grid gap-4 sm:grid-cols-2">
             {text("ga4Id", "store-ga4", t("settings.ui.store.ga4Id"), { placeholder: "G-XXXXXXXXXX", hint: t("settings.ui.store.ga4IdHint") })}
             {text("metaPixelId", "store-pixel", t("settings.ui.store.metaPixelId"), { inputMode: "numeric", placeholder: "123456789012345", hint: t("settings.ui.store.metaPixelIdHint") })}
+            <form.Subscribe selector={(s) => s.values.clearMetaCapiToken}>
+              {(clearing) => (
+                <form.Field name="metaCapiToken">
+                  {(field) => (
+                    <FormField
+                      id="store-meta-capi-token"
+                      label={t("settings.ui.store.metaCapiToken")}
+                      hint={
+                        clearing
+                          ? t("settings.ui.store.metaCapiTokenCleared")
+                          : capiTokenMasked
+                            ? t("settings.ui.store.metaCapiTokenSaved", { masked: capiTokenMasked })
+                            : t("settings.ui.store.metaCapiTokenHint")
+                      }
+                      errors={errors.errorsFor("metaCapiToken", field.state.meta.errors)}
+                    >
+                      <div className="flex flex-col gap-2">
+                        <Input
+                          id="store-meta-capi-token"
+                          type="password"
+                          autoComplete="new-password"
+                          placeholder={capiTokenMasked ?? "EAA…"}
+                          value={field.state.value}
+                          onBlur={field.handleBlur}
+                          onChange={(e) => {
+                            field.handleChange(e.target.value);
+                            if (e.target.value.trim() !== "" && clearing) {
+                              form.setFieldValue("clearMetaCapiToken", false);
+                            }
+                          }}
+                        />
+                        {capiTokenMasked && !clearing ? (
+                          <div>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="h-auto px-0 text-xs text-muted-foreground hover:text-destructive"
+                              onClick={() => {
+                                form.setFieldValue("metaCapiToken", "");
+                                form.setFieldValue("clearMetaCapiToken", true);
+                              }}
+                            >
+                              {t("settings.ui.store.metaCapiTokenClear")}
+                            </Button>
+                          </div>
+                        ) : null}
+                      </div>
+                    </FormField>
+                  )}
+                </form.Field>
+              )}
+            </form.Subscribe>
+            {text("metaCapiTestCode", "store-meta-capi-test-code", t("settings.ui.store.metaCapiTestCode"), {
+              placeholder: "TEST12345",
+              hint: t("settings.ui.store.metaCapiTestCodeHint"),
+            })}
           </div>
         </CardContent>
       </Card>

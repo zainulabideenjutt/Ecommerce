@@ -17,6 +17,7 @@ import { cities, orderItems, orders, payments, products } from "../db/schema";
 import { env } from "../lib/env";
 import { AppError, conflict } from "../lib/errors";
 import { getGateway, type GatewayVerdict } from "../payments";
+import { buildOrderPurchaseCapiPayload, enqueueMetaCapiEvent, getMetaCapiConfig, type MetaCapiJobPayload } from "./meta-capi";
 import { codCheck, getOrderForViewer, orderDetail, paymentMethodLabel, transition } from "./orders";
 import { getSettings } from "./settings";
 
@@ -92,9 +93,16 @@ export function newPaymentRef(orderNumber: string, now: number): string {
 export const gatewayReturnUrl = (method: OnlinePaymentMethod) => `${env().appUrl.replace(/\/$/, "")}/api/payments/${method}/return`;
 
 /** POST /api/checkout/orders/:number/pay: pay online (or again, FR-P.3) or switch to COD. */
-export function payOrder(db: DB, orderNumber: string, viewer: Viewer, input: PayOrderRequestInput, meta: { now?: number } = {}): PayOrderResult {
+export function payOrder(
+  db: DB,
+  orderNumber: string,
+  viewer: Viewer,
+  input: PayOrderRequestInput,
+  meta: { now?: number; ipAddress?: string | null; userAgent?: string | null; fbp?: string | null; fbc?: string | null; eventSourceUrl?: string | null } = {},
+): PayOrderResult {
   const now = meta.now ?? Date.now();
-  return db.transaction((tx) => {
+  let purchaseCapi: MetaCapiJobPayload | null = null;
+  const result = db.transaction((tx) => {
     const order = getOrderForViewer(tx, orderNumber, viewer);
     if (order.paymentStatus === "paid") throw conflict("ALREADY_PAID", t("payments.server.alreadyPaid"));
     if (!canPay(order)) throw conflict("ORDER_NOT_PAYABLE", t("payments.server.notPayable"));
@@ -106,6 +114,19 @@ export function payOrder(db: DB, orderNumber: string, viewer: Viewer, input: Pay
       tx.insert(payments)
         .values({ orderId: order.id, gateway: "cod", amount: order.grandTotal, status: "initiated", createdAt: now, updatedAt: now })
         .run();
+      if (getMetaCapiConfig(tx)) {
+        const items = tx
+          .select({ productId: orderItems.productId, sku: orderItems.sku, unitPrice: orderItems.unitPrice, qty: orderItems.qty })
+          .from(orderItems)
+          .where(eq(orderItems.orderId, order.id))
+          .all();
+        purchaseCapi = buildOrderPurchaseCapiPayload(
+          order,
+          items,
+          { fbp: meta.fbp, fbc: meta.fbc, eventSourceUrl: meta.eventSourceUrl, ipAddress: meta.ipAddress, userAgent: meta.userAgent },
+          now,
+        );
+      }
       return { kind: "cod" } as const;
     }
 
@@ -133,6 +154,8 @@ export function payOrder(db: DB, orderNumber: string, viewer: Viewer, input: Pay
     });
     return { kind: "redirect", form } as const;
   });
+  if (purchaseCapi) enqueueMetaCapiEvent(db, purchaseCapi);
+  return result;
 }
 
 export interface AppliedVerdict {
@@ -146,7 +169,8 @@ export interface AppliedVerdict {
  * Returns null when the reference is not one of ours.
  */
 export function applyVerdict(db: DB, gateway: OnlinePaymentMethod, verdict: GatewayVerdict, now = Date.now()): AppliedVerdict | null {
-  return db.transaction((tx) => {
+  let purchaseCapi: MetaCapiJobPayload | null = null;
+  const result = db.transaction((tx) => {
     const payment = tx.select().from(payments).where(and(eq(payments.gateway, gateway), eq(payments.gatewayRef, verdict.ref))).get();
     if (!payment) return null;
     const order = tx.select().from(orders).where(eq(orders.id, payment.orderId)).get();
@@ -166,9 +190,18 @@ export function applyVerdict(db: DB, gateway: OnlinePaymentMethod, verdict: Gate
       return { orderNumber: order.orderNumber, result: "pending" as const };
     }
     if (status === "paid") {
+      const wasPaid = order.paymentStatus === "paid";
       tx.update(payments).set({ status: "paid", rawPayload: raw, verifiedAt: now, updatedAt: now }).where(eq(payments.id, payment.id)).run();
       // Money that arrives after the 60-minute expiry still marks the order Paid, so staff can see it and refund.
       tx.update(orders).set({ paymentStatus: "paid", paymentMethod: gateway, updatedAt: now }).where(eq(orders.id, order.id)).run();
+      if (!wasPaid && getMetaCapiConfig(tx)) {
+        const items = tx
+          .select({ productId: orderItems.productId, sku: orderItems.sku, unitPrice: orderItems.unitPrice, qty: orderItems.qty })
+          .from(orderItems)
+          .where(eq(orderItems.orderId, order.id))
+          .all();
+        purchaseCapi = buildOrderPurchaseCapiPayload(order, items, {}, now);
+      }
       return { orderNumber: order.orderNumber, result: "paid" as const };
     }
     tx.update(payments).set({ status: "failed", rawPayload: raw, verifiedAt: now, updatedAt: now }).where(eq(payments.id, payment.id)).run();
@@ -178,6 +211,8 @@ export function applyVerdict(db: DB, gateway: OnlinePaymentMethod, verdict: Gate
       .run();
     return { orderNumber: order.orderNumber, result: "failed" as const };
   });
+  if (purchaseCapi) enqueueMetaCapiEvent(db, purchaseCapi);
+  return result;
 }
 
 /** The order a gateway reference belongs to (for redirecting the browser), or null. */

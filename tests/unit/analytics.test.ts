@@ -1,5 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { isPurchaseComplete, resetAnalyticsForTests, startAnalytics, trackAddToCart, trackPurchase, trackViewItem } from "@/client/analytics";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  isPurchaseComplete,
+  resetAnalyticsForTests,
+  startAnalytics,
+  trackAddToCart,
+  trackBeginCheckout,
+  trackPurchase,
+  trackViewItem,
+  trackWhatsAppContact,
+} from "@/client/analytics";
 import type { OrderDetail } from "@/shared/orders";
 
 // NFR-11: GA4 + Meta Pixel events; the purchase event fires once per order.
@@ -144,5 +153,74 @@ describe("analytics events", () => {
     start(null, null);
     expect(gaEvents()).toEqual([]);
     expect(storage.size).toBe(0);
+  });
+
+  it("tracks WhatsApp Contact and relays matching eventIDs to server-side CAPI", () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    const w = fakeWindow() as Record<string, unknown>;
+    w.fetch = fetchMock;
+    w.location = { href: "https://totbay.com/led/board", search: "", protocol: "https:", pathname: "/led/board" };
+
+    start();
+    trackViewItem({ id: 9, name: "LED Drawing Board", price: 149_900, category: "LED Boards" });
+    trackBeginCheckout([{ id: 9, name: "LED Drawing Board", price: 149_900, quantity: 1 }], 149_900);
+    trackWhatsAppContact({
+      source: "sticky_bar",
+      item: { id: 9, name: "LED Drawing Board", price: 149_900, quantity: 2 },
+    });
+    trackWhatsAppContact({ source: "floating_button" });
+    refresh();
+
+    expect(gaEvents()).toEqual(["view_item", "begin_checkout", "generate_lead", "generate_lead"]);
+    expect(fbEvents()).toEqual(["PageView", "ViewContent", "InitiateCheckout", "Contact", "Contact"]);
+
+    const fbContacts = fbCalls.filter((c) => c[0] === "track" && c[1] === "Contact");
+    expect(fbContacts).toHaveLength(2);
+    expect(fbContacts[0]![2]).toMatchObject({ content_name: "LED Drawing Board", value: 2998, currency: "PKR", source: "sticky_bar" });
+    const contactEventId = (fbContacts[0]![3] as { eventID: string }).eventID;
+    expect(contactEventId).toMatch(/^wa_/);
+
+    // Every browser funnel event relays to /api/store/meta-capi with the exact same eventId for deduplication.
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    const capiPayloads = fetchMock.mock.calls.map((call) => {
+      expect(call[0]).toBe("/api/store/meta-capi");
+      expect((call[1] as RequestInit).keepalive).toBe(true);
+      return JSON.parse(String((call[1] as RequestInit).body)) as Record<string, unknown>;
+    });
+    expect(capiPayloads.map((p) => p.eventName)).toEqual(["ViewContent", "InitiateCheckout", "Contact", "Contact"]);
+    expect(capiPayloads[2]).toMatchObject({
+      eventName: "Contact",
+      eventId: contactEventId,
+      value: 2998,
+      currency: "PKR",
+      source: "sticky_bar",
+      eventSourceUrl: "https://totbay.com/led/board",
+    });
+    expect(capiPayloads[3]).toMatchObject({
+      eventName: "Contact",
+      contentName: "WhatsApp Chat",
+      source: "floating_button",
+    });
+  });
+
+  it("persists fbclid into the _fbc cookie without changing its case", () => {
+    const cookieJar: string[] = [];
+    const doc = {
+      get cookie() {
+        return cookieJar.join("; ");
+      },
+      set cookie(val: string) {
+        cookieJar.push(val);
+      },
+    };
+    const w = fakeWindow() as Record<string, unknown>;
+    w.location = { href: "https://totbay.com/?fbclid=IwAR0AbCdEf123_XYZ", search: "?fbclid=IwAR0AbCdEf123_XYZ", protocol: "https:", pathname: "/" };
+    (globalThis as unknown as { document?: unknown }).document = doc;
+    try {
+      start();
+      expect(cookieJar[0]).toMatch(/^_fbc=fb\.1\.\d+\.IwAR0AbCdEf123_XYZ; path=\/; max-age=7776000; SameSite=Lax; Secure$/);
+    } finally {
+      delete (globalThis as { document?: unknown }).document;
+    }
   });
 });

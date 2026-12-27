@@ -1,5 +1,6 @@
 import { getDb } from "../db/client";
 import { processImageJob, type ImageJobPayload } from "../services/images";
+import { processMetaCapiJob, type MetaCapiJobPayload } from "../services/meta-capi";
 import type { ExpireUnpaidPayload } from "../services/orders";
 import { expireUnpaidOrders } from "../services/payments";
 import { processProductImportJob, type ImportJobPayload } from "../services/product-csv";
@@ -23,4 +24,6 @@ export const jobHandlers: JobHandlers = {
   "orders.expire_unpaid": (payload: ExpireUnpaidPayload) => {
     expireUnpaidOrders(getDb(), Math.max(Date.now(), payload.dueAt ?? 0));
   },
+  // NFR-11: Server-side Meta Conversions API delivery (with retry/backoff).
+  "meta.capi": (payload: MetaCapiJobPayload) => processMetaCapiJob(getDb(), payload),
 };

@@ -47,6 +47,7 @@ import { env } from "../lib/env";
 import { AppError, conflict, notFound } from "../lib/errors";
 import { logActivity } from "./activity-log";
 import { removeCartVariants } from "./customer-cart";
+import { buildOrderPurchaseCapiPayload, enqueueMetaCapiEvent, getMetaCapiConfig, type MetaCapiJobPayload } from "./meta-capi";
 import { notifyOrderStatus } from "./notifications";
 import { linkEndpointToOrder } from "./push";
 import { getGateway } from "../payments";
@@ -229,6 +230,9 @@ export interface OrderRequestMeta {
   ipAddress?: string | null;
   userAgent?: string | null;
   userId?: string | null;
+  fbp?: string | null;
+  fbc?: string | null;
+  eventSourceUrl?: string | null;
   now?: number;
 }
 
@@ -264,7 +268,8 @@ export function placeOrder(db: DB, input: PlaceOrderRequest, meta: OrderRequestM
   // IMMEDIATE: take the write lock before reading stock/prices so a concurrent writer (worker) cannot
   // invalidate the read snapshot (SQLITE_BUSY_SNAPSHOT); busy_timeout then queues instead of failing.
   const now = meta.now ?? Date.now();
-  return db.transaction((tx) => {
+  let purchaseCapi: MetaCapiJobPayload | null = null;
+  const result = db.transaction((tx) => {
     // Idempotent retry: same key → same order and token.
     const existing = tx.select().from(orders).where(eq(orders.idempotencyKey, input.idempotencyKey)).get();
     if (existing) return placed(existing);
@@ -476,12 +481,28 @@ export function placeOrder(db: DB, input: PlaceOrderRequest, meta: OrderRequestM
       linkEndpointToOrder(tx, input.pushEndpoint, order.id, order.phone, meta.userId, now);
     }
     notifyOrderStatus(tx, order, "pending_confirmation");
+    // NFR-11: COD orders count as a completed Purchase immediately; online orders fire once verified Paid.
+    if (order.paymentMethod === "cod" && getMetaCapiConfig(tx)) {
+      purchaseCapi = buildOrderPurchaseCapiPayload(
+        order,
+        quote.lines.map((line) => ({
+          productId: line.productId,
+          sku: line.sku,
+          unitPrice: line.unitPrice,
+          qty: line.quantity,
+        })),
+        { fbp: meta.fbp, fbc: meta.fbc, eventSourceUrl: meta.eventSourceUrl },
+        now,
+      );
+    }
     // D1: an online order still unpaid after 60 minutes is cancelled and its stock released.
     if (order.paymentMethod !== "cod") {
       void getQueue().enqueue<ExpireUnpaidPayload>("orders.expire_unpaid", { orderId: order.id, dueAt: now + UNPAID_ORDER_TTL_MS }, { runAt: now + UNPAID_ORDER_TTL_MS }).catch(() => {});
     }
     return placed(order);
   });
+  if (purchaseCapi) enqueueMetaCapiEvent(db, purchaseCapi);
+  return result;
 }
 
 function stockChanged(name: string, available: number) {

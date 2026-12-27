@@ -2,9 +2,12 @@ import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { app } from "@/server/app";
 import { getDb } from "@/server/db/client";
-import { categories, pages, products } from "@/server/db/schema";
+import { categories, jobs, pages, products } from "@/server/db/schema";
 import { seedSettings } from "@/server/db/seed/settings";
 import { resetEnvCache } from "@/server/lib/env";
+import { setQueue } from "@/server/queue";
+import { SqliteQueue } from "@/server/queue/sqlite-queue";
+import type { MetaCapiJobPayload } from "@/server/services/meta-capi";
 import { createProduct } from "@/server/services/products";
 import { largestImage, listSitemapUrls, plainExcerpt, ROBOTS_DISALLOW, shareMetadata, siteUrl } from "@/server/services/seo";
 import { setSettings } from "@/server/services/settings";
@@ -137,5 +140,91 @@ describe("analytics IDs in Settings → Store (NFR-11)", () => {
 
     const denied = await api("PATCH", "/api/admin/settings/store", { ga4Id: "G-AB12CD34EF" }, staff);
     expect(denied.status).toBe(403);
+  });
+
+  it("saves encrypted Meta CAPI token + test code, never leaks them publicly, and relays funnel events only", async () => {
+    const db = getDb();
+    setQueue(new SqliteQueue(db));
+    try {
+      const token = "EAAB_META_CAPI_TEST_TOKEN_9876543210";
+      const res = await api("PATCH", "/api/admin/settings/store", {
+        metaPixelId: "123456789012345",
+        metaCapiToken: token,
+        metaCapiTestCode: "test12345",
+      });
+      expect(res.status).toBe(200);
+      const saved = (await res.json()) as StoreSettings & Record<string, unknown>;
+      expect(saved.metaCapiTokenMasked).toBe("****3210");
+      expect(saved.metaCapiTestCode).toBe("TEST12345");
+      expect(saved.metaCapiToken).toBeUndefined();
+
+      // Public storefront config must never contain the token or test code.
+      const pub = await (await app.request("/api/store/config", { headers: { Origin: ORIGIN } })).json();
+      expect(JSON.stringify(pub)).not.toContain(token);
+      expect(JSON.stringify(pub)).not.toContain("TEST12345");
+
+      // Updating another field leaves the saved CAPI token intact.
+      const kept = (await (await api("PATCH", "/api/admin/settings/store", { tagline: "Updated" })).json()) as StoreSettings;
+      expect(kept.metaCapiTokenMasked).toBe("****3210");
+
+      // Funnel relay endpoint accepts Contact and enqueues a meta.capi job with _fbp/_fbc cookies.
+      const relay = await app.request("/api/store/meta-capi", {
+        method: "POST",
+        headers: {
+          Origin: ORIGIN,
+          "Content-Type": "application/json",
+          Cookie: "_fbp=fb.1.1700000000000.555; _fbc=fb.1.1700000000000.ClickAbC",
+          "User-Agent": "VitestBrowser/1.0",
+        },
+        body: JSON.stringify({
+          eventName: "Contact",
+          eventId: "wa_test_1",
+          contentName: "DIY3020 LED Board",
+          contentIds: ["42"],
+          value: 1499,
+          currency: "PKR",
+          source: "product_page",
+        }),
+      });
+      expect(relay.status).toBe(204);
+
+      // Client cannot forge Purchase events through /api/store/meta-capi (NFR-15).
+      const forged = await app.request("/api/store/meta-capi", {
+        method: "POST",
+        headers: { Origin: ORIGIN, "Content-Type": "application/json" },
+        body: JSON.stringify({ eventName: "Purchase", eventId: "fake_1", value: 1499, currency: "PKR" }),
+      });
+      expect(forged.status).toBe(422);
+
+      // Verify queued job payload.
+      await new Promise((r) => setTimeout(r, 20));
+      const queued = db.select().from(jobs).where(eq(jobs.type, "meta.capi")).all();
+      expect(queued).toHaveLength(1);
+      const payload = queued[0]!.payload as MetaCapiJobPayload;
+      expect(payload).toMatchObject({
+        event_name: "Contact",
+        event_id: "wa_test_1",
+        user_data: {
+          fbp: "fb.1.1700000000000.555",
+          fbc: "fb.1.1700000000000.ClickAbC",
+          client_user_agent: "VitestBrowser/1.0",
+        },
+        custom_data: {
+          content_name: "DIY3020 LED Board",
+          content_ids: ["42"],
+          value: 1499,
+          currency: "PKR",
+          source: "product_page",
+        },
+      });
+
+      // Clearing the token removes it cleanly.
+      const cleared = (await (
+        await api("PATCH", "/api/admin/settings/store", { metaCapiToken: null, metaCapiTestCode: null, metaPixelId: null })
+      ).json()) as StoreSettings;
+      expect(cleared).toMatchObject({ metaCapiTokenMasked: null, metaCapiTestCode: null, metaPixelId: null });
+    } finally {
+      setQueue(undefined);
+    }
   });
 });

@@ -1,10 +1,10 @@
-# Zain Wear
+# TotBay (`totbay.com`)
 
-A mobile-first online store for the Pakistan market, starting with tracksuits. Prices are in PKR, phone numbers use the +92 format, delivery is by Leopards Courier, and customers pay **cash on delivery** after checking the parcel, or online with JazzCash or Easypaisa.
+A mobile-first e-commerce store for Pakistan — creative toys, LED lamps, gifts, and everyday essentials delivered nationwide. Prices are in **PKR**, phone numbers use the **`+92`** format, and customers can pay **Cash on Delivery (COD)** with an open-parcel check policy, or online via **JazzCash** or **Easypaisa**.
 
-The storefront and the admin panel (`/admin`) are one app, built phase by phase with automated tests and a browser check at every step.
+The storefront and admin panel (`/admin`) run as a single full-stack application, deployed live at **[https://totbay.com](https://totbay.com)** on **Cloudflare Workers + SQLite-backed Durable Objects (`StoreDO`)**.
 
-> **Status:** Phases 0–14 and 16–20 of 21 built: catalog, cart, COD checkout, order management, dashboard and content, customer accounts, email and WhatsApp notifications, coupons, delivery zones, JazzCash and Easypaisa, returns, refunds and exchanges, and reports with product CSV import/export. Next: Phase 15 (Leopards Courier). See [Roadmap](#roadmap).
+> **Current Status:** Live in production on Cloudflare Workers (`totbay.com`) with automated GitHub Actions deploy on push to `main`. Built features include catalog & variants, cart & COD checkout, order & return/refund management, customer accounts (WhatsApp OTP + Google sign-in), email (Resend) & WhatsApp Cloud API notifications, browser Web Push, coupons, delivery zones, JazzCash & Easypaisa, reviews, reports & CSV import/export, SEO/sitemap, and **GA4 + Meta Pixel + Server-Side Meta Conversions API (CAPI) + WhatsApp `Contact` tracking**. Remaining planned phase: Phase 15 (Leopards Courier API). See [Roadmap](#roadmap).
 
 ---
 
@@ -12,16 +12,15 @@ The storefront and the admin panel (`/admin`) are one app, built phase by phase 
 
 - [Project documents](#project-documents)
 - [Tech stack](#tech-stack)
-- [Getting started](#getting-started)
-- [Testing on a phone](#testing-on-a-phone)
+- [Auto-deployment pipeline (GitHub → Cloudflare)](#auto-deployment-pipeline-github--cloudflare)
+- [How product pictures & uploads are managed](#how-product-pictures--uploads-are-managed)
+- [Analytics & Meta Ads tracking (Pixel + CAPI)](#analytics--meta-ads-tracking-pixel--capi)
+- [Getting started (local development)](#getting-started-local-development)
 - [Scripts](#scripts)
 - [Folder structure](#folder-structure)
 - [Testing](#testing)
-- [How we work: phases](#how-we-work-phases)
-- [AI agent skills](#ai-agent-skills)
 - [Key conventions](#key-conventions)
 - [Admin access and roles](#admin-access-and-roles)
-- [Deployment notes](#deployment-notes)
 - [Troubleshooting](#troubleshooting)
 - [Roadmap](#roadmap)
 
@@ -29,108 +28,168 @@ The storefront and the admin panel (`/admin`) are one app, built phase by phase 
 
 ## Project documents
 
-Read these in this order. Together they define what gets built and how.
-
 | Document | Role |
 | --- | --- |
 | [`E-commerce Website — Functional Requirements (Pakistan).md`](E-commerce%20Website%20—%20Functional%20Requirements%20(Pakistan).md) | **Source of truth.** Every feature has an ID (`FR-*`, `NFR-*`). If the code and this document disagree, this document wins. |
-| [`docs/PLAN.md`](docs/PLAN.md) | The approved technical plan: every database table, every API endpoint and every page, each mapped to the FR IDs it covers. §4 records decisions **D1–D10** that refine the requirements (for example WhatsApp instead of SMS, and COD + JazzCash + Easypaisa only). |
-| [`docs/PHASES.md`](docs/PHASES.md) | The build order: 21 small phases (0–20) grouped into 4 stages. Each phase lists what to build, the FR IDs it covers, its tests, and what the owner checks by hand. |
-| [`CLAUDE.md`](CLAUDE.md) | Working rules for anyone writing code here, human or AI: stack, folder layout, coding rules, testing rules, brand and UI rules. AI agents (Claude Code) read it automatically. |
-| [`.env.example`](.env.example) | Every environment variable, with comments. Copy it to `.env`. |
-| [`skills-lock.json`](skills-lock.json) | Pinned versions of the AI agent skills used in this project (see [AI agent skills](#ai-agent-skills)). |
+| [`docs/PLAN.md`](docs/PLAN.md) | Technical plan: database tables, API endpoints, pages, and decisions **D1–D10** (WhatsApp instead of SMS, COD + JazzCash + Easypaisa only, etc.). |
+| [`docs/PHASES.md`](docs/PHASES.md) | 21 incremental build phases (0–20), FR coverage, and test gates. |
+| [`docs/CLOUDFLARE-DEPLOYMENT.md`](docs/CLOUDFLARE-DEPLOYMENT.md) | Production Cloudflare Workers + Durable Objects (`StoreDO`) architecture, secrets, R2 migration guide, backups, and Time Travel recovery. |
+| [`docs/FRONTEND.md`](docs/FRONTEND.md) | UI/UX rules, design tokens, mobile-first breakpoints, and Stitch-first workflow. |
+| [`docs/TESTING.md`](docs/TESTING.md) | Unit, API, Playwright E2E, and browser verification gates. |
+| [`docs/LAUNCH.md`](docs/LAUNCH.md) | Production go-live verification checklist. |
+| [`CLAUDE.md`](CLAUDE.md) / [`GEMINI.md`](GEMINI.md) | Working rules for AI coding agents and contributors. |
+| [`.env.example`](.env.example) | Environment variables reference for local development. |
 
 ---
 
 ## Tech stack
 
-All versions are pinned exactly (no `^` or `~`, enforced by `.npmrc`). Upgrade vinext, shadcn/Radix and TanStack DB only after the full checkout test suite passes (NFR-13).
+All versions are pinned exactly (no `^` or `~`, enforced by `.npmrc`). Upgrade `vinext`, `shadcn`/`radix-ui`, and TanStack DB only after the checkout test suite passes (NFR-13).
 
-| Layer | Choice | Version |
+| Layer | Choice | Version / Details |
 | --- | --- | --- |
-| Framework | [vinext](https://vinext.dev) (Next.js App Router API on Vite), React | vinext 1.4.7 · React 19.3.1 · Vite 8.4.0 |
-| UI | [shadcn/ui](https://ui.shadcn.com) (Radix) + Tailwind CSS v4 + [lucide](https://lucide.dev) icons | shadcn 4.23.1 · radix-ui 1.8.1 · Tailwind 4.3.5 |
-| Forms and tables | TanStack Form + Zod, TanStack Table | Form 1.33.6 · Table 9.3.1 · Zod 4.6.7 |
-| Client data | TanStack DB on TanStack Query (cart, wishlist) | DB 1.0.0-rc.1.6 · Query 5.108.4 |
-| API | [Hono](https://hono.dev) mounted at `/api`, with a typed RPC client | 4.13.23 |
-| Auth | [Better Auth](https://www.better-auth.com): email + password, admin plugin, argon2id hashes | 1.7.29 |
-| Database | SQLite (WAL mode) via [Drizzle ORM](https://orm.drizzle.team) + drizzle-kit migrations | Drizzle 1.0.0-rc.6 · better-sqlite3 13.2.0 |
-| Background jobs | `jobs` table + worker, behind a `Queue` interface (swappable to Redis + BullMQ) | — |
-| File storage | Local disk behind a `Storage` interface (swappable to Cloudflare R2) | — |
-| Testing | Vitest (unit + API), Playwright (end-to-end in Chrome), agent-browser (manual browser checks) | Vitest 5.1.2 · Playwright 1.65.1 |
-| Tooling | TypeScript, oxlint (via `vinext lint`) | TypeScript 7.0.2 · oxlint 1.96.0 |
-
-**Design:** shadcn/ui with light and dark themes (toggle in the header; follows the device by default). Zinc neutrals, teal as the brand colour, amber as the accent, and red / green / sky only for meaning (sale and errors, success, info). Every colour pair meets WCAG AA in both themes. The fonts (Geist for all text, Marcellus for the wordmark) are bundled with the app, not loaded from Google.
+| Framework | [vinext](https://vinext.dev) (Next.js App Router on Vite), React | vinext 1.4.7 · React 19.3.1 · Vite 8.4.0 |
+| Hosting & Runtime | **Cloudflare Workers + Durable Objects** (`StoreDO`) | `cf` 1.1.0 · `@cloudflare/vite-plugin` 2.0.3 · `nodejs_compat` |
+| UI | [shadcn/ui](https://ui.shadcn.com) (Radix) + Tailwind CSS v4 + [Lucide](https://lucide.dev) icons | shadcn 4.23.1 · radix-ui 1.8.1 · Tailwind 4.3.5 |
+| Forms & Tables | TanStack Form + Zod, TanStack Table | Form 1.33.6 · Table 9.3.1 · Zod 4.6.7 |
+| Client Data | TanStack DB on TanStack Query (cart, wishlist) | DB 1.0.0-rc.1.6 · Query 5.108.4 |
+| API | [Hono](https://hono.dev) mounted at `/api`, typed RPC client (`hc`) | Hono 4.13.23 |
+| Auth | [Better Auth](https://www.better-auth.com) (email/password, WhatsApp OTP, Google OAuth, admin roles, Web Crypto PBKDF2-SHA256) | 1.7.29 |
+| Database | Embedded SQLite inside `StoreDO` via [Drizzle ORM](https://orm.drizzle.team) (`drizzle-orm/durable-sqlite`) with interactive transactions | Drizzle 1.0.0-rc.6 |
+| Background Jobs | `jobs` table (`SqliteQueue`) drained via `ctx.waitUntil` + Durable Object **Alarms** | No external cron server needed |
+| Media & Storage | Browser WebP resize (`client/image-webp.ts`) + pure-JS validation + `Storage` interface (`DoKvStorage` active; `R2Storage` ready) | Served via `/uploads/[...key]` |
+| Notifications | Resend HTTPS email (`server/notify/resend.ts`), Meta WhatsApp Cloud API, Browser Web Push (VAPID) | — |
+| Ads & Analytics | GA4 + Meta Pixel (`client/analytics.ts`) + **Server-Side Meta CAPI** (`server/services/meta-capi.ts`, Graph API v27.0) | Pixel + CAPI `eventID` deduplication |
+| Testing & Lint | Vitest (unit/API), Playwright (Chrome E2E at 375/768/1280 px), TypeScript, oxlint | Vitest 5.1.2 · Playwright 1.65.1 · TS 7.0.2 |
 
 ---
 
-## Getting started
+## Auto-deployment pipeline (GitHub → Cloudflare)
+
+Every code push to the **`main`** branch automatically builds and deploys **`https://totbay.com`** via GitHub Actions ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)):
+
+```text
+git push origin main
+  └─► GitHub Actions: "Deploy to Cloudflare Workers" (.github/workflows/deploy.yml)
+        1. Checks CLOUDFLARE_API_TOKEN repo secret
+        2. Installs pinned dependencies (npm ci)
+        3. Generates Cloudflare Worker types (npx cf workers types)
+        4. Runs app & worker TypeScript checks in parallel:
+             • npm run typecheck
+             • npx tsc -p worker/tsconfig.json --noEmit
+        5. Builds & deploys with APP_URL=https://totbay.com:
+             • npx cf deploy --force
+        └─► Live on Cloudflare Workers (totbay.com & www.totbay.com)
+```
+
+### Important deployment notes
+
+- **Skipped on docs/tests-only pushes:** `.github/workflows/deploy.yml` uses `paths-ignore` for `**/*.md`, `docs/**`, `tests/**`, `test-results/**`, `.agents/**`, `.claude/**`, `skills-lock.json`, and `.gitignore`. Pushing only documentation or test files does not trigger a redeploy; pushing any app, server, shared, client, component, or worker code triggers it automatically. You can also trigger a manual deploy anytime via **GitHub → Actions → Deploy to Cloudflare Workers → Run workflow** (`workflow_dispatch`).
+- **Concurrency:** If a newer commit lands on `main` while an older deploy is still running, GitHub Actions cancels the older run automatically.
+- **~5-minute Durable Object rollover:** Static assets (`/_next/static/*`) go live immediately at the edge, while an active `StoreDO` instance switches to the new bundle as soon as it hibernates (or within ~5 minutes).
+- **Zero data loss & internal Worker ID:** Live orders, products, customers, settings, and uploaded images persist inside `StoreDO` across deploys. In `cloudflare.config.ts`, the Cloudflare Worker technical identifier is `name: "zainwear"` with Durable Object class `"StoreDO"` (`idFromName("main")`). **Never rename `"zainwear"` or `"StoreDO"` in `cloudflare.config.ts`** — doing so would bind traffic to an empty Durable Object and orphan live store data.
+- **Schema migrations:** Whenever `server/db/schema/*` changes, generate a forward migration (`npm run db:generate`) and bump `BOOT_VERSION` in `worker/index.ts` before pushing to `main`. See [`docs/CLOUDFLARE-DEPLOYMENT.md`](docs/CLOUDFLARE-DEPLOYMENT.md) for full details.
+
+---
+
+## How product pictures & uploads are managed
+
+TotBay runs on Cloudflare Workers (where native binaries like `sharp` cannot run), so image processing and storage follow a zero-native-binary pipeline:
+
+```text
+Admin / Customer Browser
+  1. client/image-webp.ts resizes & encodes photos to WebP in-browser (createImageBitmap + canvas)
+        │
+        ▼  POST upload (multipart/form-data)
+StoreDO (server/services/images.ts + server/lib/image-bytes.ts)
+  2. Validates real image magic bytes & dimensions (max 15 MB/file, up to 12 photos/product)
+  3. Saves original under originals/... in Storage & enqueues "image.process" job
+        │
+        ▼  Background job (ctx.waitUntil + DO Alarm)
+  4. Writes responsive WebP variants to Storage:
+       • Products:       products/<productId>/<id>-{320,640,1024}.webp
+       • Categories:     categories/<id>-{320,640}.webp
+       • Brands:         brands/<id>-320.webp
+       • Banners:        banners/<id>-{640,1280,1920}.webp (mobile: {375,768})
+       • Store Logo:     logos/<id>-{160,320}.webp
+       • Size Guides:    size-guides/<id>-{480,960}.webp
+       • Return/Review:  private/... (never publicly readable via /uploads)
+        │
+        ▼  GET /uploads/<key> (app/uploads/[...key]/route.ts → serveUpload())
+Customer Browser
+  5. Served same-origin with sniffed Content-Type, X-Content-Type-Options: nosniff,
+     and Cache-Control: public, max-age=31536000, immutable
+```
+
+### Where uploaded images are stored
+
+`worker/index.ts` selects the active `Storage` driver automatically:
+
+| Environment | Active Driver | Where Bytes Live | Notes |
+| --- | --- | --- | --- |
+| **Production (Current)** | **`DoKvStorage`** (`server/storage/do-kv.ts`) | Inside `StoreDO` KV (`upload:<key>` in `__cf_kv`) | Works out of the box with zero extra setup; shares the **5 GB Free DO SQLite quota** (max 8 MB per entry). |
+| **Production (Recommended Upgrade)** | **`R2Storage`** (`server/storage/r2.ts`) | Cloudflare R2 bucket (`UPLOADS` binding in `cloudflare.config.ts`) | Ready to enable (10 GB free storage, free egress, separate from DO SQLite quota). **Note:** existing `DoKvStorage` images are not auto-copied when switching to R2 — see Section 8 of [`docs/CLOUDFLARE-DEPLOYMENT.md`](docs/CLOUDFLARE-DEPLOYMENT.md). |
+| **Local Development** | Local disk / in-memory | `.data/uploads/` (gitignored) | Outside build output so rebuilds never wipe media. |
+
+- **Privacy protection:** Customer return photos and unapproved review photos are stored under `private/...`. `serveUpload()` in `server/storage/index.ts` strictly returns `404` for any public `/uploads/private/...` request; staff view return photos through authenticated admin routes only.
+- **Image URLs in DB:** Product images store their base `storageKey` in `product_images` (`status: "pending" | "ready" | "failed"`), and `shared/images.ts` (`imageSources()`) builds the `<img src>` and `srcSet` (`/uploads/<key>-320.webp 320w, ...`).
+
+---
+
+## Analytics & Meta Ads tracking (Pixel + CAPI)
+
+Configured directly in **Admin → Settings → Store → Analytics and ads tracking** (no code deploy needed to update IDs or tokens):
+
+- **GA4 + Browser Meta Pixel (`client/analytics.ts`):** Loads on storefront and checkout pages only (`AdminAnalyticsGuard` disables tracking on `/admin`). Fires `PageView`, `ViewContent`, `AddToCart`, `InitiateCheckout`, `Contact` (WhatsApp clicks), and `Purchase` (once per completed order), and persists `?fbclid=...` into the first-party `_fbc` cookie.
+- **Server-Side Meta Conversions API (`server/services/meta-capi.ts`):**
+  - Access token is encrypted with **`APP_ENCRYPTION_KEY` (AES-256-GCM, `isSecret = true`)** and never sent to the storefront or public `/api/store/config`.
+  - **Tamper-proof `Purchase` events (NFR-15):** Emitted **only on the server** when a COD order is placed (`server/services/orders.ts`) or an online payment is verified Paid / switched to COD (`server/services/payments.ts`), using `event_id = order.orderNumber` so Meta automatically deduplicates Browser Pixel + Server CAPI.
+  - **Funnel & WhatsApp `Contact` relay:** `POST /api/store/meta-capi` relays `ViewContent`, `AddToCart`, `InitiateCheckout`, and `Contact` (PDP main WhatsApp button, mobile sticky WhatsApp button, product card WhatsApp button, floating WhatsApp FAB) with matching `eventID`, `_fbp`/`_fbc` cookies, `CF-Connecting-IP`, and SHA-256 hashed customer data. Client attempts to send `Purchase` are rejected (`422`).
+  - **Test Event Code:** Optional `metaCapiTestCode` (e.g. `TEST12345`) can be set in Admin Settings while testing in Meta Events Manager → Test Events, then cleared before live ads.
+
+---
+
+## Getting started (local development)
 
 ### Prerequisites
 
-| Tool | Why |
-| --- | --- |
-| **Node.js 22.12+** and npm | Runtime and package manager (`engines` in `package.json`) |
-| **Google Chrome** | Playwright runs the end-to-end tests in the installed Chrome (`channel: "chrome"`), so no browser download is needed |
-| Git | Version control |
-| Python 3 *(optional)* | Only for the `ui-styling` / `design` agent skills' helper scripts |
-| [agent-browser](https://github.com/vercel-labs/agent-browser) *(optional)* | Only for the per-phase browser checks: `npm i -g agent-browser && agent-browser install` |
+- **Node.js `>=22.12`** and npm (`engines` in `package.json`)
+- **Google Chrome** (used by Playwright E2E tests via `channel: "chrome"`)
+- **Git**
 
 ### Setup
 
 ```bash
-# 1. Get the code and install the exact pinned dependencies
+# 1. Clone and install exact pinned dependencies
 git clone https://github.com/zainulabideenjutt/Ecommerce.git
 cd Ecommerce
 npm ci
 
-# 2. Create your environment file
+# 2. Create your local environment file
 cp .env.example .env
 ```
 
-Fill in `.env`:
+Set required values in `.env`:
 
-| Variable | What to put |
+| Variable | Purpose |
 | --- | --- |
-| `APP_ENCRYPTION_KEY` | `openssl rand -base64 32` (encrypts payment and courier keys stored in the database) |
-| `BETTER_AUTH_SECRET` | `openssl rand -base64 32` (signs sign-in sessions) |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | Your first admin account. The password needs at least 10 characters. |
-| `SMTP_URL`, `MAIL_FROM` | Optional. Email for order notifications (for example `smtps://user:password@smtp.example.com:465`). Leave empty to only log emails to the console. |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional. Google sign-in for customers. |
-| `DATA_DIR` | Leave `./.data` for development. In production, point it **outside** the deploy folder. |
+| `APP_ENCRYPTION_KEY` | `openssl rand -base64 32` — encrypts payment, WhatsApp, and Meta CAPI tokens stored in SQLite |
+| `BETTER_AUTH_SECRET` | `openssl rand -base64 32` — signs session cookies |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | Initial admin account (password ≥ 10 chars) |
+| `RESEND_API_KEY` / `MAIL_FROM` | Optional transactional email (logs to console if unset) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional Google Sign-In |
+| `DATA_DIR` | Default `./.data` for local development |
 
-> **Never set `NODE_ENV` in `.env`.** Vite sets it, and a development value breaks production builds.
+> **Never set `NODE_ENV` in `.env`.** Vite manages it automatically; setting it breaks production builds.
 
 ```bash
-# 3. Create the database: runs migrations, then adds settings, the city list and your first admin
-npm run db:seed
-
-# 4. Start the dev server
+# 3. Start the dev server
 npm run dev
 ```
 
-Open:
-
 - Storefront: <http://localhost:3000>
-- Admin panel: <http://localhost:3000/admin/login> (sign in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`)
-- Component preview (development only): <http://localhost:3000/dev/ui>
+- Admin panel: <http://localhost:3000/admin/login>
 - API health check: <http://localhost:3000/api/health>
-
-`npm run db:seed` is safe to run again: it never overwrites settings an admin has changed, and it only creates the first admin when no admin exists yet.
-
----
-
-## Testing on a phone
-
-Most customers will use a phone, so check every page on a real one.
-
-1. Connect the PC and the phone to the same network (your phone's hotspot works).
-2. Find the PC's IP address: `hostname -I` (use the first address, for example `172.29.29.55`).
-3. In `.env`, set `BETTER_AUTH_TRUSTED_ORIGINS=http://<PC-IP>:3000`. Without this, admin sign-in from the phone is refused as coming from an unknown site.
-4. Start the server so the phone can reach it: `npm run dev:phone`
-5. On the phone, open `http://<PC-IP>:3000` (note `http`, not `https`).
-
-If it won't load, check the firewall (`sudo ufw allow 3000/tcp`). Use `dev:phone` only on networks you trust.
 
 ---
 
@@ -138,170 +197,94 @@ If it won't load, check the firewall (`sudo ufw allow 3000/tcp`). Use `dev:phone
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | Dev server at <http://localhost:3000> |
-| `npm run dev:phone` | Dev server reachable from other devices on your network |
-| `npm run build` | Production build into `dist/` |
-| `npm run start` | Run the production build |
-| `npm run typecheck` | TypeScript check (`tsc --noEmit`) |
+| `npm run dev` | Local Vite dev server at <http://localhost:3000> |
+| `npm run dev:phone` | Dev server reachable on LAN (`0.0.0.0`) for real phone testing |
+| `npm run build` | Production Cloudflare Workers + Vinext build |
+| `npm run deploy` | Manual Cloudflare deploy (`APP_URL=https://totbay.com cf deploy`) |
+| `npm run typecheck` | App TypeScript check (`tsc --noEmit`) |
+| `npx tsc -p worker/tsconfig.json --noEmit` | Cloudflare Worker TypeScript check (also run in CI) |
 | `npm run lint` | Lint with oxlint (`vinext lint`) |
-| `npm test` | Unit and API tests (Vitest) |
-| `npm run test:watch` | Vitest in watch mode |
-| `npm run test:e2e` | End-to-end tests (Playwright, Chrome, at 375 / 768 / 1280 px). Starts the dev server if one isn't running. |
-| `npm run db:generate` | Create a migration after changing `server/db/schema/*` |
-| `npm run db:migrate` | Apply pending migrations |
-| `npm run db:seed` | Migrations + seed data (settings, cities, first admin) |
-| `npm run worker` | Run due background jobs once (in production, cron runs it every minute) |
+| `npm test` | Run Vitest unit/API tests |
+| `npm run test:e2e` | Playwright E2E tests (375 / 768 / 1280 px) |
+| `npm run db:generate` | Generate a Drizzle migration after editing `server/db/schema/*` |
+| `npm run db:migrate` | Apply migrations locally |
+| `npm run db:seed` | Seed default settings, Pakistani cities, and first admin |
 
-Better Auth schema (only after changing auth options or plugins):
+Better Auth schema regen (only after changing auth plugins/options):
 
 ```bash
 npx auth generate --config server/auth/cli-config.ts --output server/db/schema/auth.ts --yes
 npm run db:generate
 ```
 
-Don't add `--adapter` to that command: it would bypass the Drizzle relations-v2 generator that Drizzle 1.0 needs.
-
 ---
 
 ## Folder structure
 
-```
+```text
 .
-├── app/                         # Pages and route handlers (vinext App Router). No business rules here.
-│   ├── (store)/                 # Storefront: home, /shop, /search, /[category], product pages, /cart, /order-received, /orders (detail, return), /account, /pages, /faqs, /contact
-│   ├── (checkout)/              # Checkout and the JazzCash / Easypaisa pay page
-│   ├── admin/                   # Admin panel: login/, (panel)/ dashboard, orders, returns, customers, blacklist, catalog, coupons, banners, home sections, pages, FAQs, messages, settings, team, activity log
-│   ├── api/[[...route]]/        # Mounts the Hono API at /api
-│   ├── uploads/[...key]/        # Serves uploaded files from UPLOADS_DIR
-│   ├── dev/ui/                  # Component preview (returns 404 in production)
-│   ├── not-found.tsx            # Branded 404 page
-│   ├── layout.tsx, globals.css  # Root layout, design tokens (Tailwind @theme)
-│   └── icon.svg                 # Favicon
+├── .github/workflows/deploy.yml # Push-to-main CI/CD → Cloudflare Workers (totbay.com)
+├── cloudflare.config.ts         # Worker config, domains (totbay.com), StoreDO & R2 bindings
+├── worker/                      # Cloudflare Worker entrypoint (StoreDO, Alarms, Edge cache)
+├── app/                         # Pages & route handlers (vinext App Router; UI only)
+│   ├── (store)/                 # Storefront: home, /shop, /search, /[category]/[slug], /cart, /orders, /account
+│   ├── (checkout)/              # Checkout & JazzCash/Easypaisa payment page
+│   ├── admin/                   # Admin panel (/admin/login, dashboard, orders, products, settings, team …)
+│   ├── api/[[...route]]/        # Mounts Hono API at /api
+│   ├── uploads/[...key]/        # Serves stored images from DoKvStorage / R2Storage
+│   └── layout.tsx, globals.css  # Root layout & Tailwind v4 design tokens
 ├── server/                      # ALL business rules live here (NFR-15)
-│   ├── app.ts                   # Hono app: middleware + routes; exports AppType for the RPC client
-│   ├── routes/                  # Thin routers: validate → call a service → respond
-│   ├── services/                # Business logic (catalog, stock, orders, returns, coupons, payments, notifications, settings, team …)
-│   ├── auth/                    # Better Auth setup, roles and permissions, route/page guards
-│   ├── db/                      # Drizzle client, schema/, migrations/, seed/
-│   ├── lib/                     # env, error shape, validation, encryption, rate limiting
-│   ├── payments/                # PaymentGateway interface + JazzCash and Easypaisa classes
-│   ├── notify/                  # Email sender (Nodemailer SMTP) for notifications
-│   ├── queue/                   # Queue interface + SQLite driver + job handlers
-│   └── storage/                 # Storage interface + local disk driver
-├── shared/                      # Code used by both server and browser: money, phone, settings, schemas
-├── client/                      # Browser-side API clients (Hono RPC, Better Auth)
-├── components/
-│   ├── ui/                      # shadcn/ui components, added with `npx shadcn@latest add`
-│   ├── store/                   # Storefront pieces (header, footer, mobile menu, home sections)
-│   ├── admin/                   # Admin pieces (shell, forms, tables)
-│   └── brand/                   # Zain Wear logo
-├── i18n/                        # All user-facing text (English now; ready for Urdu later)
-├── tests/
-│   ├── unit/                    # Vitest: pure logic
-│   ├── api/                     # Vitest: API routes against an in-memory database
-│   ├── e2e/                     # Playwright: real browser at 375 / 768 / 1280 px
-│   └── setup/                   # Test helpers (test database, sign-in helpers)
-├── scripts/                     # migrate.ts, seed.ts
-├── docs/                        # PLAN.md, PHASES.md, FRONTEND.md, TESTING.md
-├── worker.ts                    # Background job runner
-└── .claude/ , .agents/          # AI agent skills (see below)
+│   ├── app.ts                   # Hono API middleware (CSRF, secureHeaders, bodyLimit) & routes
+│   ├── routes/                  # Thin Zod-validated route handlers
+│   ├── services/                # Business logic (orders, stock, pricing, payments, images, meta-capi, push …)
+│   ├── auth/                    # Better Auth setup, roles, permissions, guards
+│   ├── db/                      # Drizzle DO SQLite client, schema/, migrations/, seed/
+│   ├── payments/                # PaymentGateway interface + JazzCash & Easypaisa
+│   ├── notify/                  # Resend email & Meta WhatsApp Cloud API clients
+│   ├── queue/                   # SqliteQueue + job handlers + ctx.waitUntil inline drain
+│   └── storage/                 # Storage interface + DoKvStorage, R2Storage, LocalDiskStorage
+├── shared/                      # Shared pure code & Zod schemas (money, phone, analytics, orders, settings)
+├── client/                      # Browser API clients, cart/wishlist stores, analytics (GA4/Pixel/CAPI), WebP resizer
+├── components/                  # ui/ (shadcn), store/, admin/, brand/ (TotBay logo)
+├── i18n/                        # All UI strings via t()
+├── tests/                       # Vitest (unit, api) & Playwright (e2e)
+├── docs/                        # PLAN, PHASES, CLOUDFLARE-DEPLOYMENT, FRONTEND, TESTING, LAUNCH
+└── video-studio/                # Gitignored local Remotion product ad video production studio
 ```
-
-Runtime data (the SQLite database and uploaded images) lives in `DATA_DIR` (default `./.data/`, gitignored). In production it must sit **outside** the deploy folder, so a redeploy never wipes it.
 
 ---
 
 ## Testing
 
-Three layers, each with its own job:
-
-| Layer | Tool | Covers |
+| Layer | Command | Covers |
 | --- | --- | --- |
-| Unit and API | **Vitest** (`npm test`) | Business rules: money, phone numbers, settings, roles, sign-in, rate limits, the activity log. API tests use a fresh in-memory SQLite database each time. |
-| End-to-end | **Playwright** (`npm run test:e2e`) | Real user flows in Chrome at phone (375 px), tablet (768 px) and desktop (1280 px) sizes: no sideways scrolling, tap targets at least 44 px, no console errors. Admin tests sign in once in a setup step and reuse the session. |
-| Manual browser check | **agent-browser** | At the end of each phase, someone walks through the phase's steps in a real browser at all three sizes and saves screenshots to `test-results/agent-browser/phase-NN/`. |
-
-Every bug found gets a test so it can't come back. Before any upgrade of the pinned core packages, run the full suite.
-
-> After pulling new code, run `npm run db:migrate` before starting the dev server: new phases add tables (for example Phase 16 adds `return_requests`, `return_request_items` and `refunds`).
-
-> Sign-in is limited to 5 attempts per minute per IP address, in development too. If Playwright admin tests fail with "Too many sign-in attempts", wait a minute and run them again.
-
----
-
-## How we work: phases
-
-The project is built **one phase at a time** (see [`docs/PHASES.md`](docs/PHASES.md)):
-
-1. Build only what the phase lists. Nothing from later phases, and nothing from "Not in v1".
-2. Pass the **test gate**: typecheck, lint and all tests green (including earlier phases), plus the browser check at 375, 768 and 1280 px.
-3. Write a **phase report**: FR IDs done, test results, screenshots, bugs found and fixed.
-4. The owner checks it on a phone and approves; then it's committed and pushed.
-
-Prompt used to start a phase with an AI agent:
-
-```text
-Do Phase N from docs/PHASES.md. Follow CLAUDE.md.
-Stop at the test gate and give me the phase report.
-```
-
----
-
-## AI agent skills
-
-This project is built with [Claude Code](https://claude.com/claude-code). Skills are packaged instructions the agent loads for specific jobs. They are committed in `.claude/skills/` and `.agents/skills/`, and pinned in `skills-lock.json`. Restore them with `npx skills@latest install`.
-
-| Skill | Used for |
-| --- | --- |
-| **frontend-design** | Visual direction for every UI change. The Zain Wear brand is fixed: extend it, don't replace it. |
-| **ui-styling** | Building UI with shadcn/ui and Tailwind: picking and composing components. |
-| **design** | Brand assets (logo, banners, social images) when asked; not for screens. |
-| **agent-browser** | Driving a real Chrome for the per-phase browser checks and screenshots. Needs the `agent-browser` CLI. |
-| **Stitch skills** (`stitch-*`, `design-md`, `enhance-prompt`, `taste-design`, `shadcn-ui` …, in `.agents/skills/`) | Designing new screens in [Google Stitch](https://stitch.withgoogle.com) before any UI code is written, and turning those screens into components. See [`docs/FRONTEND.md`](docs/FRONTEND.md). |
-
-When skills disagree, the order is: CLAUDE.md → frontend-design → ui-styling → design.
+| Typecheck (App + Worker) | `npm run typecheck` & `npx tsc -p worker/tsconfig.json --noEmit` | Full TypeScript safety across Next.js app, Hono API, and Cloudflare Worker |
+| Lint | `npm run lint` | oxlint rules across all source files |
+| Unit & API | `npm test` | Money, phone, analytics/Pixel/CAPI, stock, pricing, coupons, permissions, settings |
+| End-to-End | `npm run test:e2e` | Real Chrome user journeys at 375 px, 768 px, and 1280 px |
 
 ---
 
 ## Key conventions
 
-The full list is in [`CLAUDE.md`](CLAUDE.md). The ones that matter most:
-
-- **Business rules only on the server.** Prices, stock, coupons, delivery fees and order status are calculated in `server/services`. The browser shows what the server returns and never sends totals.
-- **Money is stored as integer paisa** (`Rs. 1,499` is stored as `149900`) and formatted only for display.
-- **Phone numbers** are stored as `+923XXXXXXXXX` and shown as `+92 3XX XXXXXXX`. Input like `0300-1234567` is accepted and normalized.
-- **One error shape** for every API response: `{ error: { code, message, fields? } }`.
-- **Icons:** one import per icon, `import Menu from "lucide-react/icons/menu"`. Never `from "lucide-react"`; the linter blocks it.
-- **All user-facing text** goes through `t()` from `@/i18n`.
-- **Colours** come from the tokens in `app/globals.css`; components never hard-code hex values.
-- **Important admin actions** are written to the activity log with `logActivity()`.
-- **Schema changes** only through new drizzle-kit migrations. Never edit an applied one.
+- **Business rules only on the server (NFR-15):** Prices, stock decrements, coupons, delivery fees, GST, COD rules, order transitions, and CAPI `Purchase` events run strictly in `server/services/`.
+- **Money in integer paisa:** `Rs. 1,499` is stored as `149900` and formatted only for display.
+- **Phones in `+923XXXXXXXXX`:** Inputs like `0326-1628244` are normalized server-side.
+- **Encrypted secrets:** Payment keys, WhatsApp tokens, and Meta CAPI tokens are encrypted with AES-256-GCM (`APP_ENCRYPTION_KEY`) and never exposed to the client.
+- **Single API error shape:** `{ error: { code, message, fields? } }`.
+- **Icons:** One file per Lucide icon (`import Menu from "lucide-react/icons/menu"`).
+- **UI strings:** Always through `t()` from `@/i18n`; colours only via tokens in `app/globals.css`.
+- **Schema changes:** Forward Drizzle migrations only (`npm run db:generate`), never edit applied migrations.
 
 ---
 
 ## Admin access and roles
 
-| Role | Can do |
+| Role | Access |
 | --- | --- |
-| **Admin** | Everything, including the Team page (add, re-role and disable accounts) and the Activity log |
-| **Staff** | Process orders and returns, add numbers to the blacklist, see stock. No sales figures, settings, reports, team or activity log. |
-| **Customer** | No admin access. Customers can create a storefront account (phone verified by a WhatsApp code) to see their orders, addresses and wishlist, or check out as a guest. |
-
-- There's no public sign-up. Admins create Admin and Staff accounts on the **Team** page.
-- An admin can't change or disable their own account, and the store always keeps at least one active admin.
-- Passwords are hashed with argon2id. Sessions use HTTP-only, SameSite=Lax cookies, and requests from other websites are refused.
-
----
-
-## Deployment notes
-
-Hosting is decided later (see the requirements doc). Either way:
-
-- Build with `npm run build` and run with `npm run start`, or the standalone output.
-- Set `DATA_DIR` (and optionally `DATABASE_PATH` / `UPLOADS_DIR`) to a folder **outside** the deploy folder, and back it up daily (NFR-14).
-- Set strong `APP_ENCRYPTION_KEY` and `BETTER_AUTH_SECRET` values, set `APP_URL` / `BETTER_AUTH_URL` to the real https URL, and leave `BETTER_AUTH_TRUSTED_ORIGINS` empty.
-- Run `npm run db:migrate` on each deploy, and `npm run worker` from cron every minute.
-- `better-sqlite3` and `@node-rs/argon2` are native modules. Install dependencies on the server itself (`npm ci`), not by copying `node_modules` from another machine.
+| **Admin** | Full access: products, orders, settings (store, delivery, payments, WhatsApp, Meta Pixel/CAPI), reports, team management, activity log |
+| **Staff** | Process orders, returns, blacklist, inventory; no revenue reports, settings, team, or activity log |
+| **Customer** | Storefront checkout (guest or signed-in via WhatsApp OTP / Google), order tracking, saved addresses, wishlist |
 
 ---
 
@@ -309,13 +292,11 @@ Hosting is decided later (see the requirements doc). Either way:
 
 | Problem | Fix |
 | --- | --- |
-| `Cannot read properties of null (reading 'useContext')` in the browser | The dev dependency cache got mixed up. Stop the server, `rm -rf node_modules/.vite`, start it again, then hard-refresh (Ctrl+Shift+R). |
-| Production pages fail with `jsxDEV is not a function` | `NODE_ENV` is set in `.env`. Remove it. |
-| "Too many sign-in attempts" | Wait one minute. The limit is 5 per minute per IP. |
-| Admin sign-in fails on a phone | Add the phone URL to `BETTER_AUTH_TRUSTED_ORIGINS` and restart the dev server. |
-| Phone can't open the site | Use `npm run dev:phone`, `http://` (not https) and the current IP from `hostname -I`; check the firewall. |
-| `Found another Vite dev process for this project` | A dev server is already running. Use it, or stop it first. |
-| Playwright can't find a browser | Install Google Chrome. The config uses the installed Chrome instead of downloading one. |
+| Changes pushed to `main` did not trigger deploy | Check `.github/workflows/deploy.yml` `paths-ignore` — pushes touching only `.md`, `docs/`, or `tests/` intentionally skip deploy. Trigger manually via GitHub Actions → *Run workflow* if needed. |
+| Temporary 404 on `/_next/static/*` right after deploy | Normal during Cloudflare's ~5-minute `deferred` Durable Object rollover window. Wait ~5 minutes and hard-refresh. |
+| Production build fails with `jsxDEV is not a function` | `NODE_ENV` is set in `.env` — remove it. |
+| "Too many sign-in attempts" | Login is rate-limited to 5 attempts/minute per IP. Wait 1 minute. |
+| Live Worker logs & DB backups | Use `npx cf observability tail --worker zainwear` and `npx cf durable-objects export --worker zainwear --class StoreDO --name main -o backup.sqlite`. |
 
 ---
 
@@ -323,13 +304,11 @@ Hosting is decided later (see the requirements doc). Either way:
 
 | Stage | Phases | Status |
 | --- | --- | --- |
-| **1. Catalog, cart, COD checkout, basic admin** | 0 Foundation · 1 Design and site shell · 2 Admin login and roles · 3 Products admin · 4 Storefront catalog · 5 Search · 6 Cart · 7 COD checkout · 8 Order management · 9 Dashboard, content, settings | Built (stage gate passed) |
-| **2. Accounts and marketing** | 10 Customer accounts (WhatsApp OTP) · 11 Notifications · 12 Coupons · 13 Delivery zones | Built |
-| **3. Payments, courier, returns** | 14 JazzCash and Easypaisa · 15 Leopards Courier · 16 Returns, refunds, exchanges | 14 and 16 built; 15 next |
-| **4. Launch** | 17 Reviews · 18 Reports and CSV · 19 SEO and analytics · 20 Launch hardening | Built; go-live checklist in `docs/LAUNCH.md` |
-
-**Not in v1** (by design): multi-vendor, native apps, loyalty points and gift cards, chat bots, AI recommendations, multi-currency, full Urdu translation.
+| **1. Core Store & Admin** | 0–9: Foundation, design shell, admin roles, products, catalog, search, cart, COD checkout, order management, dashboard & settings | ✅ Live |
+| **2. Accounts & Marketing** | 10–13: Customer accounts (WhatsApp OTP), email/WhatsApp notifications, coupons, delivery zones | ✅ Live |
+| **3. Payments, Courier & Returns** | 14 JazzCash & Easypaisa · 15 Leopards Courier · 16 Returns, refunds & exchanges | ✅ 14 & 16 Live · 🔜 15 Next |
+| **4. Launch & Growth** | 17 Reviews · 18 Reports & CSV · 19 SEO, GA4, Meta Pixel + Server-Side CAPI · 20 Cloudflare Workers production hardening & CI/CD | ✅ Live on `totbay.com` |
 
 ---
 
-*Private project. All rights reserved.*
+*Private project — TotBay (`totbay.com`). All rights reserved.*

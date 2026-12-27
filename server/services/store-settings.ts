@@ -16,6 +16,7 @@ import { notFound, validationError } from "../lib/errors";
 import { logActivity, type Actor } from "./activity-log";
 import { getDefaultZoneFee, getDeliveryZone, hasDefaultZone, setDefaultZoneFee } from "./delivery";
 import { deleteStoreLogoFiles, uploadStoreLogo, type ImageDeps, type UploadFile } from "./images";
+import { getMetaCapiTokenMasked, saveMetaCapiToken } from "./meta-capi";
 import { queueWhatsAppTemplates } from "./notifications";
 import { getSetting, getSettings, setSettings } from "./settings";
 import { logoUrl } from "./store-config";
@@ -42,9 +43,10 @@ const STORE_KEYS = {
   currencyFormat: "store.currency_format",
   ga4Id: "analytics.ga4_id",
   metaPixelId: "analytics.meta_pixel_id",
+  metaCapiTestCode: "analytics.meta_capi_test_code",
   allowBackorders: "inventory.allow_backorders",
   backorderThreshold: "inventory.backorder_threshold",
-} as const satisfies Record<Exclude<keyof StoreSettings, "logoUrl">, SettingKey>;
+} as const satisfies Record<Exclude<keyof StoreSettings, "logoUrl" | "metaCapiTokenMasked">, SettingKey>;
 
 const DELIVERY_KEYS = {
   chargeEnabled: "delivery.charge_enabled",
@@ -90,6 +92,8 @@ export function getStoreSettings(conn: Conn): StoreSettings {
     currencyFormat: s["store.currency_format"],
     ga4Id: s["analytics.ga4_id"],
     metaPixelId: s["analytics.meta_pixel_id"],
+    metaCapiTokenMasked: getMetaCapiTokenMasked(conn),
+    metaCapiTestCode: s["analytics.meta_capi_test_code"],
     allowBackorders: s["inventory.allow_backorders"],
     backorderThreshold: s["inventory.backorder_threshold"],
   };
@@ -102,9 +106,13 @@ export function updateStoreSettings(
   meta: Meta = {},
 ): StoreSettings {
   const values = toSettingValues(STORE_KEYS, patch);
+  const now = Date.now();
   db.transaction((tx) => {
     const previousName = getSetting(tx, "store.name");
-    setSettings(tx, values, { updatedBy: actor.id });
+    setSettings(tx, values, { updatedBy: actor.id, now });
+    if (patch.metaCapiToken !== undefined) {
+      saveMetaCapiToken(tx, patch.metaCapiToken, actor.id, now);
+    }
     // The store name is written into the WhatsApp messages, so they need approval again (FR-10.1).
     if (getSetting(tx, "store.name") !== previousName) queueWhatsAppTemplates(tx);
     logActivity(tx, actor, {

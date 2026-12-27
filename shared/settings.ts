@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { CURRENCY_FORMATS, type CurrencyFormat } from "./content";
-import { ga4IdSchema, metaPixelIdSchema } from "./analytics";
+import { ga4IdSchema, metaPixelIdSchema, metaTestEventCodeSchema } from "./analytics";
 import { pkMobileSchema } from "./phone";
 import {
   DEFAULT_WHATSAPP_GREETING,
@@ -41,8 +41,10 @@ export const settingDefinitions = {
   "social.tiktok": { schema: optionalUrl, default: null },
   "social.youtube": { schema: optionalUrl, default: null },
   // NFR-11: tracking IDs (public by nature, they appear in the page source).
+  // Meta CAPI access token is stored separately as an encrypted secret row (isSecret = true).
   "analytics.ga4_id": { schema: ga4IdSchema.nullable(), default: null },
   "analytics.meta_pixel_id": { schema: metaPixelIdSchema.nullable(), default: null },
+  "analytics.meta_capi_test_code": { schema: metaTestEventCodeSchema.nullable(), default: null },
   "delivery.charge_enabled": { schema: z.boolean(), default: false },
   "delivery.free_above_enabled": { schema: z.boolean(), default: false },
   "delivery.free_above_amount": { schema: z.number().int().nonnegative().nullable(), default: null },

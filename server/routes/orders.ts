@@ -15,15 +15,8 @@ import { getUserFromHeaders } from "../auth/middleware";
 import { getDb } from "../db/client";
 import { clientIp, rateLimit } from "../lib/rate-limit";
 import { validate } from "../lib/validate";
-import {
-  cancelOrderForViewer,
-  checkoutQuote,
-  getOrderForViewer,
-  lookupOrder,
-  orderDetail,
-  placeOrder,
-  recentOrders,
-} from "../services/orders";
+import { getOrderForViewer, lookupOrder, orderDetail, placeOrder, recentOrders, cancelOrderForViewer, checkoutQuote } from "../services/orders";
+import { extractMetaCookies } from "../services/meta-capi";
 import { getPaymentPage, payOrder } from "../services/payments";
 import { createReturnRequest } from "../services/returns";
 import { getSetting } from "../services/settings";
@@ -57,11 +50,17 @@ async function readReturnRequest(c: Context) {
   return { input: parsed.data, photo };
 }
 
-const requestMeta = (c: Context, userId?: string | null) => ({
-  ipAddress: clientIp(c),
-  userAgent: c.req.header("user-agent") ?? null,
-  userId: userId ?? null,
-});
+const requestMeta = (c: Context, userId?: string | null) => {
+  const { fbp, fbc } = extractMetaCookies(c.req.header("cookie"));
+  return {
+    ipAddress: clientIp(c),
+    userAgent: c.req.header("user-agent") ?? null,
+    userId: userId ?? null,
+    fbp,
+    fbc,
+    eventSourceUrl: c.req.header("referer") ?? null,
+  };
+};
 
 // Mounted at "/checkout".
 export const checkoutRoutes = new Hono()
@@ -94,7 +93,7 @@ export const checkoutRoutes = new Hono()
     validate("json", payOrderRequestSchema),
     async (c) => {
       const user = await getUserFromHeaders(c.req.raw.headers);
-      return c.json(payOrder(getDb(), c.req.valid("param").number, { token: guestToken(c), user }, c.req.valid("json")), 200);
+      return c.json(payOrder(getDb(), c.req.valid("param").number, { token: guestToken(c), user }, c.req.valid("json"), requestMeta(c, user?.id)), 200);
     },
   );
 

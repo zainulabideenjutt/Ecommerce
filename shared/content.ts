@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { AdminOrderRow } from "./admin-orders";
-import { ga4IdSchema, metaPixelIdSchema } from "./analytics";
+import { ga4IdSchema, metaCapiTokenSchema, metaPixelIdSchema, metaTestEventCodeSchema } from "./analytics";
 import { pkMobileSchema } from "./phone";
 
 // Phase 9 contract: dashboard, static pages, FAQs, contact messages, store + delivery settings.
@@ -148,6 +148,10 @@ export interface StoreSettings {
   /** NFR-11: Google Analytics 4 measurement ID (G-…) and Meta Pixel ID. */
   ga4Id: string | null;
   metaPixelId: string | null;
+  /** Masked Meta CAPI access token (e.g. "****ab12"), or null when not configured. Plaintext is never returned. */
+  metaCapiTokenMasked: string | null;
+  /** Optional Meta Events Manager test_event_code (e.g. TEST12345). Admin-only, never sent to storefront. */
+  metaCapiTestCode: string | null;
   allowBackorders: boolean;
   backorderThreshold: number;
 }
@@ -168,6 +172,8 @@ export const storeSettingsPatchSchema = z
     currencyFormat: z.enum(CURRENCY_FORMATS),
     ga4Id: ga4IdSchema.nullable(),
     metaPixelId: metaPixelIdSchema.nullable(),
+    metaCapiToken: metaCapiTokenSchema.nullable(),
+    metaCapiTestCode: metaTestEventCodeSchema.nullable(),
     allowBackorders: z.boolean(),
     backorderThreshold: z.number().int().min(0).max(10000),
   })

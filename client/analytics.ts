@@ -1,4 +1,4 @@
-import type { AnalyticsItem } from "@/shared/analytics";
+import type { AnalyticsItem, MetaCapiEventRequest, WhatsAppContactContext } from "@/shared/analytics";
 import { paisaToRupees } from "@/shared/money";
 import type { OrderDetail } from "@/shared/orders";
 
@@ -29,12 +29,61 @@ const PURCHASE_KEY = "zw-analytics-purchase:";
 
 let state: "pending" | "on" | "off" = "pending";
 let activeGa4Id: string | null = null;
+let activeMetaPixelId: string | null = null;
 let queue: Array<() => void> = [];
 /** Fallback when localStorage is blocked (private mode): at least once per page load. */
 const sentThisLoad = new Set<string>();
 
 function isAdminPath(): boolean {
   return typeof window !== "undefined" && Boolean(window.location?.pathname?.startsWith("/admin"));
+}
+
+/**
+ * Persists Meta's click ID (`?fbclid=...`) into the first-party `_fbc` cookie so both the browser
+ * Pixel and server-side CAPI receive it on checkout and funnel requests (never alters fbclid case).
+ */
+function ensureFbcCookie(): void {
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+  const search = window.location?.search;
+  if (!search || !search.includes("fbclid=")) return;
+  const fbclid = new URLSearchParams(search).get("fbclid")?.trim();
+  if (!fbclid || fbclid.length > 200 || !/^[A-Za-z0-9_.-]+$/.test(fbclid)) return;
+  const existing = document.cookie
+    .split(";")
+    .map((p) => p.trim())
+    .find((p) => p.startsWith("_fbc="))
+    ?.slice(5);
+  if (existing && existing.endsWith(`.${fbclid}`)) return;
+  const fbc = `fb.1.${Date.now()}.${fbclid}`;
+  const secure = window.location?.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `_fbc=${fbc}; path=/; max-age=7776000; SameSite=Lax${secure}`;
+}
+
+function makeEventId(prefix: string): string {
+  const uuid = typeof globalThis.crypto?.randomUUID === "function" ? globalThis.crypto.randomUUID() : null;
+  if (uuid) return `${prefix}_${uuid}`;
+  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function currentSourceUrl(): string | undefined {
+  const href = typeof window !== "undefined" ? window.location?.href : undefined;
+  return href && /^https?:\/\//.test(href) ? href : undefined;
+}
+
+/** Non-blocking server-side CAPI relay for funnel events (Purchase is emitted server-side only). */
+function sendMetaCapi(payload: MetaCapiEventRequest): void {
+  if (!activeMetaPixelId || typeof window === "undefined" || isAdminPath()) return;
+  const fetchFn = (window as unknown as { fetch?: typeof fetch }).fetch;
+  if (typeof fetchFn !== "function") return;
+  const eventSourceUrl = payload.eventSourceUrl ?? currentSourceUrl();
+  const body = JSON.stringify(eventSourceUrl ? { ...payload, eventSourceUrl } : payload);
+  void fetchFn("/api/store/meta-capi", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body,
+    keepalive: true,
+    credentials: "same-origin",
+  }).catch(() => {});
 }
 
 /** Installs the gtag / fbq stubs once per page load and sends anything queued before that. */
@@ -46,6 +95,8 @@ export function startAnalytics(config: AnalyticsConfig): void {
     return;
   }
   activeGa4Id = config.ga4Id;
+  activeMetaPixelId = config.metaPixelId;
+  if (config.metaPixelId) ensureFbcCookie();
   if (config.ga4Id) {
     (window as unknown as Record<string, unknown>)[`ga-disable-${config.ga4Id}`] = false;
     window.dataLayer = window.dataLayer || [];
@@ -82,6 +133,7 @@ export function startAnalytics(config: AnalyticsConfig): void {
 /** Stops GA4 and Meta Pixel if previously loaded in the same tab (e.g. storefront → /admin SPA nav). */
 export function disableAnalyticsForAdmin(ga4Id?: string | null): void {
   state = "off";
+  activeMetaPixelId = null;
   queue = [];
   if (typeof window === "undefined") return;
   const id = ga4Id ?? activeGa4Id;
@@ -105,6 +157,7 @@ export function disableAnalyticsForAdmin(ga4Id?: string | null): void {
 export function resetAnalyticsForTests(): void {
   state = "pending";
   activeGa4Id = null;
+  activeMetaPixelId = null;
   queue = [];
   sentThisLoad.clear();
 }
@@ -153,29 +206,112 @@ function fbContents(items: AnalyticsItem[]) {
 export function trackViewItem(item: AnalyticsItem): void {
   send(() => {
     const value = rupees(item.price);
+    const eventId = makeEventId("vc");
+    const contents = fbContents([{ ...item, quantity: 1 }]);
     ga("view_item", { currency: CURRENCY, value, items: [gaItem({ ...item, quantity: 1 })] });
-    fb("ViewContent", { ...fbContents([{ ...item, quantity: 1 }]), content_name: item.name, value, currency: CURRENCY });
+    fb("ViewContent", { ...contents, content_name: item.name, value, currency: CURRENCY }, { eventID: eventId });
+    sendMetaCapi({
+      eventName: "ViewContent",
+      eventId,
+      contentName: item.name,
+      contentIds: contents.content_ids,
+      contents: contents.contents,
+      value,
+      currency: CURRENCY,
+    });
   });
 }
 
 export function trackAddToCart(item: AnalyticsItem): void {
   send(() => {
     const value = rupees(totalOf([item]));
+    const eventId = makeEventId("atc");
+    const contents = fbContents([item]);
     ga("add_to_cart", { currency: CURRENCY, value, items: [gaItem(item)] });
-    fb("AddToCart", { ...fbContents([item]), content_name: item.name, value, currency: CURRENCY });
+    fb("AddToCart", { ...contents, content_name: item.name, value, currency: CURRENCY }, { eventID: eventId });
+    sendMetaCapi({
+      eventName: "AddToCart",
+      eventId,
+      contentName: item.name,
+      contentIds: contents.content_ids,
+      contents: contents.contents,
+      numItems: item.quantity ?? 1,
+      value,
+      currency: CURRENCY,
+    });
   });
 }
 
 export function trackBeginCheckout(items: AnalyticsItem[], value: number): void {
   if (items.length === 0) return;
   send(() => {
-    ga("begin_checkout", { currency: CURRENCY, value: rupees(value), items: items.map(gaItem) });
-    fb("InitiateCheckout", {
-      ...fbContents(items),
-      num_items: items.reduce((n, i) => n + (i.quantity ?? 1), 0),
-      value: rupees(value),
+    const eventId = makeEventId("ic");
+    const contents = fbContents(items);
+    const numItems = items.reduce((n, i) => n + (i.quantity ?? 1), 0);
+    const rupeesValue = rupees(value);
+    ga("begin_checkout", { currency: CURRENCY, value: rupeesValue, items: items.map(gaItem) });
+    fb(
+      "InitiateCheckout",
+      {
+        ...contents,
+        num_items: numItems,
+        value: rupeesValue,
+        currency: CURRENCY,
+      },
+      { eventID: eventId },
+    );
+    sendMetaCapi({
+      eventName: "InitiateCheckout",
+      eventId,
+      contentIds: contents.content_ids,
+      contents: contents.contents,
+      numItems,
+      value: rupeesValue,
       currency: CURRENCY,
     });
+  });
+}
+
+/**
+ * Tracks a shopper clicking a WhatsApp Order / Chat CTA so Meta attributes WhatsApp leads instead
+ * of treating the visit as a bounce. Fires both browser Pixel and keepalive server-side CAPI.
+ */
+export function trackWhatsAppContact(ctx: WhatsAppContactContext): void {
+  send(() => {
+    const eventId = makeEventId("wa");
+    const item = ctx.item;
+    if (item) {
+      const qty = item.quantity ?? 1;
+      const line: AnalyticsItem = { ...item, quantity: qty };
+      const value = rupees(totalOf([line]));
+      const contents = fbContents([line]);
+      ga("generate_lead", { method: "whatsapp", source: ctx.source, currency: CURRENCY, value, items: [gaItem(line)] });
+      fb(
+        "Contact",
+        { ...contents, content_name: item.name, value, currency: CURRENCY, source: ctx.source },
+        { eventID: eventId },
+      );
+      sendMetaCapi({
+        eventName: "Contact",
+        eventId,
+        contentName: item.name,
+        contentIds: contents.content_ids,
+        contents: contents.contents,
+        numItems: qty,
+        value,
+        currency: CURRENCY,
+        source: ctx.source,
+      });
+    } else {
+      ga("generate_lead", { method: "whatsapp", source: ctx.source });
+      fb("Contact", { content_name: "WhatsApp Chat", source: ctx.source }, { eventID: eventId });
+      sendMetaCapi({
+        eventName: "Contact",
+        eventId,
+        contentName: "WhatsApp Chat",
+        source: ctx.source,
+      });
+    }
   });
 }
 

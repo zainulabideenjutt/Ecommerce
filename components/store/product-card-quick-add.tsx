@@ -4,6 +4,7 @@ import * as React from "react";
 import Plus from "lucide-react/icons/plus";
 import X from "lucide-react/icons/x";
 import { toast } from "sonner";
+import { trackWhatsAppContact } from "@/client/analytics";
 import { openCartDrawer } from "@/client/cart-drawer";
 import { addCartItem } from "@/client/cart-store";
 import { ProductQuickView } from "@/components/store/product-quick-view";
@@ -193,6 +194,12 @@ export function ProductCardQuickAdd({
                   aria-label={t("whatsappFab.label")}
                   title={t("product.whatsappOrder")}
                   data-testid="card-whatsapp-btn"
+                  onClick={() =>
+                    trackWhatsAppContact({
+                      source: "product_card",
+                      item: track ? { ...track, quantity: 1 } : undefined,
+                    })
+                  }
                 >
                   <WhatsAppIcon className="size-4" />
                 </a>
