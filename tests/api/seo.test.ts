@@ -180,10 +180,10 @@ describe("analytics IDs in Settings → Store (NFR-11)", () => {
           eventName: "Contact",
           eventId: "wa_test_1",
           contentName: "DIY3020 LED Board",
+          contentCategory: "product_page",
           contentIds: ["42"],
           value: 1499,
           currency: "PKR",
-          source: "product_page",
         }),
       });
       expect(relay.status).toBe(204);
@@ -204,6 +204,7 @@ describe("analytics IDs in Settings → Store (NFR-11)", () => {
       expect(payload).toMatchObject({
         event_name: "Contact",
         event_id: "wa_test_1",
+        event_source_url: ORIGIN,
         user_data: {
           fbp: "fb.1.1700000000000.555",
           fbc: "fb.1.1700000000000.ClickAbC",
@@ -211,12 +212,14 @@ describe("analytics IDs in Settings → Store (NFR-11)", () => {
         },
         custom_data: {
           content_name: "DIY3020 LED Board",
+          content_category: "product_page",
           content_ids: ["42"],
           value: 1499,
           currency: "PKR",
-          source: "product_page",
         },
       });
+      expect(payload.user_data.client_ip_address).toBeUndefined();
+      expect(payload.user_data.country).toBeUndefined();
 
       // Clearing the token removes it cleanly.
       const cleared = (await (

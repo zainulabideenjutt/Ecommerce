@@ -6,6 +6,8 @@ import { startAnalytics, type AnalyticsConfig } from "@/client/analytics";
 
 // NFR-11: GA4 + Meta Pixel on storefront and checkout pages (never in admin). Each loads only
 // when its ID is set in Settings → Store; IDs are validated (shared/analytics.ts) before saving.
+// Meta Pixel's base snippet is SSR-injected into <head> by RootLayout (with client fallback in
+// startAnalytics) so Meta's automated detector and browsers see fbq('init') before hydration.
 export function AnalyticsScripts({ config }: { config: AnalyticsConfig }) {
   useEffect(() => {
     startAnalytics(config);
@@ -19,9 +21,6 @@ export function AnalyticsScripts({ config }: { config: AnalyticsConfig }) {
           strategy="afterInteractive"
           src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(config.ga4Id)}`}
         />
-      ) : null}
-      {config.metaPixelId ? (
-        <Script id="meta-pixel" strategy="afterInteractive" src="https://connect.facebook.net/en_US/fbevents.js" />
       ) : null}
     </>
   );

@@ -13,7 +13,8 @@ import { payOrderRequestSchema } from "@/shared/payments";
 import { RETURN_PHOTO_MAX_BYTES, returnRequestSchema } from "@/shared/returns";
 import { getUserFromHeaders } from "../auth/middleware";
 import { getDb } from "../db/client";
-import { clientIp, rateLimit } from "../lib/rate-limit";
+import { clientIpFromHeaders } from "../lib/client-ip";
+import { rateLimit } from "../lib/rate-limit";
 import { validate } from "../lib/validate";
 import { getOrderForViewer, lookupOrder, orderDetail, placeOrder, recentOrders, cancelOrderForViewer, checkoutQuote } from "../services/orders";
 import { extractMetaCookies } from "../services/meta-capi";
@@ -53,7 +54,7 @@ async function readReturnRequest(c: Context) {
 const requestMeta = (c: Context, userId?: string | null) => {
   const { fbp, fbc } = extractMetaCookies(c.req.header("cookie"));
   return {
-    ipAddress: clientIp(c),
+    ipAddress: clientIpFromHeaders(c.req.raw.headers),
     userAgent: c.req.header("user-agent") ?? null,
     userId: userId ?? null,
     fbp,
@@ -163,7 +164,7 @@ export const orderRoutes = new Hono()
     async (c) => {
       const user = await getUserFromHeaders(c.req.raw.headers);
       const { input, photo } = await readReturnRequest(c);
-      const result = await createReturnRequest(getDb(), c.req.valid("param").number, { token: guestToken(c), user }, input, photo, { ipAddress: clientIp(c) });
+      const result = await createReturnRequest(getDb(), c.req.valid("param").number, { token: guestToken(c), user }, input, photo, { ipAddress: clientIpFromHeaders(c.req.raw.headers) });
       return c.json(result, 201);
     },
   );

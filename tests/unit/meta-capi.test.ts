@@ -108,6 +108,24 @@ describe("Meta CAPI normalization & payload", () => {
       num_items: 1,
       order_id: "10042",
     });
+
+    // Never send non-IP placeholders like "unknown" as client_ip_address.
+    const badIpPayload = buildOrderPurchaseCapiPayload(
+      {
+        orderNumber: "10043",
+        grandTotal: 149_900,
+        customerName: "Ayesha Tariq",
+        phone: "+923261628244",
+        email: null,
+        cityName: "Lahore",
+        province: "Punjab",
+        userId: null,
+        ipAddress: "unknown",
+        userAgent: "Mozilla/5.0",
+      },
+      [{ productId: 12, sku: "DIY3020-LED-KIT", unitPrice: 149_900, qty: 1 }],
+    );
+    expect(badIpPayload.user_data.client_ip_address).toBeUndefined();
   });
 });
 
@@ -215,7 +233,7 @@ describe("Meta CAPI settings, delivery & funnel relay", () => {
     updateStoreSettings(db, actor, { tagline: "Updated tagline" });
     expect(getStoreSettings(db).metaCapiTokenMasked).toBe("****3210");
 
-    // POST /api/store/meta-capi relays Contact with _fbp/_fbc cookies.
+    // POST /api/store/meta-capi relays Contact with _fbp/_fbc cookies and maps legacy source -> content_category.
     const origin = process.env.APP_URL || "http://localhost:3000";
     const relay = await app.request("/api/store/meta-capi", {
       method: "POST",
@@ -237,6 +255,14 @@ describe("Meta CAPI settings, delivery & funnel relay", () => {
     });
     expect(relay.status).toBe(204);
 
+    // Empty user_data (no cookies, no valid IP, no User-Agent, no signed-in user) is skipped instead of sending invalid CAPI payload.
+    const emptyUser = await app.request("/api/store/meta-capi", {
+      method: "POST",
+      headers: { Origin: origin, "Content-Type": "application/json" },
+      body: JSON.stringify({ eventName: "ViewContent", eventId: "vc_empty_1" }),
+    });
+    expect(emptyUser.status).toBe(204);
+
     // Client cannot forge Purchase events through /api/store/meta-capi (NFR-15).
     const forged = await app.request("/api/store/meta-capi", {
       method: "POST",
@@ -252,6 +278,7 @@ describe("Meta CAPI settings, delivery & funnel relay", () => {
     expect(payload).toMatchObject({
       event_name: "Contact",
       event_id: "wa_test_1",
+      event_source_url: origin,
       user_data: {
         fbp: "fb.1.1700000000000.555",
         fbc: "fb.1.1700000000000.ClickAbC",
@@ -259,12 +286,15 @@ describe("Meta CAPI settings, delivery & funnel relay", () => {
       },
       custom_data: {
         content_name: "DIY3020 LED Board",
+        content_category: "product_page",
         content_ids: ["42"],
         value: 1499,
         currency: "PKR",
-        source: "product_page",
       },
     });
+    expect(payload.user_data.client_ip_address).toBeUndefined();
+    expect(payload.user_data.country).toBeUndefined();
+    expect((payload.custom_data as Record<string, unknown>).source).toBeUndefined();
 
     // Clearing removes the token cleanly.
     const cleared = updateStoreSettings(db, actor, { metaCapiToken: null, metaCapiTestCode: null });

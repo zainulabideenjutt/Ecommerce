@@ -2,7 +2,8 @@ import { Hono } from "hono";
 import { metaCapiEventRequestSchema } from "@/shared/analytics";
 import { getUserFromHeaders } from "../auth/middleware";
 import { getDb } from "../db/client";
-import { clientIp, rateLimit } from "../lib/rate-limit";
+import { clientIpFromHeaders } from "../lib/client-ip";
+import { rateLimit } from "../lib/rate-limit";
 import { validate } from "../lib/validate";
 import { enqueueStorefrontCapiEvent, extractMetaCookies } from "../services/meta-capi";
 import { listStoreCities } from "../services/orders";
@@ -29,7 +30,7 @@ export const storeRoutes = new Hono()
       const user = await getUserFromHeaders(c.req.raw.headers);
       const { fbp, fbc } = extractMetaCookies(c.req.header("cookie"));
       enqueueStorefrontCapiEvent(getDb(), c.req.valid("json"), {
-        ipAddress: clientIp(c),
+        ipAddress: clientIpFromHeaders(c.req.raw.headers),
         userAgent: c.req.header("user-agent") ?? null,
         fbp,
         fbc,

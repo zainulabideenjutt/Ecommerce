@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isIP } from "node:net";
 import { eq } from "drizzle-orm";
 import type { MetaCapiEventRequest } from "@/shared/analytics";
 import { paisaToRupees } from "@/shared/money";
@@ -52,11 +53,11 @@ export interface MetaCapiCustomData {
   value?: number;
   content_type?: "product";
   content_name?: string;
+  content_category?: string;
   content_ids?: string[];
   contents?: MetaCapiContentItem[];
   num_items?: number;
   order_id?: string;
-  source?: string;
 }
 
 /** Pre-hashed Meta CAPI event payload stored in the jobs queue (never holds plaintext PII). */
@@ -232,7 +233,8 @@ function buildUserData(input: {
   if (ext) out.external_id = [sha256Hex(ext)];
   if (input.fbp) out.fbp = input.fbp;
   if (input.fbc) out.fbc = input.fbc;
-  if (input.ipAddress) out.client_ip_address = input.ipAddress;
+  const ip = input.ipAddress?.trim();
+  if (ip && isIP(ip)) out.client_ip_address = ip;
   if (input.userAgent) out.client_user_agent = input.userAgent.slice(0, 500);
   return out;
 }
@@ -316,10 +318,25 @@ export function enqueueStorefrontCapiEvent(
   now = Date.now(),
 ): boolean {
   if (!getMetaCapiConfig(conn)) return false;
+  const userData = buildUserData({
+    email: meta.email,
+    phone: meta.phone,
+    name: meta.name,
+    externalId: meta.userId,
+    fbp: meta.fbp,
+    fbc: meta.fbc,
+    ipAddress: meta.ipAddress,
+    userAgent: meta.userAgent,
+  });
+  // Meta requires at least one user_data parameter for website CAPI events.
+  if (Object.keys(userData).length === 0) return false;
+
   const customData: MetaCapiCustomData = {};
   if (input.currency) customData.currency = input.currency;
   if (input.value !== undefined) customData.value = input.value;
   if (input.contentName) customData.content_name = input.contentName;
+  const contentCategory = input.contentCategory ?? input.source;
+  if (contentCategory) customData.content_category = contentCategory;
   if (input.contentIds?.length) {
     customData.content_type = "product";
     customData.content_ids = input.contentIds;
@@ -329,25 +346,14 @@ export function enqueueStorefrontCapiEvent(
     customData.contents = input.contents;
   }
   if (input.numItems !== undefined) customData.num_items = input.numItems;
-  if (input.source) customData.source = input.source;
 
   const payload: MetaCapiJobPayload = {
     event_name: input.eventName,
     event_time: Math.floor(now / 1000),
     event_id: input.eventId,
     action_source: "website",
-    ...(input.eventSourceUrl || meta.eventSourceUrl ? { event_source_url: input.eventSourceUrl ?? meta.eventSourceUrl ?? undefined } : {}),
-    user_data: buildUserData({
-      email: meta.email,
-      phone: meta.phone,
-      name: meta.name,
-      country: "pk",
-      externalId: meta.userId,
-      fbp: meta.fbp,
-      fbc: meta.fbc,
-      ipAddress: meta.ipAddress,
-      userAgent: meta.userAgent,
-    }),
+    event_source_url: input.eventSourceUrl ?? meta.eventSourceUrl ?? siteUrl(),
+    user_data: userData,
     ...(Object.keys(customData).length > 0 ? { custom_data: customData } : {}),
   };
   return enqueueMetaCapiEvent(conn, payload);

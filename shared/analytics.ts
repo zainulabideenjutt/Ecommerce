@@ -28,6 +28,28 @@ export const metaTestEventCodeSchema = z
   .toUpperCase()
   .regex(META_TEST_EVENT_CODE_PATTERN, "Enter a valid Test Event Code (letters and numbers, e.g. TEST12345).");
 
+/**
+ * Official Meta Pixel base snippet for SSR `<head>` injection (NFR-11).
+ * Re-validates `pixelId` against digits-only `META_PIXEL_ID_PATTERN` so untrusted values can
+ * never enter inline JS. Sets `window.__zwMetaPixelId` so client hydration (`startAnalytics`)
+ * does not double-fire `init` or `PageView`.
+ */
+export function buildMetaPixelHeadScript(pixelId: string | null | undefined): string | null {
+  const id = pixelId?.trim();
+  if (!id || !META_PIXEL_ID_PATTERN.test(id)) return null;
+  return (
+    "!function(f,b,e,v,n,t,s)" +
+    "{if(f.fbq)return;n=f.fbq=function(){n.callMethod?" +
+    "n.callMethod.apply(n,arguments):n.queue.push(arguments)};" +
+    "if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';" +
+    "n.queue=[];t=b.createElement(e);t.async=!0;" +
+    "t.src=v;s=b.getElementsByTagName(e)[0];" +
+    "s.parentNode.insertBefore(t,s)}(window,document,'script'," +
+    "'https://connect.facebook.net/en_US/fbevents.js');" +
+    `fbq('init','${id}');fbq('track','PageView');window.__zwMetaPixelId='${id}';`
+  );
+}
+
 /** One product line in an analytics event. Prices in paisa, as everywhere else. */
 export interface AnalyticsItem {
   /** Product ID (the same ID in every event, so reports join up). */
@@ -67,9 +89,11 @@ export const metaCapiEventRequestSchema = z.object({
   value: z.number().min(0).max(100_000_000).optional(),
   currency: z.literal("PKR").optional(),
   contentName: z.string().trim().max(200).optional(),
+  contentCategory: z.string().trim().max(120).optional(),
   contentIds: z.array(z.string().trim().min(1).max(64)).max(50).optional(),
   contents: z.array(metaCapiContentItemSchema).max(50).optional(),
   numItems: z.number().int().min(1).max(999).optional(),
+  /** Legacy alias for contentCategory kept for in-flight clients during deploys. */
   source: z.string().trim().max(50).optional(),
 });
 export type MetaCapiEventRequest = z.infer<typeof metaCapiEventRequestSchema>;

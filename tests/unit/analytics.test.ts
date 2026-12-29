@@ -9,6 +9,7 @@ import {
   trackViewItem,
   trackWhatsAppContact,
 } from "@/client/analytics";
+import { buildMetaPixelHeadScript } from "@/shared/analytics";
 import type { OrderDetail } from "@/shared/orders";
 
 // NFR-11: GA4 + Meta Pixel events; the purchase event fires once per order.
@@ -176,7 +177,8 @@ describe("analytics events", () => {
 
     const fbContacts = fbCalls.filter((c) => c[0] === "track" && c[1] === "Contact");
     expect(fbContacts).toHaveLength(2);
-    expect(fbContacts[0]![2]).toMatchObject({ content_name: "LED Drawing Board", value: 2998, currency: "PKR", source: "sticky_bar" });
+    expect(fbContacts[0]![2]).toMatchObject({ content_name: "LED Drawing Board", content_category: "sticky_bar", value: 2998, currency: "PKR" });
+    expect((fbContacts[0]![2] as Record<string, unknown>).source).toBeUndefined();
     const contactEventId = (fbContacts[0]![3] as { eventID: string }).eventID;
     expect(contactEventId).toMatch(/^wa_/);
 
@@ -188,18 +190,22 @@ describe("analytics events", () => {
       return JSON.parse(String((call[1] as RequestInit).body)) as Record<string, unknown>;
     });
     expect(capiPayloads.map((p) => p.eventName)).toEqual(["ViewContent", "InitiateCheckout", "Contact", "Contact"]);
+    expect(capiPayloads[0]).toMatchObject({
+      eventName: "ViewContent",
+      contentCategory: "LED Boards",
+    });
     expect(capiPayloads[2]).toMatchObject({
       eventName: "Contact",
       eventId: contactEventId,
       value: 2998,
       currency: "PKR",
-      source: "sticky_bar",
+      contentCategory: "sticky_bar",
       eventSourceUrl: "https://totbay.com/led/board",
     });
     expect(capiPayloads[3]).toMatchObject({
       eventName: "Contact",
       contentName: "WhatsApp Chat",
-      source: "floating_button",
+      contentCategory: "floating_button",
     });
   });
 
@@ -222,5 +228,41 @@ describe("analytics events", () => {
     } finally {
       delete (globalThis as { document?: unknown }).document;
     }
+  });
+
+  it("builds the standard Meta Pixel <head> snippet only for valid numeric IDs", () => {
+    const snippet = buildMetaPixelHeadScript(" 2016769503067160 ");
+    expect(snippet).toContain("https://connect.facebook.net/en_US/fbevents.js");
+    expect(snippet).toContain("fbq('init','2016769503067160')");
+    expect(snippet).toContain("fbq('track','PageView')");
+    expect(snippet).toContain("window.__zwMetaPixelId='2016769503067160'");
+    expect(buildMetaPixelHeadScript(null)).toBeNull();
+    expect(buildMetaPixelHeadScript("abc<script>")).toBeNull();
+    expect(buildMetaPixelHeadScript("123")).toBeNull();
+  });
+
+  it("does not double-fire init or PageView when the SSR <head> snippet already initialized Meta Pixel", () => {
+    const preQueue: Call[] = [
+      ["init", "2016769503067160"],
+      ["track", "PageView"],
+    ];
+    const fbq = ((...args: unknown[]) => preQueue.push(args)) as unknown as {
+      queue: Call[];
+      loaded: boolean;
+      version: string;
+    };
+    fbq.queue = preQueue;
+    fbq.loaded = true;
+    fbq.version = "2.0";
+    const w = fakeWindow() as Record<string, unknown>;
+    w.fbq = fbq;
+    w.__zwMetaPixelId = "2016769503067160";
+
+    startAnalytics({ ga4Id: null, metaPixelId: "2016769503067160" });
+    trackViewItem({ id: 5, name: "LED Lamp", price: 150_000 });
+    refresh();
+
+    expect(fbCalls.filter((c) => c[0] === "init")).toHaveLength(1);
+    expect(fbEvents()).toEqual(["PageView", "ViewContent"]);
   });
 });

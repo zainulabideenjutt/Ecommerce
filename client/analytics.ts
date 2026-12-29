@@ -16,6 +16,7 @@ declare global {
     gtag?: Fn;
     fbq?: Fbq;
     _fbq?: Fbq;
+    __zwMetaPixelId?: string;
   }
 }
 
@@ -109,20 +110,39 @@ export function startAnalytics(config: AnalyticsConfig): void {
     window.gtag("config", config.ga4Id);
   }
   if (config.metaPixelId) {
-    if (!window.fbq) {
-      const n = function fbq(...args: unknown[]) {
-        if (n.callMethod) n.callMethod(...args);
-        else n.queue.push(args);
-      } as Fbq;
-      n.push = n;
-      n.loaded = true;
-      n.version = "2.0";
-      n.queue = [];
-      window.fbq = n;
-      if (!window._fbq) window._fbq = n;
+    const alreadyInitialized = window.__zwMetaPixelId === config.metaPixelId && typeof window.fbq === "function";
+    if (!alreadyInitialized) {
+      if (!window.fbq) {
+        const n = function fbq() {
+          // eslint-disable-next-line prefer-rest-params
+          if (n.callMethod) n.callMethod.apply(n, arguments as unknown as unknown[]);
+          // eslint-disable-next-line prefer-rest-params
+          else n.queue.push(arguments);
+        } as Fbq;
+        n.push = n;
+        n.loaded = true;
+        n.version = "2.0";
+        n.queue = [];
+        window.fbq = n;
+        if (!window._fbq) window._fbq = n;
+      }
+      if (
+        typeof document !== "undefined" &&
+        typeof document.createElement === "function" &&
+        typeof document.querySelector === "function" &&
+        !document.querySelector('script[src*="connect.facebook.net/en_US/fbevents.js"]')
+      ) {
+        const script = document.createElement("script");
+        script.async = true;
+        script.src = "https://connect.facebook.net/en_US/fbevents.js";
+        const firstScript = document.getElementsByTagName("script")[0];
+        if (firstScript?.parentNode) firstScript.parentNode.insertBefore(script, firstScript);
+        else document.head?.appendChild(script);
+      }
+      window.fbq("init", config.metaPixelId);
+      window.fbq("track", "PageView");
+      window.__zwMetaPixelId = config.metaPixelId;
     }
-    window.fbq("init", config.metaPixelId);
-    window.fbq("track", "PageView");
   }
   state = "on";
   const pending = queue;
@@ -151,6 +171,7 @@ export function disableAnalyticsForAdmin(ga4Id?: string | null): void {
     noop.queue = [];
     window.fbq = noop;
   }
+  window.__zwMetaPixelId = undefined;
 }
 
 /** Test helper: forget the set-up so the next startAnalytics() runs again. */
@@ -160,6 +181,9 @@ export function resetAnalyticsForTests(): void {
   activeMetaPixelId = null;
   queue = [];
   sentThisLoad.clear();
+  if (typeof window !== "undefined") {
+    window.__zwMetaPixelId = undefined;
+  }
 }
 
 function send(fn: () => void): void {
@@ -209,11 +233,22 @@ export function trackViewItem(item: AnalyticsItem): void {
     const eventId = makeEventId("vc");
     const contents = fbContents([{ ...item, quantity: 1 }]);
     ga("view_item", { currency: CURRENCY, value, items: [gaItem({ ...item, quantity: 1 })] });
-    fb("ViewContent", { ...contents, content_name: item.name, value, currency: CURRENCY }, { eventID: eventId });
+    fb(
+      "ViewContent",
+      {
+        ...contents,
+        content_name: item.name,
+        ...(item.category ? { content_category: item.category } : {}),
+        value,
+        currency: CURRENCY,
+      },
+      { eventID: eventId },
+    );
     sendMetaCapi({
       eventName: "ViewContent",
       eventId,
       contentName: item.name,
+      ...(item.category ? { contentCategory: item.category } : {}),
       contentIds: contents.content_ids,
       contents: contents.contents,
       value,
@@ -228,11 +263,22 @@ export function trackAddToCart(item: AnalyticsItem): void {
     const eventId = makeEventId("atc");
     const contents = fbContents([item]);
     ga("add_to_cart", { currency: CURRENCY, value, items: [gaItem(item)] });
-    fb("AddToCart", { ...contents, content_name: item.name, value, currency: CURRENCY }, { eventID: eventId });
+    fb(
+      "AddToCart",
+      {
+        ...contents,
+        content_name: item.name,
+        ...(item.category ? { content_category: item.category } : {}),
+        value,
+        currency: CURRENCY,
+      },
+      { eventID: eventId },
+    );
     sendMetaCapi({
       eventName: "AddToCart",
       eventId,
       contentName: item.name,
+      ...(item.category ? { contentCategory: item.category } : {}),
       contentIds: contents.content_ids,
       contents: contents.contents,
       numItems: item.quantity ?? 1,
@@ -288,28 +334,27 @@ export function trackWhatsAppContact(ctx: WhatsAppContactContext): void {
       ga("generate_lead", { method: "whatsapp", source: ctx.source, currency: CURRENCY, value, items: [gaItem(line)] });
       fb(
         "Contact",
-        { ...contents, content_name: item.name, value, currency: CURRENCY, source: ctx.source },
+        { ...contents, content_name: item.name, content_category: ctx.source, value, currency: CURRENCY },
         { eventID: eventId },
       );
       sendMetaCapi({
         eventName: "Contact",
         eventId,
         contentName: item.name,
+        contentCategory: ctx.source,
         contentIds: contents.content_ids,
         contents: contents.contents,
-        numItems: qty,
         value,
         currency: CURRENCY,
-        source: ctx.source,
       });
     } else {
       ga("generate_lead", { method: "whatsapp", source: ctx.source });
-      fb("Contact", { content_name: "WhatsApp Chat", source: ctx.source }, { eventID: eventId });
+      fb("Contact", { content_name: "WhatsApp Chat", content_category: ctx.source }, { eventID: eventId });
       sendMetaCapi({
         eventName: "Contact",
         eventId,
         contentName: "WhatsApp Chat",
-        source: ctx.source,
+        contentCategory: ctx.source,
       });
     }
   });
