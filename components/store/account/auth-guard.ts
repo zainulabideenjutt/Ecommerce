@@ -8,6 +8,9 @@ import { resolveSafeRedirect } from "./auth-helpers";
 // to the page they opened, query included (e.g. /account/orders?status=shipped).
 export async function requireCustomerPage(): Promise<AuthenticatedUser> {
   const user = await getUserFromHeaders(await headers());
-  if (!user) redirect(`/account/login?next=${encodeURIComponent(resolveSafeRedirect(await currentRequestPath()))}`);
+  if (!user) {
+    const next = resolveSafeRedirect(await currentRequestPath());
+    redirect(next === "/account" ? "/account" : `/account?next=${encodeURIComponent(next)}`);
+  }
   return user;
 }

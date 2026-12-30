@@ -47,19 +47,19 @@ describe("M4 Auth Guard (`requireCustomerPage`)", () => {
     mockGetUserFromHeaders.mockReset();
   });
 
-  it("redirects unauthenticated visitors to /account/login with safe ?next=", async () => {
+  it("redirects unauthenticated visitors to /account with safe ?next=", async () => {
     const { requireCustomerPage } = await import("@/components/store/account/auth-guard");
     mockGetUserFromHeaders.mockResolvedValue(null);
 
     mockCurrentRequestPath.mockResolvedValue("/account/orders");
     await expect(requireCustomerPage()).rejects.toThrow(
-      "NEXT_REDIRECT:/account/login?next=%2Faccount%2Forders",
+      "NEXT_REDIRECT:/account?next=%2Faccount%2Forders",
     );
-    expect(mockRedirect).toHaveBeenCalledWith("/account/login?next=%2Faccount%2Forders");
+    expect(mockRedirect).toHaveBeenCalledWith("/account?next=%2Faccount%2Forders");
 
     mockCurrentRequestPath.mockResolvedValue("https://evil.example");
     await expect(requireCustomerPage()).rejects.toThrow(
-      "NEXT_REDIRECT:/account/login?next=%2Faccount",
+      "NEXT_REDIRECT:/account",
     );
   });
 
@@ -84,12 +84,8 @@ describe("M4 Auth Guard (`requireCustomerPage`)", () => {
 describe("M4 Routes, Hygiene & Contract Compliance", () => {
   it("provides every required route page and loading.tsx skeleton without account/layout.tsx", () => {
     const expectedRoutes = [
-      "app/(store)/account/(portal)/page.tsx",
-      "app/(store)/account/(portal)/loading.tsx",
-      "app/(store)/account/login/page.tsx",
-      "app/(store)/account/login/loading.tsx",
-      "app/(store)/account/register/page.tsx",
-      "app/(store)/account/register/loading.tsx",
+      "app/account/page.tsx",
+      "app/account/loading.tsx",
       "app/(store)/account/forgot-password/page.tsx",
       "app/(store)/account/forgot-password/loading.tsx",
       "app/(store)/account/verify-phone/page.tsx",
@@ -109,6 +105,16 @@ describe("M4 Routes, Hygiene & Contract Compliance", () => {
       expect(existsSync(path.join(ROOT, rel)), `Missing ${rel}`).toBe(true);
     }
 
+    // Legacy separate login/register routes must be removed.
+    for (const removedRel of [
+      "app/(store)/account/login/page.tsx",
+      "app/(store)/account/register/page.tsx",
+      "app/admin/login/page.tsx",
+      "app/(store)/account/(portal)/page.tsx",
+    ]) {
+      expect(existsSync(path.join(ROOT, removedRel)), `Should be removed: ${removedRel}`).toBe(false);
+    }
+
     // Never create app/(store)/account/layout.tsx (would wrap auth pages and collide with per-page auth).
     // The sidebar layout lives in the (portal) group, which holds only the signed-in sections.
     expect(existsSync(path.join(ROOT, "app/(store)/account/layout.tsx"))).toBe(false);
@@ -116,6 +122,7 @@ describe("M4 Routes, Hygiene & Contract Compliance", () => {
 
   it("enforces protected vs guest-accessible pages and zero fake data or Stitch M3 hex drift", () => {
     const accountFiles = [
+      ...collectFiles(path.join(ROOT, "app/account")),
       ...collectFiles(path.join(ROOT, "app/(store)/account")),
       ...collectFiles(path.join(ROOT, "components/store/account")),
     ];
@@ -150,7 +157,6 @@ describe("M4 Routes, Hygiene & Contract Compliance", () => {
 
     // Protected account pages must invoke requireCustomerPage.
     for (const protectedRel of [
-      "app/(store)/account/(portal)/page.tsx",
       "app/(store)/account/(portal)/orders/page.tsx",
       "app/(store)/account/(portal)/addresses/page.tsx",
       "app/(store)/account/(portal)/profile/page.tsx",

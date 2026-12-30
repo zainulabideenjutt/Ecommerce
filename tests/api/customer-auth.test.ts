@@ -190,7 +190,7 @@ describe("Customer auth: sign-up, WhatsApp OTP, password reset & ban guard", () 
     const reqReset = await app.request("/api/auth/request-password-reset", {
       method: "POST",
       headers: { "content-type": "application/json", origin: ORIGIN },
-      body: JSON.stringify({ email: "reset@zainwear.test", redirectTo: "/account/login" }),
+      body: JSON.stringify({ email: "reset@zainwear.test", redirectTo: "/account/forgot-password" }),
     });
     expect(reqReset.status).toBe(200);
     const resetInfo = getLastDevResetToken("reset@zainwear.test");

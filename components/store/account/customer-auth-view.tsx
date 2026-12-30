@@ -23,12 +23,12 @@ import { cn } from "@/lib/utils";
 import {
   mapAuthApiError,
   parseAuthResponseError,
+  resolvePostSignInRedirect,
   signInEmailSchema,
   signInPhoneSchema,
   signUpSchema,
   syncGuestWishlistAfterAuth,
 } from "./auth-helpers";
-import { AuthShell } from "./auth-shell";
 import { PasswordInput } from "./password-input";
 import { PkPhoneInput } from "./pk-phone-input";
 
@@ -63,7 +63,7 @@ function GoogleSignIn({ googleEnabled, disabled, nextUrl }: { googleEnabled: boo
 
 export interface CustomerAuthViewProps {
   initialTab: "signin" | "signup";
-  nextUrl: string;
+  rawNext?: string;
   googleEnabled: boolean;
   storeName: string;
   whatsappOtpEnabled?: boolean;
@@ -71,7 +71,7 @@ export interface CustomerAuthViewProps {
 
 export function CustomerAuthView({
   initialTab,
-  nextUrl,
+  rawNext,
   googleEnabled,
   storeName,
   whatsappOtpEnabled = false,
@@ -79,6 +79,9 @@ export function CustomerAuthView({
   const router = useRouter();
   const queryClient = useQueryClient();
   const hydrated = useHydrated();
+
+  const customerNextUrl = resolvePostSignInRedirect("customer", rawNext);
+  const googleCallbackUrl = rawNext ? `/account?next=${encodeURIComponent(rawNext)}` : "/account";
 
   const [tab, setTab] = React.useState<"signin" | "signup">(initialTab);
   const [signInMode, setSignInMode] = React.useState<"email" | "phone">("email");
@@ -109,10 +112,35 @@ export function CustomerAuthView({
     setSignInError(null);
     setSignUpError(null);
     if (typeof window !== "undefined") {
-      const basePath = resolved === "signup" ? "/account/register" : "/account/login";
-      const suffix =
-        nextUrl && nextUrl !== "/account" ? `?next=${encodeURIComponent(nextUrl)}` : "";
-      window.history.replaceState(null, "", `${basePath}${suffix}`);
+      const params = new URLSearchParams();
+      if (resolved === "signup") params.set("tab", "signup");
+      if (rawNext) params.set("next", rawNext);
+      const qs = params.toString();
+      window.history.replaceState(null, "", qs ? `/account?${qs}` : "/account");
+    }
+  };
+
+  const navigateAfterSignIn = async () => {
+    const sessionRes = await authClient.getSession({ fetchOptions: { cache: "no-store" } });
+    const role = (sessionRes.data?.user as { role?: string | null } | undefined)?.role ?? null;
+    const isStaff = role === "admin" || role === "staff";
+    if (!isStaff) {
+      await syncGuestWishlistAfterAuth(queryClient);
+    } else {
+      authClient.$store.notify("$sessionSignal");
+      await queryClient.invalidateQueries({ queryKey: ["me"] });
+    }
+    const target = resolvePostSignInRedirect(role, rawNext);
+    if (
+      target === "/account" &&
+      typeof window !== "undefined" &&
+      window.location.pathname === "/account" &&
+      !window.location.search
+    ) {
+      router.refresh();
+    } else {
+      router.replace(target);
+      router.refresh();
     }
   };
 
@@ -155,11 +183,8 @@ export function CustomerAuthView({
           return;
         }
 
-        await authClient.getSession({ fetchOptions: { cache: "no-store" } });
-        await syncGuestWishlistAfterAuth(queryClient);
+        await navigateAfterSignIn();
         navigating = true;
-        router.replace(nextUrl);
-        router.refresh();
       } catch {
         setSignInError(t("orders.ui.error.network"));
       } finally {
@@ -200,11 +225,8 @@ export function CustomerAuthView({
         return;
       }
 
-      await authClient.getSession({ fetchOptions: { cache: "no-store" } });
-      await syncGuestWishlistAfterAuth(queryClient);
+      await navigateAfterSignIn();
       navigating = true;
-      router.replace(nextUrl);
-      router.refresh();
     } catch {
       setSignInError(t("orders.ui.error.network"));
     } finally {
@@ -287,7 +309,7 @@ export function CustomerAuthView({
         }
         const verifyParams = new URLSearchParams({
           phone: parsed.data.phoneNumber,
-          next: nextUrl,
+          next: customerNextUrl,
           sent: otpSent ? "1" : "0",
         });
         navigating = true;
@@ -297,8 +319,17 @@ export function CustomerAuthView({
       }
 
       navigating = true;
-      router.replace(nextUrl);
-      router.refresh();
+      if (
+        customerNextUrl === "/account" &&
+        typeof window !== "undefined" &&
+        window.location.pathname === "/account" &&
+        !window.location.search
+      ) {
+        router.refresh();
+      } else {
+        router.replace(customerNextUrl);
+        router.refresh();
+      }
     } catch {
       setSignUpError(t("orders.ui.error.network"));
       } finally {
@@ -313,7 +344,11 @@ export function CustomerAuthView({
   const subtitle = tab === "signup" ? t("auth.signUp.subtitle") : t("auth.signIn.subtitle");
 
   return (
-    <AuthShell title={title} subtitle={subtitle}>
+    <div>
+      <div className="mb-6 flex flex-col gap-1">
+        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        <p className="text-sm text-muted-foreground">{subtitle}</p>
+      </div>
       <Tabs value={tab} onValueChange={handleTabChange} className="gap-5">
         <TabsList className="grid h-auto! w-full grid-cols-2 rounded-xl bg-surface p-1">
           <TabsTrigger value="signin" className="h-auto min-h-11 rounded-lg text-sm text-muted-foreground data-active:bg-card data-active:shadow-card lg:min-h-9">
@@ -370,7 +405,7 @@ export function CustomerAuthView({
             </div>
 
             {signInError ? (
-              <Alert variant="destructive">
+              <Alert variant="destructive" role="alert">
                 <CircleAlert aria-hidden />
                 <AlertDescription>{signInError}</AlertDescription>
               </Alert>
@@ -444,7 +479,7 @@ export function CustomerAuthView({
                   <span>{t("auth.otp.title")}</span>
                 </span>
                 <Link
-                  href={`/account/verify-phone?next=${encodeURIComponent(nextUrl)}`}
+                  href={`/account/verify-phone?next=${encodeURIComponent(customerNextUrl)}`}
                   className="inline-flex min-h-11 items-center font-medium text-brand hover:underline lg:min-h-0"
                 >
                   {t("account.verifyNow")}
@@ -457,14 +492,14 @@ export function CustomerAuthView({
               {signInPending ? t("auth.signIn.submitting") : t("auth.signIn.submit")}
             </Button>
 
-            <GoogleSignIn googleEnabled={googleEnabled} disabled={!hydrated || signInPending} nextUrl={nextUrl} />
+            <GoogleSignIn googleEnabled={googleEnabled} disabled={!hydrated || signInPending} nextUrl={googleCallbackUrl} />
           </form>
         </TabsContent>
 
         <TabsContent value="signup" className="mt-0">
           <form method="post" onSubmit={handleSignUpSubmit} noValidate className="flex flex-col gap-5">
             {signUpError ? (
-              <Alert variant="destructive">
+              <Alert variant="destructive" role="alert">
                 <CircleAlert aria-hidden />
                 <AlertDescription>{signUpError}</AlertDescription>
               </Alert>
@@ -561,7 +596,7 @@ export function CustomerAuthView({
               {signUpPending ? t("auth.signUp.submitting") : t("auth.signUp.submit")}
             </Button>
 
-            <GoogleSignIn googleEnabled={googleEnabled} disabled={!hydrated || signUpPending} nextUrl={nextUrl} />
+            <GoogleSignIn googleEnabled={googleEnabled} disabled={!hydrated || signUpPending} nextUrl={googleCallbackUrl} />
           </form>
         </TabsContent>
       </Tabs>
@@ -576,6 +611,6 @@ export function CustomerAuthView({
           <ArrowRight aria-hidden className="size-3.5" />
         </Link>
       </p>
-    </AuthShell>
+    </div>
   );
 }

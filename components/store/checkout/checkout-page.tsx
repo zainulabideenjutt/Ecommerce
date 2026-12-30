@@ -676,7 +676,7 @@ export function CheckoutPage() {
                   <span className="flex items-center gap-1.5 text-muted-foreground">
                     {t("checkout.guest.haveAccount")}
                     <Link
-                      href="/account/login?next=/checkout"
+                      href="/account?next=/checkout"
                       className="inline-flex min-h-11 items-center font-semibold text-brand underline-offset-4 hover:underline lg:min-h-0"
                     >
                       {t("auth.tab.signIn")}

@@ -13,6 +13,7 @@ import {
   parseAuthResponseError,
   resetWithOtpSchema,
   resetWithTokenSchema,
+  resolvePostSignInRedirect,
   resolveSafeRedirect,
   signInEmailSchema,
   signInPhoneSchema,
@@ -20,6 +21,7 @@ import {
   syncGuestWishlistAfterAuth,
   toPkLocalDisplay,
 } from "@/components/store/account/auth-helpers";
+import { isAdminPath } from "@/shared/safe-redirect";
 import { t } from "@/i18n";
 
 afterEach(() => {
@@ -42,8 +44,34 @@ describe("M4 Auth Helpers — safe redirects & formatting", () => {
     expect(resolveSafeRedirect("/account/register?next=/checkout")).toBe("/account");
     expect(resolveSafeRedirect("/account/forgot-password")).toBe("/account");
     expect(resolveSafeRedirect("/account/verify-phone")).toBe("/account");
+    expect(resolveSafeRedirect("/admin/login")).toBe("/account");
     expect(resolveSafeRedirect("/account\n/evil")).toBe("/account");
     expect(resolveSafeRedirect("   ")).toBe("/account");
+  });
+
+  it("routes post-sign-in redirects by role and blocks open redirects", () => {
+    expect(isAdminPath("/admin")).toBe(true);
+    expect(isAdminPath("/admin/orders/42")).toBe(true);
+    expect(isAdminPath("/admin/login")).toBe(true);
+    expect(isAdminPath("/account")).toBe(false);
+    expect(isAdminPath("/checkout")).toBe(false);
+    expect(isAdminPath("/admin/../account")).toBe(false);
+
+    expect(resolvePostSignInRedirect("admin", "/admin/orders?status=pending")).toBe(
+      "/admin/orders?status=pending",
+    );
+    expect(resolvePostSignInRedirect("staff", "/admin/users")).toBe("/admin/users");
+    expect(resolvePostSignInRedirect("admin", "/admin/login")).toBe("/admin");
+    expect(resolvePostSignInRedirect("admin", "/checkout")).toBe("/admin");
+    expect(resolvePostSignInRedirect("admin", undefined)).toBe("/admin");
+
+    expect(resolvePostSignInRedirect("customer", "/checkout")).toBe("/checkout");
+    expect(resolvePostSignInRedirect("customer", "/account/orders")).toBe("/account/orders");
+    expect(resolvePostSignInRedirect("customer", "/admin")).toBe("/account");
+    expect(resolvePostSignInRedirect("customer", "/admin/users")).toBe("/account");
+    expect(resolvePostSignInRedirect("customer", "https://evil.example")).toBe("/account");
+    expect(resolvePostSignInRedirect(null, "/admin")).toBe("/account");
+    expect(resolvePostSignInRedirect(null, "/checkout")).toBe("/checkout");
   });
 
   it("extracts next or redirect from searchParams cleanly", () => {

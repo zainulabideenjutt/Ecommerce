@@ -22,6 +22,11 @@ export function safeRedirectPath(
   return path;
 }
 
+/** Returns true when `candidate` is a safe internal path within `/admin`. */
+export function isAdminPath(candidate: string | null | undefined): boolean {
+  return safeRedirectPath(candidate, { fallback: "", within: "/admin" }) !== "";
+}
+
 /** Where an Admin or Staff member goes after signing in: an /admin page, never the login page itself. */
 export function resolveAdminRedirect(next?: string | null): string {
   return safeRedirectPath(next, { fallback: "/admin", within: "/admin", loopPaths: ["/admin/login"] });

@@ -4,18 +4,27 @@ import { authClient } from "@/client/auth-client";
 import { clearGuestWishlist, getGuestWishlistItems } from "@/client/wishlist-store";
 import { t } from "@/i18n";
 import { normalizePkMobile, pkMobileSchema } from "@/shared/phone";
-import { safeRedirectPath } from "@/shared/safe-redirect";
+import { isAdminPath, resolveAdminRedirect, safeRedirectPath } from "@/shared/safe-redirect";
 
 const AUTH_LOOP_PATHS = new Set([
   "/account/login",
   "/account/register",
   "/account/forgot-password",
   "/account/verify-phone",
+  "/admin/login",
 ]);
 
 /** Customer return path after sign-in; anything unsafe, or a sign-in page itself, falls back to "/account". */
 export function resolveSafeRedirect(next?: string | null, redirect?: string | null): string {
   return safeRedirectPath(next ?? redirect, { fallback: "/account", loopPaths: [...AUTH_LOOP_PATHS] });
+}
+
+export function getRawNextParam(searchParams: Record<string, string | string[] | undefined>): string | undefined {
+  const pick = (key: string): string | undefined => {
+    const val = searchParams[key];
+    return Array.isArray(val) ? val[0] : val;
+  };
+  return pick("next") ?? pick("redirect");
 }
 
 export function getAuthNextUrl(searchParams: Record<string, string | string[] | undefined>): string {
@@ -24,6 +33,19 @@ export function getAuthNextUrl(searchParams: Record<string, string | string[] | 
     return Array.isArray(val) ? val[0] : val;
   };
   return resolveSafeRedirect(pick("next"), pick("redirect"));
+}
+
+/**
+ * Role-aware return path after sign-in:
+ * - Admin/staff land on `/admin` or the safe `/admin/...` deep-link.
+ * - Customers land on a safe non-admin path (e.g. `/checkout` or `/account/orders`), falling back to `/account`.
+ */
+export function resolvePostSignInRedirect(role: string | null | undefined, rawNext?: string | null): string {
+  if (role === "admin" || role === "staff") {
+    return resolveAdminRedirect(rawNext);
+  }
+  const candidate = resolveSafeRedirect(rawNext);
+  return isAdminPath(candidate) ? "/account" : candidate;
 }
 
 export function toPkLocalDisplay(phone: string | null | undefined): string {

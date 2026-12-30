@@ -50,7 +50,7 @@ test.describe("Customer Auth, WhatsApp OTP, Account Panel & Wishlist (Tiers 1–
     });
 
     try {
-      await page.goto("/account/register");
+      await page.goto("/account?tab=signup");
       await page.waitForLoadState("networkidle");
       await expect(page.getByRole("heading", { level: 1, name: /Create your Zain Wear account/i })).toBeVisible();
       // D7 compliance: WhatsApp only, zero SMS mentions
@@ -143,7 +143,7 @@ test.describe("Customer Auth, WhatsApp OTP, Account Panel & Wishlist (Tiers 1–
       await page.request.post("/api/auth/sign-out", { headers: MUTATION_HEADERS });
 
       // Wrong password error
-      await page.goto("/account/login");
+      await page.goto("/account");
       await page.waitForLoadState("networkidle");
       await page.getByLabel("Email address").fill(email);
       await page.getByLabel("Password", { exact: true }).fill("WrongPassword123!");
@@ -166,7 +166,7 @@ test.describe("Customer Auth, WhatsApp OTP, Account Panel & Wishlist (Tiers 1–
       await expect(page.getByText(/password has been updated/i).first()).toBeVisible();
 
       // Sign in with updated password
-      await page.goto("/account/login");
+      await page.goto("/account");
       await page.getByLabel("Email address").fill(email);
       await page.getByLabel("Password", { exact: true }).fill(newPassword);
       await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -324,7 +324,7 @@ test.describe("Customer Auth, WhatsApp OTP, Account Panel & Wishlist (Tiers 1–
 
       // Sign up via /account/register and merge wishlist
       await page.getByRole("link", { name: "Sign in" }).first().click();
-      await page.goto("/account/register");
+      await page.goto("/account?tab=signup");
       await page.waitForLoadState("networkidle");
       await page.getByLabel("Full name").fill("Zoya Ahmed");
       await page.getByLabel("Email address").fill(email);

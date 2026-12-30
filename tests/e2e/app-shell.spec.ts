@@ -8,14 +8,17 @@ const isNarrow = (width: number | undefined) => (width ?? 0) < 1024;
 const tabBar = (page: Page) => page.locator('[data-bottom-nav]');
 const bagTab = (page: Page) => tabBar(page).locator('button[aria-haspopup="dialog"]');
 
-test('sign-in keeps the store header, footer and tab bar', async ({ page, viewport }) => {
-  await page.goto('/account/login');
+test('signed-out /account uses the split-screen auth view with no overflow', async ({ page, viewport }) => {
+  await page.goto('/account');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Welcome back');
-  await expect(page.getByRole('banner').getByRole('combobox', { name: 'Search products' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Back to store' })).toHaveCount(0);
-  await expect(page.getByRole('contentinfo').locator('details, h2, h3').first()).toBeAttached();
+  await expect(page.getByRole('banner')).toHaveCount(0);
+  await expect(tabBar(page)).toHaveCount(0);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBe(0);
+
+  await page.goto('/account/forgot-password');
+  await expect(page.getByRole('banner').getByRole('combobox', { name: 'Search products' })).toBeVisible();
+  await expect(page.getByRole('contentinfo').locator('details, h2, h3').first()).toBeAttached();
   if (isNarrow(viewport?.width)) {
     await expect(tabBar(page)).toBeVisible();
     await expect(tabBar(page).getByRole('link', { name: 'Account' })).toHaveAttribute('aria-current', 'page');

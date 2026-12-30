@@ -103,7 +103,7 @@ export function AddTeamMemberForm() {
           <CardTitle>
             <h2>Account details</h2>
           </CardTitle>
-          <CardDescription>They&apos;ll sign in at /admin/login with this email and password.</CardDescription>
+          <CardDescription>They&apos;ll sign in at /account with this email and password.</CardDescription>
         </CardHeader>
         <CardContent>
           <FieldGroup>

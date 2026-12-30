@@ -1,0 +1,114 @@
+import type { Metadata } from "next";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { Wordmark } from "@/components/brand/logo";
+import { AccountDashboard } from "@/components/store/account/account-dashboard";
+import { AccountShell } from "@/components/store/account/account-shell";
+import { getRawNextParam, resolvePostSignInRedirect } from "@/components/store/account/auth-helpers";
+import { CustomerAuthView } from "@/components/store/account/customer-auth-view";
+import { CartSync } from "@/components/store/cart/cart-sync";
+import { CurrencyFormatSync } from "@/components/store/content/currency-format";
+import { ZipVisual } from "@/components/store/home/zip-visual";
+import { StoreShell } from "@/components/store/store-shell";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { t } from "@/i18n";
+import { getUserFromHeaders } from "@/server/auth/middleware";
+import { isStaffRole } from "@/server/auth/permissions";
+import { getDb } from "@/server/db/client";
+import { getCustomerProfile } from "@/server/services/customer-account";
+import { getPublicStoreConfig } from "@/server/services/store-config";
+import { isWhatsAppOtpEnabled } from "@/server/services/whatsapp-settings";
+import { isAdminPath, resolveAdminRedirect } from "@/shared/safe-redirect";
+
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const user = await getUserFromHeaders(await headers());
+  return {
+    title: user ? t("account.title") : t("auth.tab.signIn"),
+    robots: { index: false },
+  };
+}
+
+export default async function AccountPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const sp = await searchParams;
+  const rawNext = getRawNextParam(sp);
+  const user = await getUserFromHeaders(await headers());
+  const db = getDb();
+
+  if (user) {
+    if (rawNext) {
+      if (isStaffRole(user.role) && isAdminPath(rawNext)) {
+        redirect(resolveAdminRedirect(rawNext));
+      }
+      if (!isStaffRole(user.role)) {
+        const target = resolvePostSignInRedirect(user.role, rawNext);
+        if (target !== "/account") {
+          redirect(target);
+        }
+      }
+    }
+    return (
+      <StoreShell>
+        <AccountShell teamRole={isStaffRole(user.role) ? user.role : null}>
+          <AccountDashboard
+            initialProfile={getCustomerProfile(db, user.id)}
+            whatsappOtpEnabled={isWhatsAppOtpEnabled(db)}
+          />
+        </AccountShell>
+      </StoreShell>
+    );
+  }
+
+  const config = getPublicStoreConfig(db);
+  const rawTab = sp.tab;
+  const initialTab = (Array.isArray(rawTab) ? rawTab[0] : rawTab) === "signup" ? "signup" : "signin";
+  const googleEnabled = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+
+  return (
+    <>
+      <CurrencyFormatSync format={config.store.currencyFormat} />
+      <CartSync />
+      <div className="grid min-h-dvh lg:grid-cols-2">
+        <a
+          href="#account-auth-main"
+          className="sr-only z-50 rounded-md bg-primary px-4 py-3 text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+        >
+          {t("common.skipToContent")}
+        </a>
+        <div className="flex flex-col gap-4 p-6 md:p-10">
+          <div className="flex items-center justify-between">
+            <Wordmark name={config.store.name} className="text-3xl" />
+            <ThemeToggle />
+          </div>
+          <main id="account-auth-main" className="flex flex-1 items-center justify-center py-4">
+            <div className="w-full max-w-sm">
+              <CustomerAuthView
+                initialTab={initialTab}
+                rawNext={rawNext}
+                googleEnabled={googleEnabled}
+                storeName={config.store.name}
+                whatsappOtpEnabled={isWhatsAppOtpEnabled(db)}
+              />
+            </div>
+          </main>
+        </div>
+        {/* Brand panel: dark surface in both themes with inverse foreground text. */}
+        <div className="relative hidden overflow-hidden bg-inverse lg:block">
+          <ZipVisual className="absolute inset-0 size-full" />
+          <div className="absolute inset-0 flex flex-col justify-between bg-gradient-to-t from-inverse/90 via-inverse/20 to-inverse/40 p-10 text-inverse-foreground dark:from-background/90 dark:via-background/20 dark:to-background/40 dark:text-foreground">
+            <Wordmark name={config.store.name} inverse className="text-4xl" />
+            <blockquote className="max-w-md space-y-2">
+              <p className="text-lg leading-relaxed">{t("auth.brandPanelQuote")}</p>
+              <footer className="text-sm opacity-80">{config.store.name}</footer>
+            </blockquote>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}

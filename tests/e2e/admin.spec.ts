@@ -7,21 +7,21 @@ const password = process.env.ADMIN_PASSWORD ?? '';
 const noOverflow = () => document.documentElement.scrollWidth - document.documentElement.clientWidth;
 
 test.describe('signed out', () => {
-  test('visitors are sent to the admin sign-in page', async ({ page }) => {
+  test('visitors are sent to the unified sign-in page', async ({ page }) => {
     await page.goto('/admin/users');
-    await expect(page).toHaveURL(/\/admin\/login$/);
-    await expect(page.getByRole('heading', { name: 'Admin sign in' })).toBeVisible();
+    await expect(page).toHaveURL(/\/account\?next=%2Fadmin%2Fusers$/);
+    await expect(page.getByRole('heading', { name: /Welcome back/ })).toBeVisible();
     expect(await page.evaluate(noOverflow)).toBe(0);
   });
 
   test('a wrong password shows a clear message', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-1280', 'one attempt is enough (5-per-minute sign-in limit)');
-    await page.goto('/admin/login');
+    await page.goto('/account');
     await page.waitForLoadState('networkidle');
-    await page.getByLabel('Email').fill(email);
-    await page.getByLabel('Password').fill('not-the-password-123');
-    await page.getByRole('button', { name: 'Sign in' }).click();
-    await expect(page.getByRole('alert').filter({ hasText: "don't match" })).toBeVisible();
+    await page.getByLabel('Email address').fill(email);
+    await page.getByLabel('Password', { exact: true }).fill('not-the-password-123');
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(page.getByRole('alert').filter({ hasText: /Invalid email or password/i })).toBeVisible();
   });
 });
 
@@ -69,14 +69,14 @@ test.describe('signed in as admin', () => {
 
 test('admin can sign out (own session, desktop only)', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-1280' || !email, 'one sign-in keeps under the rate limit');
-  await page.goto('/admin/login');
+  await page.goto('/account');
   await page.waitForLoadState('networkidle');
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill(password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByLabel('Email address').fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
   await page.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page).toHaveURL(/\/admin\/login$/);
+  await expect(page).toHaveURL(/\/account$/);
   await page.goto('/admin');
-  await expect(page).toHaveURL(/\/admin\/login$/);
+  await expect(page).toHaveURL(/\/account\?next=%2Fadmin$/);
 });

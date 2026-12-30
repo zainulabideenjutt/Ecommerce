@@ -1332,6 +1332,7 @@ export const en = {
   "auth.mode.email": "Email",
   "auth.mode.phone": "Mobile (+92)",
   "auth.portalKicker": "Customer portal",
+  "auth.brandPanelQuote": "Shop curated essentials, track your orders, or manage your store — all in one place.",
   "auth.or": "or",
   "common.soon": "Soon",
   "auth.signIn.title": "Welcome back to {name}",

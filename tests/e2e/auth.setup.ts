@@ -8,11 +8,11 @@ setup('sign in as admin', async ({ page }) => {
   const email = process.env.ADMIN_EMAIL;
   const password = process.env.ADMIN_PASSWORD;
   setup.skip(!email || !password, 'ADMIN_EMAIL / ADMIN_PASSWORD not set in .env');
-  await page.goto('/admin/login');
+  await page.goto('/account');
   await page.waitForLoadState('networkidle');
-  await page.getByLabel('Email').fill(email!);
-  await page.getByLabel('Password').fill(password!);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByLabel('Email address').fill(email!);
+  await page.getByLabel('Password', { exact: true }).fill(password!);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible({ timeout: 30_000 });
   await page.context().storageState({ path: ADMIN_STATE });
 });

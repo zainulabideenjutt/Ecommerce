@@ -27,7 +27,7 @@ test("a shopper browses, adds to the bag and places a COD order", async ({ page,
   });
   const orderNumbers: string[] = [];
   try {
-    for (const path of ["/", "/shop", "/search?q=tracksuit", "/account/login"]) {
+    for (const path of ["/", "/shop", "/search?q=tracksuit", "/account"]) {
       await page.goto(path);
       await page.waitForLoadState("networkidle");
       await expect(page.getByRole("heading", { level: 1 }).first()).toHaveText(/\S/);

@@ -55,7 +55,7 @@ test("bag follows a phone-only account across sign-out and sign-in", async ({ br
     await expect(page.getByTestId("cart-drawer")).toContainText(item.product.name);
 
     // Phone-only sign-up merges it into the account.
-    await page.goto("/account/register");
+    await page.goto("/account?tab=signup");
     await page.waitForLoadState("networkidle");
     await page.getByLabel("Full name").fill("Hamza Tariq");
     await page.locator("#signup-phone").fill(localPhone);
@@ -76,7 +76,7 @@ test("bag follows a phone-only account across sign-out and sign-in", async ({ br
     await expect(bagButton).toHaveCount(0);
 
     // Sign in again with the number: the saved bag is back.
-    await page.goto("/account/login");
+    await page.goto("/account");
     await page.waitForLoadState("networkidle");
     await page.getByRole("button", { name: "Mobile (+92)" }).click();
     await page.locator("#signin-phone").fill(localPhone);

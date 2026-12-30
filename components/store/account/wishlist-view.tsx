@@ -305,7 +305,7 @@ export function WishlistView({ signedIn = false }: { signedIn?: boolean }) {
                 <RefreshCw aria-hidden className="size-4 shrink-0 text-brand" />
                 <span>{t("wishlist.syncBanner")}</span>
                 <Link
-                  href="/account/login?next=/account/wishlist"
+                  href="/account?next=/account/wishlist"
                   className="inline-flex min-h-11 items-center font-medium text-brand underline-offset-4 hover:underline lg:min-h-0"
                 >
                   {t("wishlist.syncSignIn")}

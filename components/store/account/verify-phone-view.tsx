@@ -248,7 +248,7 @@ export function VerifyPhoneView({
                 {t("auth.field.phone")}
               </button>
               <Link
-                href={isSignedIn ? nextUrl : "/account/login"}
+                href={isSignedIn ? nextUrl : "/account"}
                 className="inline-flex min-h-11 items-center font-medium text-brand hover:underline lg:min-h-0"
               >
                 {isSignedIn ? t("account.nav.overview") : t("auth.tab.signIn")}

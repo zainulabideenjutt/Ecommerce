@@ -8,6 +8,6 @@ import { currentRequestPath } from "./request-path";
 // relying on the layout's redirect. A signed-out visitor comes back to the page after sign-in.
 export async function requireStaffPage(): Promise<StaffUser> {
   const staff = await getStaffFromHeaders(await headers());
-  if (!staff) redirect(`/admin/login?next=${encodeURIComponent(resolveAdminRedirect(await currentRequestPath()))}`);
+  if (!staff) redirect(`/account?next=${encodeURIComponent(resolveAdminRedirect(await currentRequestPath()))}`);
   return staff;
 }

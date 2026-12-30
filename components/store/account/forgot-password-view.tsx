@@ -283,7 +283,7 @@ export function ForgotPasswordView({ initialToken = null, whatsappOtpEnabled = f
           </div>
           <p className="text-sm text-foreground">{t("auth.forgot.success")}</p>
           <Button asChild size="lg" className="h-11 w-full rounded-xl lg:h-11">
-            <Link href="/account/login">{t("auth.tab.signIn")}</Link>
+            <Link href="/account">{t("auth.tab.signIn")}</Link>
           </Button>
         </div>
       ) : initialToken ? (
@@ -410,7 +410,7 @@ export function ForgotPasswordView({ initialToken = null, whatsappOtpEnabled = f
                 </div>
                 <div className="flex w-full flex-col gap-2">
                   <Button asChild size="lg" className="h-11 w-full rounded-xl lg:h-11">
-                    <Link href="/account/login">{t("auth.forgot.backToSignIn")}</Link>
+                    <Link href="/account">{t("auth.forgot.backToSignIn")}</Link>
                   </Button>
                   <Button
                     type="button"
@@ -539,7 +539,7 @@ export function ForgotPasswordView({ initialToken = null, whatsappOtpEnabled = f
           {!(mode === "email" && emailSent) ? (
             <div className="text-center">
               <Link
-                href="/account/login"
+                href="/account"
                 className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground lg:min-h-0"
               >
                 <ArrowLeft aria-hidden className="size-3.5" />

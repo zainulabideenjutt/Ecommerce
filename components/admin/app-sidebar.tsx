@@ -284,7 +284,7 @@ export function AppSidebar({
             className={footerActionClass}
             onClick={async () => {
               await authClient.signOut();
-              router.replace("/admin/login");
+              router.replace("/account");
               router.refresh();
             }}
           >

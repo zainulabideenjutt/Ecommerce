@@ -105,7 +105,7 @@ test.describe("Tier 4: Real-World Pakistani Shopper & Admin Journeys (375 / 768 
       await wishBtn.click();
 
       // 4. Register & verify WhatsApp OTP via SQLite jobs table
-      await page.goto("/account/register");
+      await page.goto("/account?tab=signup");
       await page.waitForLoadState("networkidle");
       await page.getByLabel("Full name").fill("Bilal Raza");
       await page.getByLabel("Email address").fill(email);
