@@ -347,7 +347,7 @@ export function SearchAutocomplete({
                         }}
                         className={cn(
                           "flex min-h-11 w-full items-center gap-3 rounded-lg px-2.5 py-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                          isActive ? "bg-muted text-foreground" : "hover:bg-muted/70",
+                          isActive ? "bg-accent text-accent-foreground" : "hover:bg-accent/70",
                         )}
                       >
                         <div className="h-[50px] w-[40px] shrink-0 overflow-hidden rounded-md border border-border/60 bg-muted">

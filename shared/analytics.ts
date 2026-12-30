@@ -65,7 +65,7 @@ export interface AnalyticsItem {
   variant?: string;
 }
 
-export type WhatsAppContactSource = "product_page" | "sticky_bar" | "product_card" | "floating_button";
+export type WhatsAppContactSource = "product_page" | "sticky_bar" | "product_card" | "quick_view" | "floating_button";
 
 export interface WhatsAppContactContext {
   source: WhatsAppContactSource;

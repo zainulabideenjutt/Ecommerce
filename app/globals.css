@@ -341,6 +341,6 @@
   .product-card-hover-group:hover .product-card-quick-add {
     visibility: visible;
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }

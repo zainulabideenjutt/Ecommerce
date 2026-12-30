@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import ArrowRight from "lucide-react/icons/arrow-right";
 import ChevronLeft from "lucide-react/icons/chevron-left";
 import ChevronRight from "lucide-react/icons/chevron-right";
@@ -13,10 +14,13 @@ import ShieldCheck from "lucide-react/icons/shield-check";
 import ShoppingBag from "lucide-react/icons/shopping-bag";
 import { QueryClientContext, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { trackWhatsAppContact } from "@/client/analytics";
 import { openCartDrawer } from "@/client/cart-drawer";
 import { addCartItem, getCartItemQuantity } from "@/client/cart-store";
 import { getQueryClient } from "@/client/query-client";
 import { useWishlist } from "@/client/wishlist-store";
+import { useStoreWhatsApp } from "@/components/store/whatsapp-context";
+import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,6 +36,7 @@ import { useCloseOnBack } from "@/client/use-close-on-back";
 import { cn } from "@/lib/utils";
 import { formatPKR } from "@/shared/money";
 import type { StorefrontProductDetail } from "@/shared/storefront";
+import { buildWhatsAppChatUrl, formatWhatsAppProductMessage } from "@/shared/whatsapp";
 import {
   findVariantForSelection,
   isOptionInStock,
@@ -90,9 +95,11 @@ export function ProductQuickView({
   onOpenChange,
   initialColorLabel = null,
 }: ProductQuickViewProps) {
+  const router = useRouter();
   const contextClient = React.useContext(QueryClientContext);
   const queryClient = React.useMemo(() => contextClient ?? getQueryClient(), [contextClient]);
   const wishlist = useWishlist();
+  const waCtx = useStoreWhatsApp();
   useCloseOnBack(open, () => onOpenChange(false));
 
   const productQuery = useQuery<StorefrontProductDetail>(
@@ -178,6 +185,54 @@ export function ProductQuickView({
     if (result.capped) {
       toast.warning(t("product.qty.maxReached", { count: availableStock }));
     }
+  };
+
+  const handleBuyNow = () => {
+    if (!product || outOfStock || !selectedVariant) return;
+    addCartItem(selectedVariant.id, clampedQty, availableStock, {
+      id: product.id,
+      name: product.name,
+      price: selectedVariant.effectivePrice,
+      category: product.category.name,
+      variant: selectedVariant.options.map((o) => o.value).join(" / ") || undefined,
+    });
+    onOpenChange(false);
+    router.push("/checkout");
+  };
+
+  const productUrl =
+    product && typeof window !== "undefined"
+      ? `${window.location.origin}/${product.category.slug}/${product.slug}`
+      : product
+        ? `/${product.category.slug}/${product.slug}`
+        : "";
+
+  const whatsappChatHref =
+    product && waCtx.whatsappUrl
+      ? buildWhatsAppChatUrl(
+          waCtx.whatsappUrl,
+          formatWhatsAppProductMessage(waCtx.productMessage, {
+            name: product.name,
+            qty: clampedQty || 1,
+            price: formatPKR(effectivePrice),
+            url: productUrl,
+          }),
+        )
+      : null;
+
+  const handleWhatsAppOrder = () => {
+    if (!product) return;
+    trackWhatsAppContact({
+      source: "quick_view",
+      item: {
+        id: product.id,
+        name: product.name,
+        price: effectivePrice,
+        quantity: clampedQty || 1,
+        category: product.category.name,
+        variant: selectedVariant?.options.map((o) => o.value).join(" / ") || undefined,
+      },
+    });
   };
 
   const handleToggleWishlist = async () => {
@@ -445,62 +500,95 @@ export function ProductQuickView({
                 )}
               </p>
 
-              {/* Stepper + Add to bag + Wishlist Heart */}
-              <div className="flex items-center gap-2">
-                <div className="inline-flex items-center rounded-lg bg-surface">
+              {/* Stepper + Add to bag + Wishlist Heart, then Buy now + WhatsApp Order */}
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center gap-2">
+                  <div className="inline-flex items-center rounded-lg bg-surface">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={t("product.qty.decrease")}
+                      disabled={outOfStock || clampedQty <= 1}
+                      onClick={() => setQuantity((prev) => Math.max(1, prev - 1))}
+                      className="lg:size-11"
+                    >
+                      <Minus aria-hidden className="size-4" />
+                    </Button>
+                    <span className="min-w-8 text-center text-sm font-medium tabular-nums">
+                      {clampedQty}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={t("product.qty.increase")}
+                      disabled={outOfStock || clampedQty >= availableStock}
+                      onClick={() =>
+                        setQuantity((prev) => Math.min(availableStock, Math.max(1, prev) + 1))
+                      }
+                      className="lg:size-11"
+                    >
+                      <Plus aria-hidden className="size-4" />
+                    </Button>
+                  </div>
+
                   <Button
                     type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t("product.qty.decrease")}
-                    disabled={outOfStock || clampedQty <= 1}
-                    onClick={() => setQuantity((prev) => Math.max(1, prev - 1))}
-                    className="lg:size-11"
+                    disabled={outOfStock || !selectedVariant}
+                    onClick={handleAddToBag}
+                    className="h-11 min-w-0 flex-1 bg-inverse text-inverse-foreground hover:bg-inverse/90 lg:h-11"
                   >
-                    <Minus aria-hidden className="size-4" />
+                    <ShoppingBag aria-hidden className="size-4" />
+                    {t("product.addToCart")}
                   </Button>
-                  <span className="min-w-8 text-center text-sm font-medium tabular-nums">
-                    {clampedQty}
-                  </span>
+
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="secondary"
                     size="icon"
-                    aria-label={t("product.qty.increase")}
-                    disabled={outOfStock || clampedQty >= availableStock}
-                    onClick={() =>
-                      setQuantity((prev) => Math.min(availableStock, Math.max(1, prev) + 1))
-                    }
-                    className="lg:size-11"
+                    aria-pressed={isWishlisted}
+                    aria-label={isWishlisted ? t("wishlist.remove") : t("wishlist.add")}
+                    onClick={handleToggleWishlist}
+                    className="size-11 shrink-0 rounded-lg bg-surface hover:bg-surface-high lg:size-11"
                   >
-                    <Plus aria-hidden className="size-4" />
+                    <Heart
+                      aria-hidden
+                      className={cn("size-4", isWishlisted && "fill-current text-sale")}
+                    />
                   </Button>
                 </div>
 
-                <Button
-                  type="button"
-                  disabled={outOfStock || !selectedVariant}
-                  onClick={handleAddToBag}
-                  className="h-11 min-w-0 flex-1 bg-inverse text-inverse-foreground hover:bg-inverse/90 lg:h-11"
-                >
-                  <ShoppingBag aria-hidden className="size-4" />
-                  {t("product.addToCart")}
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="icon"
-                  aria-pressed={isWishlisted}
-                  aria-label={isWishlisted ? t("wishlist.remove") : t("wishlist.add")}
-                  onClick={handleToggleWishlist}
-                  className="size-11 shrink-0 rounded-lg bg-surface lg:size-11"
-                >
-                  <Heart
-                    aria-hidden
-                    className={cn("size-4", isWishlisted && "fill-current text-sale")}
-                  />
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={outOfStock || !selectedVariant}
+                    onClick={handleBuyNow}
+                    data-testid="quick-view-buy-now"
+                    className="h-11 min-w-0 flex-1 rounded-lg bg-surface-mid hover:bg-surface-high lg:h-11"
+                  >
+                    {t("product.buyNow")}
+                  </Button>
+                  {whatsappChatHref ? (
+                    <Button
+                      asChild
+                      className="h-11 shrink-0 rounded-lg bg-whatsapp px-4 text-whatsapp-foreground hover:bg-whatsapp-hover lg:h-11"
+                    >
+                      <a
+                        href={whatsappChatHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={t("whatsappFab.label")}
+                        data-testid="quick-view-whatsapp-btn"
+                        onClick={handleWhatsAppOrder}
+                      >
+                        <WhatsAppIcon className="size-4.5 shrink-0" />
+                        <span>{t("product.whatsappOrder")}</span>
+                      </a>
+                    </Button>
+                  ) : null}
+                </div>
               </div>
 
               {/* Footer: COD/open-parcel note + full PDP link */}

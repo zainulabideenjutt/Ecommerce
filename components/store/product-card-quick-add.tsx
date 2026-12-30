@@ -1,7 +1,10 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
+import ArrowRight from "lucide-react/icons/arrow-right";
 import Plus from "lucide-react/icons/plus";
+import ShoppingBag from "lucide-react/icons/shopping-bag";
 import X from "lucide-react/icons/x";
 import { toast } from "sonner";
 import { trackWhatsAppContact } from "@/client/analytics";
@@ -18,9 +21,9 @@ import { formatPKR } from "@/shared/money";
 import type { StorefrontQuickAdd } from "@/shared/storefront";
 import { buildWhatsAppChatUrl, formatWhatsAppProductMessage } from "@/shared/whatsapp";
 
-// Spec v2 quick add. Mouse/trackpad (pointer: fine): the bar slides up while the card is hovered.
-// Touch and keyboard: the "+" button toggles the same bar; tapping outside closes it.
-// Products with 2+ options (size and colour) open the Quick View instead of leaving the page.
+// Spec v2 quick add. Mouse/trackpad (pointer: fine): a frosted action dock slides up while the
+// card is hovered. Touch and keyboard: the "+" button toggles the same dock; tapping outside
+// closes it. Products with 2+ options open Quick View instead of leaving the page.
 // The cart re-prices and re-checks stock on the server (NFR-15); stock here only caps the bag.
 
 export function ProductCardQuickAdd({
@@ -41,6 +44,7 @@ export function ProductCardQuickAdd({
   /** Display data for the add-to-cart analytics event (NFR-11). */
   track?: Omit<AnalyticsItem, "quantity">;
 }) {
+  const router = useRouter();
   const [open, setOpen] = React.useState(false);
   const [quickViewOpen, setQuickViewOpen] = React.useState(false);
   const [quickViewMounted, setQuickViewMounted] = React.useState(false);
@@ -83,6 +87,14 @@ export function ProductCardQuickAdd({
     openCartDrawer({ highlightVariantId: variantId });
   };
 
+  const buyNow = (variantId: number, stock: number) => {
+    addCartItem(variantId, 1, stock, track);
+    setOpen(false);
+    router.push("/checkout");
+  };
+
+  const showHeader = open || quickAdd.kind === "options";
+
   return (
     <div
       ref={rootRef}
@@ -102,7 +114,7 @@ export function ProductCardQuickAdd({
           onClick={() => setOpen(true)}
         >
           {/* 36px visible circle inside a 44px hit area. */}
-          <span className="flex size-9 items-center justify-center rounded-full bg-foreground text-background shadow-md">
+          <span className="flex size-9 items-center justify-center rounded-full bg-foreground text-background shadow-md transition-transform active:scale-95">
             <Plus aria-hidden className="size-4" />
           </span>
         </Button>
@@ -111,29 +123,31 @@ export function ProductCardQuickAdd({
         data-open={open}
         data-testid="card-quick-add"
         className={cn(
-          "product-card-quick-add pointer-events-auto absolute inset-x-2 bottom-2 flex flex-col gap-1.5 rounded-lg bg-background/95 p-2 shadow-md backdrop-blur-sm",
-          "invisible translate-y-3 opacity-0 transition-[opacity,transform,visibility] duration-200 ease-out",
-          "group-hover/card:visible group-hover/card:translate-y-0 group-hover/card:opacity-100",
-          "data-[open=true]:visible data-[open=true]:translate-y-0 data-[open=true]:opacity-100",
+          "product-card-quick-add pointer-events-auto absolute inset-x-2 bottom-2 flex flex-col gap-1.5 rounded-xl border border-border/60 bg-card/92 p-2 shadow-lg ring-1 ring-foreground/5 backdrop-blur-md",
+          "invisible translate-y-2.5 scale-[0.98] opacity-0 transition-[opacity,transform,visibility] duration-200 ease-out",
+          "group-hover/card:visible group-hover/card:translate-y-0 group-hover/card:scale-100 group-hover/card:opacity-100",
+          "data-[open=true]:visible data-[open=true]:translate-y-0 data-[open=true]:scale-100 data-[open=true]:opacity-100",
         )}
       >
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-medium text-muted-foreground">
-            {quickAdd.kind === "options" ? `${t("card.quickAdd.label")} · ${quickAdd.attributeName}` : t("card.quickAdd.label")}
-          </span>
-          {open ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="-m-1.5 size-11 lg:size-8"
-              aria-label={t("card.quickAdd.close")}
-              onClick={() => setOpen(false)}
-            >
-              <X aria-hidden className="size-4" />
-            </Button>
-          ) : null}
-        </div>
+        {showHeader ? (
+          <div className="flex items-center justify-between gap-2 px-0.5">
+            <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+              {quickAdd.kind === "options" ? quickAdd.attributeName : t("card.quickAdd.label")}
+            </span>
+            {open ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="-m-1.5 size-11 lg:size-7"
+                aria-label={t("card.quickAdd.close")}
+                onClick={() => setOpen(false)}
+              >
+                <X aria-hidden className="size-3.5" />
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
 
         {quickAdd.kind === "options" ? (
           <div className="flex flex-wrap gap-1">
@@ -152,7 +166,7 @@ export function ProductCardQuickAdd({
                       : t("card.quickAdd.addOption", { name: productName, option: o.label })
                   }
                   className={cn(
-                    "h-11 min-w-11 flex-1 px-2 lg:h-9 lg:min-w-9",
+                    "h-11 min-w-11 flex-1 rounded-lg bg-surface px-2 text-xs font-medium transition-colors hover:bg-primary hover:text-primary-foreground lg:h-8 lg:min-w-9",
                     soldOut && "line-through opacity-50",
                   )}
                   onClick={() => add(o.variantId, o.stock)}
@@ -163,55 +177,68 @@ export function ProductCardQuickAdd({
             })}
           </div>
         ) : quickAdd.kind === "single" ? (
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-col gap-1.5">
             <Button
               type="button"
               size="sm"
-              className="h-11 min-w-0 flex-1 lg:h-9"
+              className="h-11 w-full rounded-lg px-2 text-xs font-semibold shadow-xs lg:h-8"
               aria-label={t("card.quickAdd.addSingle", { name: productName })}
               onClick={() => add(quickAdd.variantId, quickAdd.stock)}
             >
-              {t("card.quickAdd.addToBag")}
+              <ShoppingBag aria-hidden className="size-3.5 shrink-0" />
+              <span className="truncate">{t("card.quickAdd.addToBag")}</span>
             </Button>
-            {effectiveWhatsappUrl ? (
+            <div className="flex items-center gap-1.5">
               <Button
-                asChild
-                size="icon"
-                className="size-11 shrink-0 bg-whatsapp text-whatsapp-foreground hover:bg-whatsapp-hover lg:size-9"
+                type="button"
+                size="sm"
+                data-testid="card-buy-now-btn"
+                aria-label={`${t("product.buyNow")} ${productName}`}
+                className="h-11 min-w-0 flex-1 rounded-lg bg-brand px-2 text-xs font-semibold text-brand-foreground shadow-xs hover:bg-brand/90 lg:h-8"
+                onClick={() => buyNow(quickAdd.variantId, quickAdd.stock)}
               >
-                <a
-                  href={buildWhatsAppChatUrl(
-                    effectiveWhatsappUrl,
-                    formatWhatsAppProductMessage(effectiveWhatsappTemplate, {
-                      name: productName,
-                      qty: 1,
-                      price: track ? formatPKR(track.price) : "",
-                      url: productUrl,
-                    }),
-                  )}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={t("whatsappFab.label")}
-                  title={t("product.whatsappOrder")}
-                  data-testid="card-whatsapp-btn"
-                  onClick={() =>
-                    trackWhatsAppContact({
-                      source: "product_card",
-                      item: track ? { ...track, quantity: 1 } : undefined,
-                    })
-                  }
-                >
-                  <WhatsAppIcon className="size-4" />
-                </a>
+                <span className="truncate">{t("product.buyNow")}</span>
+                <ArrowRight aria-hidden className="hidden size-3.5 shrink-0 sm:inline-block" />
               </Button>
-            ) : null}
+              {effectiveWhatsappUrl ? (
+                <Button
+                  asChild
+                  size="icon"
+                  className="size-11 shrink-0 rounded-lg bg-whatsapp text-whatsapp-foreground shadow-xs hover:bg-whatsapp-hover lg:size-8"
+                >
+                  <a
+                    href={buildWhatsAppChatUrl(
+                      effectiveWhatsappUrl,
+                      formatWhatsAppProductMessage(effectiveWhatsappTemplate, {
+                        name: productName,
+                        qty: 1,
+                        price: track ? formatPKR(track.price) : "",
+                        url: productUrl,
+                      }),
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={t("whatsappFab.label")}
+                    title={t("product.whatsappOrder")}
+                    data-testid="card-whatsapp-btn"
+                    onClick={() =>
+                      trackWhatsAppContact({
+                        source: "product_card",
+                        item: track ? { ...track, quantity: 1 } : undefined,
+                      })
+                    }
+                  >
+                    <WhatsAppIcon className="size-4" />
+                  </a>
+                </Button>
+              ) : null}
+            </div>
           </div>
         ) : (
           <Button
             type="button"
-            variant="outline"
             size="sm"
-            className="h-11 w-full lg:h-9"
+            className="h-11 w-full rounded-lg text-xs font-semibold shadow-xs lg:h-8"
             aria-haspopup="dialog"
             onClick={() => {
               setOpen(false);
@@ -227,7 +254,6 @@ export function ProductCardQuickAdd({
       {quickViewMounted ? (
         <ProductQuickView slug={slug} open={quickViewOpen} onOpenChange={setQuickViewOpen} />
       ) : null}
-
     </div>
   );
 }

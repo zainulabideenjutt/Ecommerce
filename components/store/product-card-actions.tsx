@@ -58,7 +58,7 @@ export function ProductCardActions({
           title={isWishlisted ? t("wishlist.remove") : t("wishlist.add")}
           className="pointer-events-auto flex min-h-11 min-w-11 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-9 lg:min-w-9"
         >
-          <span className="flex size-9 items-center justify-center rounded-full bg-surface-lowest/90 text-foreground shadow-sm backdrop-blur-xs transition-colors hover:bg-surface-lowest lg:size-8">
+          <span className="flex size-9 items-center justify-center rounded-full border border-border/50 bg-card/90 text-foreground shadow-sm backdrop-blur-md transition-all duration-150 hover:scale-105 hover:bg-card hover:text-brand hover:shadow-md lg:size-8">
             <Heart
               aria-hidden
               className={cn("size-4 transition-colors", isWishlisted && "fill-current text-sale")}
@@ -76,7 +76,7 @@ export function ProductCardActions({
             "pointer-fine:opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100",
           )}
         >
-          <span className="flex size-9 items-center justify-center rounded-full bg-surface-lowest/90 text-foreground shadow-sm backdrop-blur-xs transition-colors hover:bg-surface-lowest lg:size-8">
+          <span className="flex size-9 items-center justify-center rounded-full border border-border/50 bg-card/90 text-foreground shadow-sm backdrop-blur-md transition-all duration-150 hover:scale-105 hover:bg-card hover:text-brand hover:shadow-md lg:size-8">
             <Eye aria-hidden className="size-4" />
           </span>
         </button>

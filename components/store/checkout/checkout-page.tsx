@@ -11,14 +11,23 @@ import ChevronDown from "lucide-react/icons/chevron-down";
 import ChevronsUpDown from "lucide-react/icons/chevrons-up-down";
 import Info from "lucide-react/icons/info";
 import MapPin from "lucide-react/icons/map-pin";
+import Minus from "lucide-react/icons/minus";
 import PackageCheck from "lucide-react/icons/package-check";
 import Plus from "lucide-react/icons/plus";
 import ShoppingBag from "lucide-react/icons/shopping-bag";
 import Tag from "lucide-react/icons/tag";
+import Trash2 from "lucide-react/icons/trash-2";
 import TriangleAlert from "lucide-react/icons/triangle-alert";
 import X from "lucide-react/icons/x";
+import { toast } from "sonner";
 import { authClient } from "@/client/auth-client";
-import { clearCart, reconcileCartWithQuote, useCartItems } from "@/client/cart-store";
+import {
+  clearCart,
+  reconcileCartWithQuote,
+  removeCartItem,
+  setCartItemQuantity,
+  useCartItems,
+} from "@/client/cart-store";
 import { ordersApi, StoreApiError } from "@/client/orders-api";
 import { clearCheckoutAttemptKey, getCheckoutAttemptKey, saveRecentOrder } from "@/client/orders-storage";
 import { getSavedPushEndpoint, syncPushForOrder } from "@/client/push";
@@ -541,6 +550,7 @@ export function CheckoutPage() {
           <CheckoutSummary
             data={data}
             refreshing={quote.status === "loading"}
+            submitting={submitting}
             quoteFailed={quote.status === "error"}
             activeCoupon={activeCoupon}
             onApplyCoupon={handleApplyCoupon}
@@ -850,7 +860,7 @@ export function CheckoutPage() {
                         key={option.method}
                         htmlFor={id}
                         data-disabled={!option.available || undefined}
-                        className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg bg-surface p-4 transition-colors has-data-checked:bg-surface-mid data-disabled:cursor-not-allowed data-disabled:opacity-75"
+                        className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg bg-surface p-4 transition-colors hover:bg-surface-mid has-data-checked:bg-surface-mid data-disabled:cursor-not-allowed data-disabled:opacity-75 data-disabled:hover:bg-surface"
                       >
                         <RadioGroupItem
                           id={id}
@@ -940,7 +950,7 @@ function CityPicker({
           aria-expanded={open}
           aria-invalid={invalid}
           disabled={!cities}
-          className="h-11 w-full justify-between font-normal aria-invalid:border-destructive lg:h-9"
+          className="h-11 w-full justify-between border-transparent bg-field font-normal transition-colors hover:bg-surface-mid aria-expanded:bg-surface-mid aria-invalid:border-destructive lg:h-9"
         >
           <span className={selected ? "truncate" : "truncate text-muted-foreground"}>
             {selected
@@ -1012,7 +1022,7 @@ function AreaPicker({
         aria-expanded={false}
         aria-invalid={invalid}
         disabled
-        className="h-11 w-full justify-between font-normal aria-invalid:border-destructive lg:h-9"
+        className="h-11 w-full justify-between border-transparent bg-field font-normal aria-invalid:border-destructive lg:h-9"
       >
         <span className="truncate text-muted-foreground">{t("checkout.field.areaSelectCityFirst")}</span>
         <ChevronsUpDown aria-hidden className="size-4 shrink-0 opacity-60" />
@@ -1053,7 +1063,7 @@ function AreaPicker({
           role="combobox"
           aria-expanded={open}
           aria-invalid={invalid}
-          className="h-11 w-full justify-between font-normal aria-invalid:border-destructive lg:h-9"
+          className="h-11 w-full justify-between border-transparent bg-field font-normal transition-colors hover:bg-surface-mid aria-expanded:bg-surface-mid aria-invalid:border-destructive lg:h-9"
         >
           <span className={value ? "truncate" : "truncate text-muted-foreground"}>
             {value || t("checkout.field.areaPlaceholder")}
@@ -1134,6 +1144,7 @@ function StepHeading({ step, title }: { step: number; title: string }) {
 function CheckoutSummary({
   data,
   refreshing,
+  submitting,
   quoteFailed,
   activeCoupon,
   onApplyCoupon,
@@ -1142,6 +1153,7 @@ function CheckoutSummary({
 }: {
   data: CheckoutQuoteResult;
   refreshing: boolean;
+  submitting: boolean;
   quoteFailed: boolean;
   activeCoupon: string | null;
   onApplyCoupon: (code: string) => void;
@@ -1176,7 +1188,7 @@ function CheckoutSummary({
         aria-expanded={open}
         aria-controls="checkout-summary-body checkout-summary-totals"
         onClick={() => setOpen((v) => !v)}
-        className="flex min-h-12 w-full items-center justify-between gap-3 rounded-t-xl px-4 py-3 text-left text-sm font-medium focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none lg:hidden"
+        className="flex min-h-12 w-full items-center justify-between gap-3 rounded-t-xl px-4 py-3 text-left text-sm font-medium transition-colors hover:bg-surface/60 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none lg:hidden"
       >
         <span className="flex items-center gap-2 text-brand">
           <ShoppingBag aria-hidden className="size-4" />
@@ -1200,27 +1212,116 @@ function CheckoutSummary({
           </span>
         </h2>
 
-        <ul className="flex flex-col gap-3" aria-label={t("checkout.summary.items")}>
+        <ul className="flex flex-col gap-4" aria-label={t("checkout.summary.items")}>
           {quote.lines.map((line) => (
-            <li key={line.variantId} className="flex items-start gap-3" data-testid="checkout-line">
-              <span className="relative shrink-0">
-                <ItemThumb image={line.image} className="w-16" sizes="64px" />
-                <span
-                  aria-hidden
-                  className="absolute -top-2 -right-2 flex size-5 items-center justify-center rounded-full bg-primary text-[0.6875rem] font-semibold text-primary-foreground tabular-nums"
-                >
-                  {line.quantity}
-                </span>
-              </span>
-              <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm">
-                <span className="line-clamp-2 font-medium">{line.productName}</span>
-                {line.variantLabel ? <span className="text-xs text-muted-foreground">{line.variantLabel}</span> : null}
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {t("checkout.summary.qtyTimesPrice", { qty: line.quantity, price: formatPKR(line.unitPrice) })}
-                </span>
-                {line.outOfStock ? <span className="text-xs text-destructive">{t("cart.stock.outOfStock")}</span> : null}
+            <li
+              key={line.variantId}
+              className="flex items-start gap-3"
+              data-testid="checkout-line"
+              data-variant-id={line.variantId}
+            >
+              <ItemThumb image={line.image} className="w-16 shrink-0" sizes="64px" />
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5 text-sm">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="line-clamp-2 leading-snug font-medium text-foreground">
+                      {line.productName}
+                    </span>
+                    {line.variantLabel ? (
+                      <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                        {line.variantLabel}
+                      </span>
+                    ) : null}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    disabled={submitting}
+                    aria-label={`${t("cart.remove")} ${line.productName}`}
+                    data-testid="checkout-line-remove"
+                    className="-me-2 -mt-1.5 min-h-11 min-w-11 shrink-0 text-muted-foreground hover:bg-destructive-soft/60 hover:text-destructive lg:size-7 lg:min-h-0 lg:min-w-0"
+                    onClick={() => {
+                      removeCartItem(line.variantId);
+                      toast.success(t("cart.removed", { name: line.productName }));
+                    }}
+                  >
+                    <Trash2 aria-hidden className="size-3.5" />
+                  </Button>
+                </div>
+
+                <div className="flex flex-wrap items-baseline gap-1.5 text-xs tabular-nums">
+                  <span className={line.onSale ? "font-medium text-sale" : "text-muted-foreground"}>
+                    {formatPKR(line.unitPrice)}
+                  </span>
+                  {line.onSale ? (
+                    <s className="text-muted-foreground">{formatPKR(line.listPrice)}</s>
+                  ) : null}
+                </div>
+
+                {line.outOfStock ? (
+                  <span className="text-xs font-medium text-destructive">{t("cart.stock.outOfStock")}</span>
+                ) : line.atMaxStock || line.lowStock ? (
+                  <span className="text-xs font-medium text-warning">
+                    {t("cart.stock.onlyLeft", { count: line.availableStock })}
+                  </span>
+                ) : null}
+
+                <div className="flex items-center justify-between gap-2 pt-0.5">
+                  <div
+                    role="group"
+                    aria-label={t("cart.qty.label")}
+                    className="inline-flex items-center gap-0.5 rounded-lg bg-surface p-0.5"
+                  >
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={t("cart.qty.decrease")}
+                      data-testid="checkout-line-decrease"
+                      disabled={submitting || line.outOfStock || line.quantity <= 1}
+                      className="min-h-11 min-w-11 rounded-md hover:bg-surface-lowest lg:size-7 lg:min-h-0 lg:min-w-0"
+                      onClick={() =>
+                        setCartItemQuantity(line.variantId, line.quantity - 1, line.availableStock)
+                      }
+                    >
+                      <Minus aria-hidden className="size-3.5" />
+                    </Button>
+                    <span
+                      className="min-w-6 text-center text-xs font-semibold tabular-nums"
+                      data-testid="checkout-line-qty"
+                    >
+                      {line.quantity}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={t("cart.qty.increase")}
+                      data-testid="checkout-line-increase"
+                      disabled={
+                        submitting ||
+                        line.outOfStock ||
+                        line.atMaxStock ||
+                        line.quantity >= line.availableStock
+                      }
+                      className="min-h-11 min-w-11 rounded-md hover:bg-surface-lowest lg:size-7 lg:min-h-0 lg:min-w-0"
+                      onClick={() =>
+                        setCartItemQuantity(line.variantId, line.quantity + 1, line.availableStock)
+                      }
+                    >
+                      <Plus aria-hidden className="size-3.5" />
+                    </Button>
+                  </div>
+
+                  <span
+                    className="text-sm font-semibold tabular-nums"
+                    data-testid="checkout-line-total"
+                  >
+                    {formatPKR(line.lineTotal)}
+                  </span>
+                </div>
               </div>
-              <span className="text-sm font-medium tabular-nums">{formatPKR(line.lineTotal)}</span>
             </li>
           ))}
         </ul>

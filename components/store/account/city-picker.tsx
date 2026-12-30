@@ -47,7 +47,7 @@ export function CityPicker({
           aria-expanded={open}
           aria-invalid={invalid || undefined}
           disabled={disabled || !cities}
-          className="h-11 w-full justify-between font-normal aria-invalid:border-destructive lg:h-9"
+          className="h-11 w-full justify-between border-transparent bg-field font-normal transition-colors hover:bg-surface-mid aria-expanded:bg-surface-mid aria-invalid:border-destructive lg:h-9"
         >
           <span className={selected ? "truncate" : "truncate text-muted-foreground"}>
             {selected
