@@ -11,6 +11,7 @@ const bagTab = (page: Page) => tabBar(page).locator('button[aria-haspopup="dialo
 test('signed-out /account uses the split-screen auth view with no overflow', async ({ page, viewport }) => {
   await page.goto('/account');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Welcome back');
+  await expect(page.getByRole('link', { name: 'Back to store' })).toHaveAttribute('href', '/');
   await expect(page.getByRole('banner')).toHaveCount(0);
   await expect(tabBar(page)).toHaveCount(0);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

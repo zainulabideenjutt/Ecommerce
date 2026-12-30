@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import ArrowLeft from "lucide-react/icons/arrow-left";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Wordmark } from "@/components/brand/logo";
@@ -9,6 +11,7 @@ import { CustomerAuthView } from "@/components/store/account/customer-auth-view"
 import { CartSync } from "@/components/store/cart/cart-sync";
 import { CurrencyFormatSync } from "@/components/store/content/currency-format";
 import { ZipVisual } from "@/components/store/home/zip-visual";
+import { routes } from "@/components/store/links";
 import { StoreShell } from "@/components/store/store-shell";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { t } from "@/i18n";
@@ -81,9 +84,24 @@ export default async function AccountPage({
           {t("common.skipToContent")}
         </a>
         <div className="flex flex-col gap-4 p-6 md:p-10">
-          <div className="flex items-center justify-between">
-            <Wordmark name={config.store.name} className="text-3xl" />
-            <ThemeToggle />
+          <div className="flex items-center justify-between gap-2">
+            <Link
+              href={routes.home}
+              aria-label={config.store.name}
+              className="inline-flex min-h-11 items-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring lg:min-h-0"
+            >
+              <Wordmark name={config.store.name} className="text-2xl sm:text-3xl" />
+            </Link>
+            <div className="flex items-center gap-1 sm:gap-2">
+              <Link
+                href={routes.home}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:bg-surface hover:text-foreground lg:min-h-9"
+              >
+                <ArrowLeft aria-hidden className="size-4 shrink-0" />
+                <span>{t("auth.backToStore")}</span>
+              </Link>
+              <ThemeToggle />
+            </div>
           </div>
           <main id="account-auth-main" className="flex flex-1 items-center justify-center py-4">
             <div className="w-full max-w-sm">
