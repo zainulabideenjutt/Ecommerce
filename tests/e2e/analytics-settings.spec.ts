@@ -78,9 +78,14 @@ test("product page has share tags and the sitemap lists it (NFR-10)", async ({ p
   try {
     const p = await seedProduct(admin, testInfo.project.name);
     productId = p.id;
+    const homeHtml = await (await page.request.get("/")).text();
+    const homeHead = homeHtml.slice(0, homeHtml.indexOf("</head>"));
+    expect(homeHead).toMatch(/<meta\s+name="facebook-domain-verification"\s+content="56vzyuwi6h3hmchmdbxfwtzz76ecur"\s*\/?>/);
+
     // Share bots (WhatsApp, Facebook) get the tags in <head>; browsers get them streamed (vinext/Next.js).
     const html = await (await page.request.get(p.url, { headers: { "User-Agent": "facebookexternalhit/1.1" } })).text();
     const head = html.slice(0, html.indexOf("</head>"));
+    expect(head).toMatch(/<meta\s+name="facebook-domain-verification"\s+content="56vzyuwi6h3hmchmdbxfwtzz76ecur"\s*\/?>/);
     const tag = (prop: string) => head.match(new RegExp(`<meta property="${prop}" content="([^"]*)"`))?.[1];
     expect(tag("og:title")).toBe(p.name);
     expect(tag("og:description")).toBe("Fleece tracksuit for share preview checks.");
