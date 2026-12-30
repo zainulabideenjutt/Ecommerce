@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import ArrowRight from "lucide-react/icons/arrow-right";
 import Plus from "lucide-react/icons/plus";
 import ShoppingBag from "lucide-react/icons/shopping-bag";
 import X from "lucide-react/icons/x";
@@ -194,14 +193,14 @@ export function ProductCardQuickAdd({
             <div className="flex items-center gap-1.5">
               <Button
                 type="button"
+                variant="secondary"
                 size="sm"
                 data-testid="card-buy-now-btn"
                 aria-label={`${t("product.buyNow")} ${productName}`}
-                className="h-11 min-w-0 flex-1 rounded-lg bg-brand px-2 text-xs font-semibold text-brand-foreground shadow-xs hover:bg-brand/90 lg:h-8"
+                className="h-11 min-w-0 flex-1 rounded-lg border-foreground/12 bg-surface-high px-2 text-xs font-semibold text-foreground hover:bg-surface-highest lg:h-8"
                 onClick={() => void buyNow(quickAdd.variantId, quickAdd.stock)}
               >
                 <span className="truncate">{t("product.buyNow")}</span>
-                <ArrowRight aria-hidden className="hidden size-3.5 shrink-0 sm:inline-block" />
               </Button>
               {effectiveWhatsappUrl ? (
                 <Button

@@ -564,7 +564,7 @@ export function ProductQuickView({
                     disabled={outOfStock || !selectedVariant}
                     onClick={handleBuyNow}
                     data-testid="quick-view-buy-now"
-                    className="h-11 min-w-0 flex-1 rounded-lg bg-surface-mid hover:bg-surface-high lg:h-11"
+                    className="h-11 min-w-0 flex-1 rounded-lg border-foreground/12 bg-surface-high text-foreground hover:bg-surface-highest lg:h-11"
                   >
                     {t("product.buyNow")}
                   </Button>
