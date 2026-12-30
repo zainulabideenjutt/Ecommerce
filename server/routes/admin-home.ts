@@ -38,7 +38,21 @@ async function readSingleFile(c: Context): Promise<images.UploadFile> {
   const list = (Array.isArray(raw) ? raw : raw === undefined ? [] : [raw]).filter((v): v is File => typeof v !== "string");
   const file = list[0];
   if (!file) throw validationError({ file: ["Choose a photo to upload."] });
-  return { name: file.name || "banner", data: new Uint8Array(await file.arrayBuffer()) };
+  const variants: Record<number, Uint8Array> = {};
+  for (const [key, val] of Object.entries(body)) {
+    const m = /^variant_(\d+)$/.exec(key);
+    if (!m) continue;
+    const width = Number(m[1]);
+    const vFile = (Array.isArray(val) ? val[0] : val) as File | string | undefined;
+    if (vFile && typeof vFile !== "string" && Number.isInteger(width) && width > 0) {
+      variants[width] = new Uint8Array(await vFile.arrayBuffer());
+    }
+  }
+  return {
+    name: file.name || "banner",
+    data: new Uint8Array(await file.arrayBuffer()),
+    ...(Object.keys(variants).length > 0 ? { variants } : {}),
+  };
 }
 
 export const adminHomeRoutes = new Hono<AdminEnv>()

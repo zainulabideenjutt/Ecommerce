@@ -1,7 +1,6 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import Script from "next/script";
 import { useEffect } from "react";
 import { startAnalytics, trackRouteChange, type AnalyticsConfig } from "@/client/analytics";
 
@@ -9,6 +8,8 @@ import { startAnalytics, trackRouteChange, type AnalyticsConfig } from "@/client
 // when its ID is set in Settings → Store; IDs are validated (shared/analytics.ts) before saving.
 // Meta Pixel's base snippet is SSR-injected into <head> by RootLayout (with client fallback in
 // startAnalytics) so Meta's automated detector and browsers see fbq('init') before hydration.
+// Both external scripts (gtag/js and fbevents.js) are deferred until first user interaction or
+// post-load idle fallback in client/analytics.ts so they never block FCP/LCP/TBT.
 export function AnalyticsScripts({ config }: { config: AnalyticsConfig }) {
   const pathname = usePathname();
 
@@ -20,15 +21,5 @@ export function AnalyticsScripts({ config }: { config: AnalyticsConfig }) {
     trackRouteChange(pathname);
   }, [pathname]);
 
-  return (
-    <>
-      {config.ga4Id ? (
-        <Script
-          id="ga4"
-          strategy="afterInteractive"
-          src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(config.ga4Id)}`}
-        />
-      ) : null}
-    </>
-  );
+  return null;
 }

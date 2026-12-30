@@ -9,7 +9,7 @@ import Pause from "lucide-react/icons/pause";
 import Play from "lucide-react/icons/play";
 import { routes } from "@/components/store/links";
 import { Button } from "@/components/ui/button";
-import { t } from "@/i18n";
+import { t } from "@/i18n/store";
 import { cn } from "@/lib/utils";
 import type { StorefrontBanner } from "@/shared/storefront";
 
@@ -83,7 +83,7 @@ function BannerSlideContent({
         height={960}
         loading={priority ? "eager" : "lazy"}
         fetchPriority={priority ? "high" : undefined}
-        decoding={priority ? "sync" : "async"}
+        decoding="async"
         className="block h-full w-full object-cover"
       />
     </picture>

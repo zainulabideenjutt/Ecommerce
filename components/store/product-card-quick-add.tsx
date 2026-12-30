@@ -6,20 +6,23 @@ import ArrowRight from "lucide-react/icons/arrow-right";
 import Plus from "lucide-react/icons/plus";
 import ShoppingBag from "lucide-react/icons/shopping-bag";
 import X from "lucide-react/icons/x";
-import { toast } from "sonner";
 import { trackWhatsAppContact } from "@/client/analytics";
 import { openCartDrawer } from "@/client/cart-drawer";
-import { addCartItem } from "@/client/cart-store";
-import { ProductQuickView } from "@/components/store/product-quick-view";
+import { addCartItemLazy } from "@/client/cart-facade";
+import { showToast } from "@/client/toast";
 import { useStoreWhatsApp } from "@/components/store/whatsapp-context";
 import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
 import { Button } from "@/components/ui/button";
-import { t } from "@/i18n";
+import { t } from "@/i18n/store";
 import { cn } from "@/lib/utils";
 import type { AnalyticsItem } from "@/shared/analytics";
 import { formatPKR } from "@/shared/money";
 import type { StorefrontQuickAdd } from "@/shared/storefront";
 import { buildWhatsAppChatUrl, formatWhatsAppProductMessage } from "@/shared/whatsapp";
+
+const LazyProductQuickView = React.lazy(() =>
+  import("@/components/store/product-quick-view").then((m) => ({ default: m.ProductQuickView })),
+);
 
 // Spec v2 quick add. Mouse/trackpad (pointer: fine): a frosted action dock slides up while the
 // card is hovered. Touch and keyboard: the "+" button toggles the same dock; tapping outside
@@ -76,19 +79,19 @@ export function ProductCardQuickAdd({
     };
   }, [open]);
 
-  const add = (variantId: number, stock: number) => {
+  const add = async (variantId: number, stock: number) => {
     const label = quickAdd.kind === "options" ? quickAdd.options.find((o) => o.variantId === variantId)?.label : undefined;
-    const result = addCartItem(variantId, 1, stock, track ? { ...track, variant: label } : undefined);
+    const result = await addCartItemLazy(variantId, 1, stock, track ? { ...track, variant: label } : undefined);
     setOpen(false);
     if (result.addedQuantity === 0) {
-      toast.info(t("cart.toast.maxInBag", { count: stock }));
+      showToast.info(t("cart.toast.maxInBag", { count: stock }));
       return;
     }
     openCartDrawer({ highlightVariantId: variantId });
   };
 
-  const buyNow = (variantId: number, stock: number) => {
-    addCartItem(variantId, 1, stock, track);
+  const buyNow = async (variantId: number, stock: number) => {
+    await addCartItemLazy(variantId, 1, stock, track);
     setOpen(false);
     router.push("/checkout");
   };
@@ -169,7 +172,7 @@ export function ProductCardQuickAdd({
                     "h-11 min-w-11 flex-1 rounded-lg bg-surface px-2 text-xs font-medium transition-colors hover:bg-primary hover:text-primary-foreground lg:h-8 lg:min-w-9",
                     soldOut && "line-through opacity-50",
                   )}
-                  onClick={() => add(o.variantId, o.stock)}
+                  onClick={() => void add(o.variantId, o.stock)}
                 >
                   {o.label}
                 </Button>
@@ -183,7 +186,7 @@ export function ProductCardQuickAdd({
               size="sm"
               className="h-11 w-full rounded-lg px-2 text-xs font-semibold shadow-xs lg:h-8"
               aria-label={t("card.quickAdd.addSingle", { name: productName })}
-              onClick={() => add(quickAdd.variantId, quickAdd.stock)}
+              onClick={() => void add(quickAdd.variantId, quickAdd.stock)}
             >
               <ShoppingBag aria-hidden className="size-3.5 shrink-0" />
               <span className="truncate">{t("card.quickAdd.addToBag")}</span>
@@ -195,7 +198,7 @@ export function ProductCardQuickAdd({
                 data-testid="card-buy-now-btn"
                 aria-label={`${t("product.buyNow")} ${productName}`}
                 className="h-11 min-w-0 flex-1 rounded-lg bg-brand px-2 text-xs font-semibold text-brand-foreground shadow-xs hover:bg-brand/90 lg:h-8"
-                onClick={() => buyNow(quickAdd.variantId, quickAdd.stock)}
+                onClick={() => void buyNow(quickAdd.variantId, quickAdd.stock)}
               >
                 <span className="truncate">{t("product.buyNow")}</span>
                 <ArrowRight aria-hidden className="hidden size-3.5 shrink-0 sm:inline-block" />
@@ -252,7 +255,9 @@ export function ProductCardQuickAdd({
       </div>
 
       {quickViewMounted ? (
-        <ProductQuickView slug={slug} open={quickViewOpen} onOpenChange={setQuickViewOpen} />
+        <React.Suspense fallback={null}>
+          <LazyProductQuickView slug={slug} open={quickViewOpen} onOpenChange={setQuickViewOpen} />
+        </React.Suspense>
       ) : null}
     </div>
   );

@@ -1,22 +1,18 @@
 import type { Metadata, Viewport } from "next";
-import { headers } from "next/headers";
+import { DeferredToaster } from "@/components/deferred-toaster";
 import { QueryProvider } from "@/components/query-provider";
-import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "@/components/theme-provider";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import { getUserFromHeaders } from "@/server/auth/middleware";
 import { isStaffRole } from "@/server/auth/permissions";
 import { REQUEST_PATH_HEADER } from "@/server/auth/request-path";
-import { getDb } from "@/server/db/client";
+import { getCachedRequestHeaders, getCachedStoreSettings, getCachedUser } from "@/server/services/request-cache";
 import { siteUrl } from "@/server/services/seo";
-import { getSettings } from "@/server/services/settings";
 import { buildMetaPixelHeadScript } from "@/shared/analytics";
 import "./globals.css";
 
 // NFR-10: the store name and tagline come from Settings; metadataBase makes every
 // canonical, og:url and og:image absolute (APP_URL).
 export function generateMetadata(): Metadata {
-  const s = getSettings(getDb(), ["store.name", "store.tagline"]);
+  const s = getCachedStoreSettings();
   return {
     metadataBase: new URL(`${siteUrl()}/`),
     title: { default: s["store.name"], template: `%s | ${s["store.name"]}` },
@@ -40,14 +36,14 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // on non-admin, non-staff pages so Meta's automated pixel detector and browsers see it immediately.
   let metaPixelId: string | null = null;
   let metaPixelScript: string | null = null;
-  const reqHeaders = await headers().catch(() => null);
+  const reqHeaders = await getCachedRequestHeaders();
   const reqPath = reqHeaders?.get(REQUEST_PATH_HEADER) ?? "";
   const isAdminRoute = reqPath === "/admin" || reqPath.startsWith("/admin/");
   if (!isAdminRoute) {
-    const configuredId = getSettings(getDb(), ["analytics.meta_pixel_id"])["analytics.meta_pixel_id"];
+    const configuredId = getCachedStoreSettings()["analytics.meta_pixel_id"];
     const script = buildMetaPixelHeadScript(configuredId);
     if (configuredId && script) {
-      const user = reqHeaders ? await getUserFromHeaders(reqHeaders).catch(() => null) : null;
+      const user = await getCachedUser();
       if (!isStaffRole(user?.role)) {
         metaPixelId = configuredId;
         metaPixelScript = script;
@@ -77,9 +73,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         ) : null}
         <QueryProvider>
           <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-            <TooltipProvider>{children}</TooltipProvider>
+            {children}
             {/* Toasts sit above the phone tab bar / product buy bar (see globals.css). */}
-            <Toaster
+            <DeferredToaster
               position="bottom-right"
               closeButton
               offset={{ bottom: "calc(var(--bottom-bar-height, 0px) + 24px)" }}

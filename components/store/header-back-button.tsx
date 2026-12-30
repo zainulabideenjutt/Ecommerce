@@ -3,7 +3,7 @@
 import ArrowLeft from "lucide-react/icons/arrow-left";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { t } from "@/i18n";
+import { t } from "@/i18n/store";
 import { cn } from "@/lib/utils";
 
 // App-style back arrow for the phone header on product pages. Goes back in history when the

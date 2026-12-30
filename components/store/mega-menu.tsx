@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import ArrowRight from "lucide-react/icons/arrow-right";
 import ArrowUpRight from "lucide-react/icons/arrow-up-right";
 import Tag from "lucide-react/icons/tag";
-import { t } from "@/i18n";
+import { t } from "@/i18n/store";
 import { cn } from "@/lib/utils";
 import type { StorefrontCategory } from "@/shared/storefront";
 import { routes } from "./links";

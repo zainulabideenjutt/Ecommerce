@@ -1,7 +1,7 @@
 "use client";
 
 import { trackWhatsAppContact } from "@/client/analytics";
-import { t } from "@/i18n";
+import { t } from "@/i18n/store";
 import { buildWhatsAppChatUrl, DEFAULT_WHATSAPP_GREETING } from "@/shared/whatsapp";
 import { WhatsAppIcon } from "./whatsapp-icon";
 

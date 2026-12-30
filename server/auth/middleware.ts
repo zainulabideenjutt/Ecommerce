@@ -43,7 +43,13 @@ function toStaffUser(user: { id: string; name: string; email: string; role: Staf
 
 const unauthenticated = () => new AppError(401, "UNAUTHENTICATED", "Please sign in to continue.");
 
+function hasSessionCookie(headers: Headers): boolean {
+  const cookie = headers.get("cookie");
+  return Boolean(cookie && /(?:^|;\s*)(?:__Secure-)?better-auth\./.test(cookie));
+}
+
 export async function getUserFromHeaders(headers: Headers): Promise<AuthenticatedUser | null> {
+  if (!hasSessionCookie(headers)) return null;
   const session = await getAuth().api.getSession({ headers });
   const u = session?.user;
   if (!u || u.banned) return null;
@@ -59,6 +65,7 @@ export async function getUserFromHeaders(headers: Headers): Promise<Authenticate
 }
 
 export async function getStaffFromHeaders(headers: Headers): Promise<StaffUser | null> {
+  if (!hasSessionCookie(headers)) return null;
   const session = await getAuth().api.getSession({ headers });
   const user = session?.user;
   if (!user || user.banned || !isStaffRole(user.role)) return null;

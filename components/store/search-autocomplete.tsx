@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Skeleton } from "@/components/ui/skeleton";
-import { t } from "@/i18n";
+import { t } from "@/i18n/store";
 import { cn } from "@/lib/utils";
 import { formatPKR } from "@/shared/money";
 import type { SearchSuggestionItem, StorefrontSuggestResult } from "@/shared/storefront";

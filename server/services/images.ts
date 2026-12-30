@@ -26,6 +26,8 @@ import { getSetting, setSettings } from "./settings";
 export interface UploadFile {
   name: string;
   data: Uint8Array;
+  /** Optional browser-generated WebP bytes keyed by target srcset width. */
+  variants?: Record<number, Uint8Array>;
 }
 
 export interface ImageDeps {
@@ -38,10 +40,46 @@ interface Meta {
 }
 
 export type ImageJobPayload =
-  | { target: "product"; id: number }
+  | { target: "product"; id: number; variantWidths?: number[] }
   | { target: "returnPhoto"; id: number; originalKey: string; storageKey: string }
   | { target: "reviewPhoto"; id: number; originalKey: string; storageKey: string }
-  | { target: "category" | "brand" | "banner" | "bannerMobile" | "logo" | "sizeGuide"; id: number; originalKey: string; storageKey: string };
+  | {
+      target: "category" | "brand" | "banner" | "bannerMobile" | "logo" | "sizeGuide";
+      id: number;
+      originalKey: string;
+      storageKey: string;
+      variantWidths?: number[];
+    };
+
+function variantTempKey(originalKey: string, width: number): string {
+  return `${originalKey}.w${width}.webp`;
+}
+
+async function storeVariants(storage: Storage, originalKey: string, variants?: Record<number, Uint8Array>): Promise<number[]> {
+  if (!variants) return [];
+  const saved: number[] = [];
+  for (const [rawWidth, bytes] of Object.entries(variants)) {
+    const width = Number(rawWidth);
+    if (!Number.isInteger(width) || width <= 0 || bytes.byteLength > UPLOAD_MAX_BYTES) continue;
+    if (!detectImageType(bytes)) continue;
+    await storage.put(variantTempKey(originalKey, width), bytes);
+    saved.push(width);
+  }
+  return saved;
+}
+
+async function loadVariants(storage: Storage, originalKey: string, widths?: number[]): Promise<{ map: Map<number, Uint8Array>; tempKeys: string[] }> {
+  const map = new Map<number, Uint8Array>();
+  const tempKeys: string[] = [];
+  if (!widths || widths.length === 0) return { map, tempKeys };
+  for (const width of widths) {
+    const key = variantTempKey(originalKey, width);
+    tempKeys.push(key);
+    const data = await storage.get(key);
+    if (data) map.set(width, data);
+  }
+  return { map, tempKeys };
+}
 
 export { detectImageType };
 type Ext = ImageExt;
@@ -119,7 +157,8 @@ export async function addProductImages(
       const name = newName();
       const originalKey = `originals/products/${productId}/${name}.${exts[i]}`;
       await storage.put(originalKey, file.data);
-      return { originalKey, storageKey: `products/${productId}/${name}` };
+      const variantWidths = await storeVariants(storage, originalKey, file.variants);
+      return { originalKey, storageKey: `products/${productId}/${name}`, variantWidths };
     }),
   );
 
@@ -129,7 +168,7 @@ export async function addProductImages(
     const rows = stored.map((s, i) =>
       tx
         .insert(productImages)
-        .values({ productId, ...s, status: "processing", sortOrder: last + 1 + i, createdAt: now, updatedAt: now })
+        .values({ productId, originalKey: s.originalKey, storageKey: s.storageKey, status: "processing", sortOrder: last + 1 + i, createdAt: now, updatedAt: now })
         .returning({ id: productImages.id })
         .get(),
     );
@@ -140,10 +179,16 @@ export async function addProductImages(
       meta: { name: product.name, count: rows.length },
       ipAddress: meta.ipAddress,
     });
-    return rows.map((r) => r.id);
+    return rows.map((r, i) => ({ id: r.id, variantWidths: stored[i]!.variantWidths }));
   });
 
-  for (const id of ids) await queue.enqueue<ImageJobPayload>("image.process", { target: "product", id });
+  for (const item of ids) {
+    await queue.enqueue<ImageJobPayload>("image.process", {
+      target: "product",
+      id: item.id,
+      ...(item.variantWidths.length > 0 ? { variantWidths: item.variantWidths } : {}),
+    });
+  }
   drainSoon();
   return listProductImages(db, productId);
 }
@@ -231,7 +276,14 @@ async function storeSingle(target: SingleTarget, id: number, file: UploadFile, d
   const folder = SINGLE_FOLDER[target];
   const originalKey = `originals/${folder}/${id}/${name}.${ext}`;
   await storage.put(originalKey, file.data);
-  await queue.enqueue<ImageJobPayload>("image.process", { target, id, originalKey, storageKey: `${folder}/${id}/${name}` });
+  const variantWidths = await storeVariants(storage, originalKey, file.variants);
+  await queue.enqueue<ImageJobPayload>("image.process", {
+    target,
+    id,
+    originalKey,
+    storageKey: `${folder}/${id}/${name}`,
+    ...(variantWidths.length > 0 ? { variantWidths } : {}),
+  });
   drainSoon();
 }
 
@@ -363,7 +415,13 @@ export async function deleteBannerImageFiles(
 class BadImageError extends Error {}
 
 /** Writes `${storageKey}-${w}.webp` for each width using pre-converted/validated image bytes (no sharp). */
-export async function renderWebp(storage: Storage, input: Uint8Array, storageKey: string, widths: readonly number[]) {
+export async function renderWebp(
+  storage: Storage,
+  input: Uint8Array,
+  storageKey: string,
+  widths: readonly number[],
+  preSized?: Map<number, Uint8Array>,
+) {
   const ext = detectImageType(input);
   if (!ext) {
     throw new BadImageError("Unsupported or unreadable image bytes.");
@@ -372,7 +430,16 @@ export async function renderWebp(storage: Storage, input: Uint8Array, storageKey
   const sanitized = stripImageMetadata(input);
   const contentType = imageContentType(ext);
   await Promise.all(
-    widths.map((width) => storage.put(`${storageKey}-${width}.webp`, sanitized, { contentType })),
+    widths.map((width) => {
+      const candidate = preSized?.get(width);
+      const candidateExt = candidate ? detectImageType(candidate) : null;
+      if (candidate && candidateExt) {
+        return storage.put(`${storageKey}-${width}.webp`, stripImageMetadata(candidate), {
+          contentType: imageContentType(candidateExt),
+        });
+      }
+      return storage.put(`${storageKey}-${width}.webp`, sanitized, { contentType });
+    }),
   );
   return dims;
 }
@@ -387,19 +454,27 @@ export async function processImageJob(db: DB, payload: ImageJobPayload, deps: Im
     const img = db.select().from(productImages).where(eq(productImages.id, payload.id)).get();
     if (!img) return;
     const input = await storage.get(img.originalKey);
+    const { map: preSized, tempKeys } = await loadVariants(storage, img.originalKey, payload.variantWidths);
     const setStatus = (values: Partial<typeof productImages.$inferInsert>) =>
       db.update(productImages).set({ ...values, updatedAt: Date.now() }).where(eq(productImages.id, img.id)).run();
-    if (!input) return void setStatus({ status: "failed" });
+    if (!input) {
+      await removeFiles(storage, tempKeys);
+      return void setStatus({ status: "failed" });
+    }
     try {
-      const size = await renderWebp(storage, input, img.storageKey, IMAGE_SIZES.product);
+      const size = await renderWebp(storage, input, img.storageKey, IMAGE_SIZES.product, preSized);
       // The photo may have been deleted while it was being processed.
       if (!db.select({ id: productImages.id }).from(productImages).where(eq(productImages.id, img.id)).get()) {
-        await removeFiles(storage, sizeKeys("product", img.storageKey));
+        await removeFiles(storage, [...sizeKeys("product", img.storageKey), ...tempKeys]);
         return;
       }
       setStatus({ status: "ready", ...size });
+      await removeFiles(storage, tempKeys);
     } catch (error) {
-      if (error instanceof BadImageError) return void setStatus({ status: "failed" });
+      if (error instanceof BadImageError) {
+        await removeFiles(storage, tempKeys);
+        return void setStatus({ status: "failed" });
+      }
       throw error;
     }
     return;
@@ -482,11 +557,12 @@ export async function processImageJob(db: DB, payload: ImageJobPayload, deps: Im
             : { table: banners, column: "mobileImageKey" as const };
   const input = await storage.get(payload.originalKey);
   if (!input) return;
+  const { map: preSized, tempKeys } = await loadVariants(storage, payload.originalKey, payload.variantWidths);
   try {
-    await renderWebp(storage, input, payload.storageKey, IMAGE_SIZES[payload.target]);
+    await renderWebp(storage, input, payload.storageKey, IMAGE_SIZES[payload.target], preSized);
   } catch (error) {
     if (error instanceof BadImageError) {
-      await storage.delete(payload.originalKey);
+      await removeFiles(storage, [payload.originalKey, ...tempKeys]);
       return;
     }
     throw error;
@@ -495,7 +571,7 @@ export async function processImageJob(db: DB, payload: ImageJobPayload, deps: Im
     | Record<string, unknown>
     | undefined;
   if (!row) {
-    await removeFiles(storage, [payload.originalKey, ...sizeKeys(payload.target, payload.storageKey)]);
+    await removeFiles(storage, [payload.originalKey, ...tempKeys, ...sizeKeys(payload.target, payload.storageKey)]);
     return;
   }
   const previous = row[targetSpec.column] as string | null;
@@ -505,6 +581,7 @@ export async function processImageJob(db: DB, payload: ImageJobPayload, deps: Im
     .run();
   await removeFiles(storage, [
     payload.originalKey,
+    ...tempKeys,
     ...(previous && previous !== payload.storageKey ? sizeKeys(payload.target, previous) : []),
   ]);
 }

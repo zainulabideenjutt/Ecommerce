@@ -23,6 +23,63 @@ import { R2Storage, type R2BucketLike } from "@/server/storage/r2";
 
 const BOOT_VERSION = "20261215-prod-v4-push";
 const PUBLIC_CACHE_PATHS = new Set(["/api/store/config", "/api/store/cities"]);
+const PRIVATE_HTML_PREFIXES = [
+  "/api",
+  "/admin",
+  "/account",
+  "/checkout",
+  "/cart",
+  "/orders",
+  "/order-received",
+  "/search",
+  "/_next",
+  "/uploads",
+  "/dev",
+  "/sw.js",
+  "/manifest.webmanifest",
+  "/robots.txt",
+  "/sitemap.xml",
+  "/favicon.ico",
+  "/apple-touch-icon.png",
+  "/opengraph-image.png",
+] as const;
+
+const TRACKING_QUERY_PARAMS = ["fbclid", "gclid", "mc_cid", "mc_eid"] as const;
+
+function hasAuthCookie(request: Request): boolean {
+  const cookie = request.headers.get("cookie");
+  return Boolean(cookie && /(?:^|;\s*)(?:__Secure-)?better-auth\./.test(cookie));
+}
+
+function isPublicStorefrontHtml(request: Request, url: URL): boolean {
+  if (request.method !== "GET") return false;
+  if (request.headers.has("authorization") || request.headers.has("rsc") || hasAuthCookie(request)) return false;
+  if (url.searchParams.has("_rsc")) return false;
+  const p = url.pathname;
+  return !PRIVATE_HTML_PREFIXES.some((prefix) => p === prefix || p.startsWith(`${prefix}/`));
+}
+
+function normalizeHtmlCacheKey(url: URL): Request {
+  const clean = new URL(url.toString());
+  const toDelete: string[] = [];
+  for (const key of clean.searchParams.keys()) {
+    if (key.startsWith("utm_") || TRACKING_QUERY_PARAMS.includes(key as (typeof TRACKING_QUERY_PARAMS)[number])) {
+      toDelete.push(key);
+    }
+  }
+  for (const key of toDelete) clean.searchParams.delete(key);
+  return new Request(clean.toString(), { method: "GET" });
+}
+
+function withBrowserCacheControl(response: Response, value: string): Response {
+  const headers = new Headers(response.headers);
+  headers.set("Cache-Control", value);
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
 
 interface WorkerEnv {
   ASSETS: {
@@ -260,6 +317,45 @@ export default {
         }
       } catch (err) {
         console.warn("[Worker:cache]", err);
+      }
+    }
+
+    const isPublicHtml = isPublicStorefrontHtml(request, url);
+    if (isPublicHtml) {
+      try {
+        const cache = (caches as unknown as { default?: Cache }).default;
+        const cacheKey = normalizeHtmlCacheKey(url);
+        if (cache) {
+          const hit = await cache.match(cacheKey);
+          if (hit) {
+            return withBrowserCacheControl(hit, "public, max-age=0, must-revalidate");
+          }
+        }
+        const stub = env.STORE.get(env.STORE.idFromName("main"), { locationHint: "apac" });
+        const res = await stub.fetch(request);
+        const contentType = res.headers.get("content-type") ?? "";
+        if (res.status === 200 && contentType.includes("text/html") && !res.headers.has("set-cookie")) {
+          if (cache) {
+            const edgeHeaders = new Headers(res.headers);
+            edgeHeaders.set("Cache-Control", "public, max-age=0, s-maxage=30, stale-while-revalidate=120");
+            edgeHeaders.set("Vary", "Accept-Encoding");
+            ctx.waitUntil(
+              cache.put(
+                cacheKey,
+                new Response(res.clone().body, {
+                  status: res.status,
+                  statusText: res.statusText,
+                  headers: edgeHeaders,
+                }),
+              ),
+            );
+          }
+          // Strip no-store so browsers allow back/forward cache (bf-cache) even on uncached hits.
+          return withBrowserCacheControl(res, "public, max-age=0, must-revalidate");
+        }
+        return res;
+      } catch (err) {
+        console.warn("[Worker:html-cache]", err);
       }
     }
 

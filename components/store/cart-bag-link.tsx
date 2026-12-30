@@ -2,12 +2,14 @@
 
 import ShoppingBag from "lucide-react/icons/shopping-bag";
 import { openCartDrawer } from "@/client/cart-drawer";
-import { useCartCount } from "@/client/cart-store";
+import { useCartBadgeCount } from "@/client/cart-facade";
+import { useStoreSession } from "@/components/store/store-session-context";
 import { Button } from "@/components/ui/button";
-import { t } from "@/i18n";
+import { t } from "@/i18n/store";
 
 export function CartBagLink() {
-  const { count } = useCartCount();
+  const { userId } = useStoreSession();
+  const { count } = useCartBadgeCount(userId);
   const bagLabel =
     count === 0
       ? t("header.bagEmpty")

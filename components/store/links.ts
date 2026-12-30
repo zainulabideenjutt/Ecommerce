@@ -1,4 +1,4 @@
-import type { MessageKey } from "@/i18n";
+import type { StoreMessageKey } from "@/i18n/store";
 
 // Storefront routes used by the shell. Pages are built in later phases (see docs/PHASES.md).
 export const routes = {
@@ -20,7 +20,7 @@ export const routes = {
   page: (slug: string) => `/pages/${slug}`,
 } as const;
 
-export const helpLinks: ReadonlyArray<{ href: string; labelKey: MessageKey }> = [
+export const helpLinks: ReadonlyArray<{ href: string; labelKey: StoreMessageKey }> = [
   { href: routes.recentOrders, labelKey: "orders.ui.navMyOrders" },
   { href: routes.trackOrder, labelKey: "nav.trackYourOrder" },
   { href: routes.page("shipping-policy"), labelKey: "nav.shippingPolicy" },
@@ -29,7 +29,7 @@ export const helpLinks: ReadonlyArray<{ href: string; labelKey: MessageKey }> = 
   { href: routes.contact, labelKey: "nav.contactUs" },
 ];
 
-export const companyLinks: ReadonlyArray<{ href: string; labelKey: MessageKey }> = [
+export const companyLinks: ReadonlyArray<{ href: string; labelKey: StoreMessageKey }> = [
   { href: routes.page("about-us"), labelKey: "nav.aboutUs" },
   { href: routes.page("privacy-policy"), labelKey: "nav.privacyPolicy" },
   { href: routes.page("terms-and-conditions"), labelKey: "nav.termsConditions" },

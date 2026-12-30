@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import Heart from "lucide-react/icons/heart";
-import { useWishlistCount } from "@/client/wishlist-store";
+import { useStoreWishlistCount } from "@/components/store/wishlist-provider";
 import { Button } from "@/components/ui/button";
-import { t } from "@/i18n";
+import { t } from "@/i18n/store";
 import { routes } from "./links";
 
 export function WishlistBadgeLink() {
-  const { count } = useWishlistCount();
+  const { count } = useStoreWishlistCount();
   const wishlistLabel =
     count === 0
       ? t("header.wishlistEmpty")
@@ -18,7 +18,7 @@ export function WishlistBadgeLink() {
 
   return (
     <Button variant="ghost" size="icon" asChild className="relative text-muted-foreground lg:size-11">
-      <Link href={routes.wishlist} aria-label={wishlistLabel} data-testid="header-wishlist-link">
+      <Link href={routes.wishlist} prefetch={false} aria-label={wishlistLabel} data-testid="header-wishlist-link">
         <Heart aria-hidden className="size-5" />
         {count > 0 ? (
           <span

@@ -1,47 +1,59 @@
 "use client";
 
-import Check from "lucide-react/icons/check";
-import Monitor from "lucide-react/icons/monitor";
+import * as React from "react";
 import Moon from "lucide-react/icons/moon";
 import Sun from "lucide-react/icons/sun";
-import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { t, type MessageKey } from "@/i18n";
+import { t } from "@/i18n/store";
 import { cn } from "@/lib/utils";
 
-const options: ReadonlyArray<{ value: string; labelKey: MessageKey; icon: typeof Sun }> = [
-  { value: "light", labelKey: "theme.light", icon: Sun },
-  { value: "dark", labelKey: "theme.dark", icon: Moon },
-  { value: "system", labelKey: "theme.system", icon: Monitor },
-];
+const LazyThemeToggleMenu = React.lazy(() =>
+  import("./theme-toggle-menu").then((m) => ({ default: m.ThemeToggleMenu })),
+);
 
-// Light / dark / system switch (shadcn "mode toggle"). The icon swaps with the `dark` class, so it
-// is right on the first paint without waiting for hydration.
+// Light / dark / system switch (shadcn "mode toggle"). Defers Radix DropdownMenu until the visitor
+// interacts so the storefront shell stays lean on first load.
 export function ThemeToggle({ className }: { className?: string }) {
-  const { theme, setTheme } = useTheme();
+  const [mounted, setMounted] = React.useState(false);
+  const [open, setOpen] = React.useState(false);
+
+  const preload = () => {
+    void import("./theme-toggle-menu");
+  };
+
+  if (!mounted) {
+    return (
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        aria-label={t("theme.change")}
+        aria-haspopup="menu"
+        aria-expanded={false}
+        onPointerEnter={preload}
+        onFocus={preload}
+        onClick={() => {
+          setMounted(true);
+          setOpen(true);
+        }}
+        className={cn("relative", className)}
+      >
+        <Moon aria-hidden className="size-5 scale-100 rotate-0 transition-transform dark:scale-0 dark:-rotate-90" />
+        <Sun aria-hidden className="absolute size-5 scale-0 rotate-90 transition-transform dark:scale-100 dark:rotate-0" />
+      </Button>
+    );
+  }
+
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={t("theme.change")} className={cn("relative", className)}>
+    <React.Suspense
+      fallback={
+        <Button type="button" variant="ghost" size="icon" aria-label={t("theme.change")} className={cn("relative", className)}>
           <Moon aria-hidden className="size-5 scale-100 rotate-0 transition-transform dark:scale-0 dark:-rotate-90" />
           <Sun aria-hidden className="absolute size-5 scale-0 rotate-90 transition-transform dark:scale-100 dark:rotate-0" />
         </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-36">
-        {options.map((o) => (
-          <DropdownMenuItem key={o.value} onSelect={() => setTheme(o.value)}>
-            <o.icon aria-hidden />
-            {t(o.labelKey)}
-            <Check aria-hidden className={cn("ml-auto", theme === o.value ? "opacity-100" : "opacity-0")} />
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      }
+    >
+      <LazyThemeToggleMenu className={className} open={open} onOpenChange={setOpen} />
+    </React.Suspense>
   );
 }

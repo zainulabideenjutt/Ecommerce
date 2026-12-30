@@ -40,15 +40,22 @@ export function buildMetaPixelHeadScript(pixelId: string | null | undefined): st
   const id = pixelId?.trim();
   if (!id || !META_PIXEL_ID_PATTERN.test(id)) return null;
   return (
-    "!function(f,b,e,v,n,t,s)" +
+    "!function(f,b,e,v,n)" +
     "{if(f.fbq)return;n=f.fbq=function(){n.callMethod?" +
     "n.callMethod.apply(n,arguments):n.queue.push(arguments)};" +
     "if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';" +
-    "n.disablePushState=!0;" +
-    "n.queue=[];t=b.createElement(e);t.async=!0;" +
-    "t.src=v;s=b.getElementsByTagName(e)[0];" +
-    "s.parentNode.insertBefore(t,s)}(window,document,'script'," +
-    "'https://connect.facebook.net/en_US/fbevents.js');" +
+    "n.disablePushState=!0;n.queue=[];" +
+    "var d=0,t,ev=['pointerdown','touchstart','keydown','scroll','mousemove'];" +
+    "function go(){if(d)return;d=1;if(t)clearTimeout(t);" +
+    "ev.forEach(function(k){f.removeEventListener(k,go)});" +
+    "if(b.querySelector('script[src*=\"connect.facebook.net/en_US/fbevents.js\"]'))return;" +
+    "var sc=b.createElement(e),s=b.getElementsByTagName(e)[0];sc.async=!0;sc.src=v;" +
+    "if(s&&s.parentNode)s.parentNode.insertBefore(sc,s);else b.head&&b.head.appendChild(sc)}" +
+    "f.__zwLoadFb=go;" +
+    "ev.forEach(function(k){f.addEventListener(k,go,{passive:!0,once:!0})});" +
+    "function arm(){if(!d)t=setTimeout(go,4500)}" +
+    "if(b.readyState==='complete')arm();else f.addEventListener('load',arm,{once:!0})" +
+    "}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');" +
     "var __zwPvId='pv_'+(typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,10));" +
     `fbq('init','${id}');fbq('track','PageView',{},{eventID:__zwPvId});window.__zwMetaPixelId='${id}';window.__zwMetaPageViewId=__zwPvId;`
   );

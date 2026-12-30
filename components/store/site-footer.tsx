@@ -32,7 +32,7 @@ function LinkList({ links }: { links: ReadonlyArray<{ href: string; label: strin
           {link.href === routes.recentOrders ? (
             <MyOrdersLink className={linkClass}>{link.label}</MyOrdersLink>
           ) : (
-            <Link href={link.href} className={linkClass}>
+            <Link href={link.href} prefetch={false} className={linkClass}>
               {link.label}
             </Link>
           )}

@@ -12,6 +12,7 @@ import {
   trackWhatsAppContact,
 } from "@/client/analytics";
 import { buildMetaPixelHeadScript } from "@/shared/analytics";
+import nextConfig from "../../next.config";
 import type { OrderDetail } from "@/shared/orders";
 
 // NFR-11: GA4 + Meta Pixel events; the purchase event fires once per order.
@@ -295,5 +296,34 @@ describe("analytics events", () => {
     w.location = { href: "https://totbay.com/shop", search: "", protocol: "https:", pathname: "/shop" };
     startAnalytics({ ga4Id: null, metaPixelId: "2016769503067160" });
     expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it("allows Cloudflare Web Analytics and Meta Pixel cloud collectors in production CSP", async () => {
+    const prevNodeEnv = process.env.NODE_ENV;
+    (process.env as Record<string, string | undefined>).NODE_ENV = "production";
+    try {
+      const rules = await nextConfig.headers!();
+      const csp = rules
+        .flatMap((r) => r.headers)
+        .find((h) => h.key === "Content-Security-Policy")?.value;
+      expect(csp).toBeTruthy();
+
+      const directives = new Map(
+        csp!.split(";").map((part) => {
+          const [name, ...values] = part.trim().split(/\s+/);
+          return [name, values];
+        }),
+      );
+      const scriptSrc = directives.get("script-src") ?? [];
+      const connectSrc = directives.get("connect-src") ?? [];
+
+      expect(scriptSrc).toContain("https://static.cloudflareinsights.com");
+      expect(scriptSrc.some((v) => v.includes("a.run.app") || v.includes("on.aws"))).toBe(false);
+      expect(connectSrc).toContain("https://cloudflareinsights.com");
+      expect(connectSrc).toContain("https://*.a.run.app");
+      expect(connectSrc).toContain("https://*.on.aws");
+    } finally {
+      (process.env as Record<string, string | undefined>).NODE_ENV = prevNodeEnv;
+    }
   });
 });

@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { adminFetch } from "@/client/admin-api";
-import { prepareUploadImage } from "@/client/image-webp";
+import { prepareUploadImage, prepareUploadImageVariants } from "@/client/image-webp";
 import { DraftImagePicker, SingleImagePicker } from "@/components/admin/catalog/image-picker";
 import { schemaValidator, useFormErrors } from "@/components/admin/catalog/use-form-errors";
 import { ConfirmDialog } from "@/components/admin/confirm-dialog";
@@ -20,7 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { t } from "@/i18n";
 import type { AdminBannerRow } from "@/server/services/home";
-import { imageUrl } from "@/shared/images";
+import { IMAGE_SIZES, imageUrl } from "@/shared/images";
 import { bannerInputSchema, type BannerImageSlot } from "@/shared/storefront";
 
 export function DeleteBannerButton({ id, title }: { id: number; title: string }) {
@@ -72,7 +72,12 @@ export function BannerForm({ banner }: { banner?: AdminBannerRow }) {
 
   async function uploadSlot(bannerId: number, slot: BannerImageSlot, file: File) {
     const fd = new FormData();
-    fd.append("file", await prepareUploadImage(file, { maxWidth: slot === "mobile" ? 768 : 1920 }));
+    const widths = slot === "mobile" ? IMAGE_SIZES.bannerMobile : IMAGE_SIZES.banner;
+    const maxWidth = slot === "mobile" ? 768 : 1280;
+    const variants = await prepareUploadImageVariants(file, widths, { maxWidth });
+    const primary = variants.at(-1)?.file ?? (await prepareUploadImage(file, { maxWidth }));
+    fd.append("file", primary);
+    for (const v of variants) fd.append(`variant_${v.width}`, v.file);
     await adminFetch(`/banners/${bannerId}/image?slot=${slot}`, { body: fd });
   }
 

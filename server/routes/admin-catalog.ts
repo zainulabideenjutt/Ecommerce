@@ -73,7 +73,25 @@ async function readFiles(c: Context, field: "files" | "file"): Promise<images.Up
   });
   const raw = body[field];
   const list = (Array.isArray(raw) ? raw : raw === undefined ? [] : [raw]).filter((v): v is File => typeof v !== "string");
-  return Promise.all(list.map(async (f) => ({ name: f.name || "photo", data: new Uint8Array(await f.arrayBuffer()) })));
+  return Promise.all(
+    list.map(async (f, index) => {
+      const variants: Record<number, Uint8Array> = {};
+      const prefix = field === "files" ? `variant_${index}_` : "variant_";
+      for (const [key, val] of Object.entries(body)) {
+        if (!key.startsWith(prefix)) continue;
+        const width = Number(key.slice(prefix.length));
+        const vFile = (Array.isArray(val) ? val[0] : val) as File | string | undefined;
+        if (vFile && typeof vFile !== "string" && Number.isInteger(width) && width > 0) {
+          variants[width] = new Uint8Array(await vFile.arrayBuffer());
+        }
+      }
+      return {
+        name: f.name || "photo",
+        data: new Uint8Array(await f.arrayBuffer()),
+        ...(Object.keys(variants).length > 0 ? { variants } : {}),
+      };
+    }),
+  );
 }
 
 export const adminCatalogRoutes = new Hono<AdminEnv>()

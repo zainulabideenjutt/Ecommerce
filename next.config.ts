@@ -7,11 +7,14 @@ import type { NextConfig } from "next";
 const isHttps = (process.env.APP_URL ?? "").startsWith("https://");
 const csp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://connect.facebook.net",
+  // Allows Cloudflare Web Analytics beacon.min.js alongside GA4 and Meta Pixel.
+  "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://connect.facebook.net https://static.cloudflareinsights.com",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://*.google-analytics.com https://*.googletagmanager.com https://www.facebook.com",
   "font-src 'self' data:",
-  "connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://www.facebook.com https://connect.facebook.net",
+  // cloudflareinsights.com receives Web Analytics RUM beacons; *.a.run.app and *.on.aws are Meta Pixel's
+  // rotating Cloud Run / AWS ECS /events?cee=no collectors (restricted to connect-src, never script-src).
+  "connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://www.facebook.com https://connect.facebook.net https://cloudflareinsights.com https://*.a.run.app https://*.on.aws",
   // The pay page posts the customer to JazzCash or Easypaisa (server/payments).
   "form-action 'self' https://sandbox.jazzcash.com.pk https://payments.jazzcash.com.pk https://easypaystg.easypaisa.com.pk https://easypay.easypaisa.com.pk https://www.facebook.com",
   "frame-src 'self'",

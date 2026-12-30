@@ -42,6 +42,7 @@ export function ProductCard({
     <article className={cn("group/card product-card-hover-group relative flex h-full flex-col", className)}>
       <Link
         href={href}
+        prefetch={false}
         className="flex flex-1 flex-col rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       >
         <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-surface-mid">
@@ -54,7 +55,7 @@ export function ProductCard({
               width={640}
               height={640}
               loading={priority ? "eager" : "lazy"}
-              fetchPriority={priority ? "high" : undefined}
+              fetchPriority={priority ? "high" : "low"}
               decoding="async"
               className={cn(
                 "h-full w-full object-cover",

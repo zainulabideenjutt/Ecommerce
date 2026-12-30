@@ -8,7 +8,7 @@ import LayoutGrid from "lucide-react/icons/layout-grid";
 import ShoppingBag from "lucide-react/icons/shopping-bag";
 import UserRound from "lucide-react/icons/user-round";
 import { closeCartDrawer, openCartDrawer, useCartDrawer } from "@/client/cart-drawer";
-import { t, type MessageKey } from "@/i18n";
+import { t, type StoreMessageKey } from "@/i18n/store";
 import { cn } from "@/lib/utils";
 import { tabForPath, type TabId } from "./bottom-nav-tabs";
 import { routes } from "./links";
@@ -16,7 +16,7 @@ import { routes } from "./links";
 const itemClass =
   "flex min-h-11 min-w-14 flex-col items-center justify-center gap-0.5 rounded-lg text-[0.6875rem] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-type Tab = { id: TabId; labelKey: MessageKey; icon: typeof House; href?: string };
+type Tab = { id: TabId; labelKey: StoreMessageKey; icon: typeof House; href?: string };
 
 const tabs: ReadonlyArray<Tab> = [
   { id: "home", href: routes.home, labelKey: "nav.home", icon: House },
@@ -63,7 +63,7 @@ export function BottomNav({ categorySlugs }: { categorySlugs: readonly string[] 
           return (
             <li key={tab.id}>
               {tab.href ? (
-                <Link href={tab.href} aria-current={active ? "page" : undefined} className={cn(itemClass, stateClass(active))}>
+                <Link href={tab.href} prefetch={false} aria-current={active ? "page" : undefined} className={cn(itemClass, stateClass(active))}>
                   {content}
                 </Link>
               ) : (

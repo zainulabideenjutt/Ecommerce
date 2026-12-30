@@ -15,22 +15,24 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { t } from "@/i18n";
 import { getDb } from "@/server/db/client";
-import { getStorefrontHome } from "@/server/services/home";
+import {
+  getCachedPublicStoreConfig,
+  getCachedStorefrontHome,
+  getCachedStoreSettings,
+} from "@/server/services/request-cache";
 import { absoluteUrl, largestImage, shareMetadata } from "@/server/services/seo";
-import { getSettings } from "@/server/services/settings";
-import { getPublicStoreConfig } from "@/server/services/store-config";
 
 // NFR-10: rich brand + category title and description so Google recognises the brand and ranks the
 // homepage first; the first banner is the share picture, else the logo.
 export function generateMetadata(): Metadata {
   const db = getDb();
-  const s = getSettings(db, ["store.name", "store.tagline"]);
+  const s = getCachedStoreSettings();
   const name = s["store.name"];
   const title = `${name} — ${t("home.seo.titleSuffix")}`;
   const description = s["store.tagline"]
     ? `${s["store.tagline"]} ${t("home.seo.defaultDescription", { name })}`
     : t("home.seo.defaultDescription", { name });
-  const banner = getStorefrontHome(db).banners.find((b) => b.image);
+  const banner = getCachedStorefrontHome().banners.find((b) => b.image);
   return {
     title: { absolute: title },
     description,
@@ -50,10 +52,12 @@ export function generateMetadata(): Metadata {
 
 // Home page (FR-1.1, FR-1.2): admin banners & configurable sections above Pakistan trust signals.
 export default function Home() {
-  const db = getDb();
-  const config = getPublicStoreConfig(db);
-  const home = getStorefrontHome(db);
+  const config = getCachedPublicStoreConfig();
+  const home = getCachedStorefrontHome();
   const whatsapp = config.store.whatsappUrl;
+  const heroBanner = home.banners[0] ?? null;
+  const heroMobileImg = heroBanner ? (heroBanner.mobileImage ?? heroBanner.image) : null;
+  const heroDesktopImg = heroBanner ? (heroBanner.image ?? heroBanner.mobileImage) : null;
 
   const benefits = [
     { Icon: Truck, title: config.delivery.message, body: t("home.benefit.deliveryBody") },
@@ -129,6 +133,28 @@ export default function Home() {
 
   return (
     <>
+      {heroMobileImg ? (
+        <link
+          rel="preload"
+          as="image"
+          href={heroMobileImg.src}
+          imageSrcSet={heroMobileImg.srcSet}
+          imageSizes="100vw"
+          media="(max-width: 1023px)"
+          fetchPriority="high"
+        />
+      ) : null}
+      {heroDesktopImg ? (
+        <link
+          rel="preload"
+          as="image"
+          href={heroDesktopImg.src}
+          imageSrcSet={heroDesktopImg.srcSet}
+          imageSizes="(min-width: 1280px) 700px, 58vw"
+          media="(min-width: 1024px)"
+          fetchPriority="high"
+        />
+      ) : null}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}

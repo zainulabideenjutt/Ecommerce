@@ -1,23 +1,34 @@
 "use client";
 
 import * as React from "react";
-import { authClient } from "@/client/auth-client";
-import { forgetCustomerCart, keepCartOnDevice, syncCartForUser } from "@/client/cart-store";
+import { useStoreSession } from "@/components/store/store-session-context";
 
-/** Keeps the browser cart and the signed-in customer's saved cart together (FR-5.1). Renders nothing. */
+const CART_OWNER_STORAGE_KEY = "zainwear_cart_owner_v1";
+
+/**
+ * Keeps the browser cart and the signed-in customer's saved cart together (FR-5.1).
+ * Uses the server-resolved session from StoreSessionProvider so anonymous visits never load
+ * Better Auth, TanStack DB, or Zod just to check an empty cart.
+ */
 export function CartSync() {
-  const { data, isPending, error } = authClient.useSession();
-  const userId = data?.user?.id ?? null;
-  const role = (data?.user as { role?: string | null } | undefined)?.role;
+  const { userId, role } = useStoreSession();
   const isStaff = role === "admin" || role === "staff";
 
   React.useEffect(() => {
-    // An unknown session (still loading, or offline) must not empty the bag.
-    if (isPending || error) return;
-    if (!userId) forgetCustomerCart();
-    else if (isStaff) keepCartOnDevice(userId);
-    else void syncCartForUser(userId).catch(() => undefined);
-  }, [userId, isStaff, isPending, error]);
+    let hasOwner = false;
+    try {
+      hasOwner = Boolean(window.localStorage.getItem(CART_OWNER_STORAGE_KEY));
+    } catch {
+      hasOwner = false;
+    }
+    if (!userId && !hasOwner) return;
+
+    void import("@/client/cart-store").then(({ forgetCustomerCart, keepCartOnDevice, syncCartForUser }) => {
+      if (!userId) forgetCustomerCart();
+      else if (isStaff) keepCartOnDevice(userId);
+      else void syncCartForUser(userId).catch(() => undefined);
+    });
+  }, [userId, isStaff]);
 
   return null;
 }

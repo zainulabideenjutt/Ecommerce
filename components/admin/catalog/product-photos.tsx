@@ -6,7 +6,7 @@ import LoaderCircle from "lucide-react/icons/loader-circle";
 import Trash2 from "lucide-react/icons/trash-2";
 import TriangleAlert from "lucide-react/icons/triangle-alert";
 import { useEffect, useRef, useState } from "react";
-import { prepareUploadImage } from "@/client/image-webp";
+import { prepareUploadImage, prepareUploadImageVariants } from "@/client/image-webp";
 import { ConfirmDialog } from "@/components/admin/confirm-dialog";
 import { FileDropArea, FilePickerButton, type FileReject } from "@/components/admin/file-picker";
 import { SortableGrid, SortableHandle } from "@/components/admin/sortable-grid";
@@ -16,7 +16,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { toast } from "sonner";
 import { adminFetch } from "@/client/admin-api";
 import type { ProductImageRow } from "@/server/services/images";
-import { PRODUCT_MAX_IMAGES, UPLOAD_MAX_BYTES, UPLOAD_MAX_FILES, UPLOAD_TYPES } from "@/shared/images";
+import { IMAGE_SIZES, PRODUCT_MAX_IMAGES, UPLOAD_MAX_BYTES, UPLOAD_MAX_FILES, UPLOAD_TYPES } from "@/shared/images";
 
 // FR-A2.1: multiple photos, drag to reorder; the first is the main photo. NFR-4: the
 // server makes WebP sizes in the background, so new photos show "Preparing" briefly.
@@ -58,9 +58,18 @@ export function ProductPhotos({ productId, productName, initial }: { productId: 
     const batch = files.slice(0, Math.min(room, UPLOAD_MAX_FILES));
     setUploading(batch.length);
     try {
-      const prepared = await Promise.all(batch.map((f) => prepareUploadImage(f, { maxWidth: 1024 })));
+      const prepared = await Promise.all(
+        batch.map(async (f) => {
+          const variants = await prepareUploadImageVariants(f, IMAGE_SIZES.product, { maxWidth: 1024 });
+          const primary = variants.at(-1)?.file ?? (await prepareUploadImage(f, { maxWidth: 1024 }));
+          return { primary, variants };
+        }),
+      );
       const body = new FormData();
-      for (const f of prepared) body.append("files", f);
+      prepared.forEach((item, index) => {
+        body.append("files", item.primary);
+        for (const v of item.variants) body.append(`variant_${index}_${v.width}`, v.file);
+      });
       const res = await adminFetch<{ images: ProductImageRow[] }>(`/products/${productId}/images`, { body });
       setImages(res.images);
       if (files.length > batch.length) setError(`Only ${batch.length} photo(s) were added. A product can have up to ${PRODUCT_MAX_IMAGES}.`);

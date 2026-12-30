@@ -59,6 +59,7 @@ export function HomeSections({
             </div>
             <Link
               href={meta.href}
+              prefetch={false}
               className={cn(
                 "min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-brand underline-offset-4 hover:underline lg:inline-flex lg:min-h-9 lg:text-sm lg:font-medium",
                 isCategories ? "hidden" : "inline-flex",
@@ -81,6 +82,7 @@ export function HomeSections({
                   <li key={cat.id} className="w-36 shrink-0 snap-start sm:w-48 lg:w-auto">
                     <Link
                       href={`/${cat.slug}`}
+                      prefetch={false}
                       aria-label={t("home.section.shopCategory", { name: cat.name })}
                       className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                     >
@@ -94,6 +96,7 @@ export function HomeSections({
                             width={640}
                             height={640}
                             loading={isFirstPriority && catIdx < 4 ? "eager" : "lazy"}
+                            fetchPriority={isFirstPriority && catIdx < 4 ? "high" : "low"}
                             decoding="async"
                             className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
                           />

@@ -18,6 +18,7 @@ declare global {
     _fbq?: Fbq;
     __zwMetaPixelId?: string;
     __zwMetaPageViewId?: string;
+    __zwLoadFb?: () => void;
   }
 }
 
@@ -29,15 +30,88 @@ export interface AnalyticsConfig {
 const CURRENCY = "PKR";
 const PURCHASE_KEY = "zw-analytics-purchase:";
 
+const INTERACTION_EVENTS = ["pointerdown", "touchstart", "keydown", "scroll", "mousemove"] as const;
+const SCRIPT_FALLBACK_DELAY_MS = 4500;
+
 let state: "pending" | "on" | "off" = "pending";
 let activeGa4Id: string | null = null;
 let activeMetaPixelId: string | null = null;
 let lastTrackedPath: string | null = null;
 let queue: Array<() => void> = [];
+let externalScriptsScheduled = false;
+let externalScriptsLoaded = false;
+let scriptFallbackTimer: number | null = null;
+let scriptLoadHandler: (() => void) | null = null;
+let scriptInteractionHandler: (() => void) | null = null;
 /** Fallback when localStorage is blocked (private mode): at least once per page load. */
 const sentThisLoad = new Set<string>();
 /** Prevents relaying the same SSR PageView eventId to CAPI more than once. */
 const sentPageViewCapiIds = new Set<string>();
+
+function cancelExternalScriptSchedule(): void {
+  if (scriptFallbackTimer !== null && typeof window !== "undefined") {
+    window.clearTimeout(scriptFallbackTimer);
+  }
+  scriptFallbackTimer = null;
+  if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
+    if (scriptInteractionHandler) {
+      for (const evt of INTERACTION_EVENTS) window.removeEventListener(evt, scriptInteractionHandler);
+    }
+    if (scriptLoadHandler) window.removeEventListener("load", scriptLoadHandler);
+  }
+  scriptInteractionHandler = null;
+  scriptLoadHandler = null;
+  externalScriptsScheduled = false;
+}
+
+function injectScriptOnce(src: string, matchSubstring: string): void {
+  if (typeof document === "undefined" || typeof document.createElement !== "function") return;
+  if (typeof document.querySelector === "function" && document.querySelector(`script[src*="${matchSubstring}"]`)) return;
+  const script = document.createElement("script");
+  script.async = true;
+  script.src = src;
+  const firstScript = typeof document.getElementsByTagName === "function" ? document.getElementsByTagName("script")[0] : undefined;
+  if (firstScript?.parentNode) firstScript.parentNode.insertBefore(script, firstScript);
+  else document.head?.appendChild(script);
+}
+
+/** Loads GA4 and Meta Pixel external scripts immediately (safe to call multiple times). */
+export function loadExternalScriptsNow(): void {
+  if (typeof window === "undefined" || isAdminPath() || state === "off") return;
+  cancelExternalScriptSchedule();
+  if (externalScriptsLoaded) return;
+  externalScriptsLoaded = true;
+  if (activeGa4Id) {
+    const gaSrc = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(activeGa4Id)}`;
+    injectScriptOnce(gaSrc, "googletagmanager.com/gtag/js");
+  }
+  if (activeMetaPixelId) {
+    if (typeof window.__zwLoadFb === "function") window.__zwLoadFb();
+    else injectScriptOnce("https://connect.facebook.net/en_US/fbevents.js", "connect.facebook.net/en_US/fbevents.js");
+  }
+}
+
+function scheduleExternalScripts(): void {
+  if (typeof window === "undefined" || externalScriptsLoaded || externalScriptsScheduled) return;
+  if (typeof window.addEventListener !== "function") return;
+  externalScriptsScheduled = true;
+  const onInteract = () => loadExternalScriptsNow();
+  scriptInteractionHandler = onInteract;
+  for (const evt of INTERACTION_EVENTS) {
+    window.addEventListener(evt, onInteract, { passive: true, once: true });
+  }
+  const armTimer = () => {
+    if (externalScriptsLoaded) return;
+    if (scriptFallbackTimer !== null) return;
+    scriptFallbackTimer = window.setTimeout(loadExternalScriptsNow, SCRIPT_FALLBACK_DELAY_MS);
+  };
+  if (typeof document !== "undefined" && document.readyState === "complete") {
+    armTimer();
+  } else {
+    scriptLoadHandler = armTimer;
+    window.addEventListener("load", armTimer, { once: true });
+  }
+}
 
 function isAdminPath(): boolean {
   return typeof window !== "undefined" && Boolean(window.location?.pathname?.startsWith("/admin"));
@@ -134,19 +208,6 @@ export function startAnalytics(config: AnalyticsConfig): void {
       } else {
         window.fbq.disablePushState = true;
       }
-      if (
-        typeof document !== "undefined" &&
-        typeof document.createElement === "function" &&
-        typeof document.querySelector === "function" &&
-        !document.querySelector('script[src*="connect.facebook.net/en_US/fbevents.js"]')
-      ) {
-        const script = document.createElement("script");
-        script.async = true;
-        script.src = "https://connect.facebook.net/en_US/fbevents.js";
-        const firstScript = document.getElementsByTagName("script")[0];
-        if (firstScript?.parentNode) firstScript.parentNode.insertBefore(script, firstScript);
-        else document.head?.appendChild(script);
-      }
       const pvId = makeEventId("pv");
       window.fbq("init", config.metaPixelId);
       window.fbq("track", "PageView", {}, { eventID: pvId });
@@ -165,6 +226,7 @@ export function startAnalytics(config: AnalyticsConfig): void {
     }
   }
   state = "on";
+  scheduleExternalScripts();
   if (lastTrackedPath === null && typeof window !== "undefined") {
     lastTrackedPath = window.location?.pathname ?? null;
   }
@@ -206,6 +268,7 @@ export function trackRouteChange(pathname: string): void {
 
 /** Stops GA4 and Meta Pixel if previously loaded in the same tab (e.g. storefront → /admin SPA nav). */
 export function disableAnalyticsForAdmin(ga4Id?: string | null): void {
+  cancelExternalScriptSchedule();
   state = "off";
   activeMetaPixelId = null;
   lastTrackedPath = null;
@@ -232,6 +295,8 @@ export function disableAnalyticsForAdmin(ga4Id?: string | null): void {
 
 /** Test helper: forget the set-up so the next startAnalytics() runs again. */
 export function resetAnalyticsForTests(): void {
+  cancelExternalScriptSchedule();
+  externalScriptsLoaded = false;
   state = "pending";
   activeGa4Id = null;
   activeMetaPixelId = null;
@@ -242,6 +307,7 @@ export function resetAnalyticsForTests(): void {
   if (typeof window !== "undefined") {
     window.__zwMetaPixelId = undefined;
     window.__zwMetaPageViewId = undefined;
+    window.__zwLoadFb = undefined;
   }
 }
 
@@ -318,6 +384,7 @@ export function trackViewItem(item: AnalyticsItem): void {
 
 export function trackAddToCart(item: AnalyticsItem): void {
   send(() => {
+    loadExternalScriptsNow();
     const value = rupees(totalOf([item]));
     const eventId = makeEventId("atc");
     const contents = fbContents([item]);
@@ -350,6 +417,7 @@ export function trackAddToCart(item: AnalyticsItem): void {
 export function trackBeginCheckout(items: AnalyticsItem[], value: number): void {
   if (items.length === 0) return;
   send(() => {
+    loadExternalScriptsNow();
     const eventId = makeEventId("ic");
     const contents = fbContents(items);
     const numItems = items.reduce((n, i) => n + (i.quantity ?? 1), 0);
@@ -383,6 +451,7 @@ export function trackBeginCheckout(items: AnalyticsItem[], value: number): void 
  */
 export function trackWhatsAppContact(ctx: WhatsAppContactContext): void {
   send(() => {
+    loadExternalScriptsNow();
     const eventId = makeEventId("wa");
     const item = ctx.item;
     if (item) {
@@ -455,6 +524,7 @@ export function trackPurchase(
 ): void {
   if (!isPurchaseComplete(order)) return;
   send(() => {
+    loadExternalScriptsNow();
     if (purchaseAlreadySent(order.orderNumber)) return;
     markPurchaseSent(order.orderNumber);
     const items: AnalyticsItem[] = order.items.map((i) => ({

@@ -3,9 +3,9 @@
 import * as React from "react";
 import Eye from "lucide-react/icons/eye";
 import Heart from "lucide-react/icons/heart";
-import { toast } from "sonner";
-import { useWishlist } from "@/client/wishlist-store";
-import { t } from "@/i18n";
+import { showToast } from "@/client/toast";
+import { useStoreWishlist } from "@/components/store/wishlist-provider";
+import { t } from "@/i18n/store";
 import { cn } from "@/lib/utils";
 
 const LazyProductQuickView = React.lazy(() =>
@@ -25,7 +25,7 @@ export function ProductCardActions({
   slug,
   defaultVariantId = null,
 }: ProductCardActionsProps) {
-  const wishlist = useWishlist();
+  const wishlist = useStoreWishlist();
   const [quickViewOpen, setQuickViewOpen] = React.useState(false);
   const [hasOpenedQuickView, setHasOpenedQuickView] = React.useState(false);
 
@@ -34,13 +34,13 @@ export function ProductCardActions({
   const handleToggleWishlist = async () => {
     try {
       const res = await wishlist.toggle(productId, defaultVariantId);
-      toast.success(
+      showToast.success(
         res.saved
           ? t("wishlist.savedToast", { name: productName })
           : t("wishlist.removedToast", { name: productName }),
       );
     } catch {
-      toast.error(t("wishlist.error"));
+      showToast.error(t("wishlist.error"));
     }
   };
 

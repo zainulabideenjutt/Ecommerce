@@ -17,6 +17,18 @@ import {
 export const GUEST_CART_STORAGE_KEY = "zainwear_guest_cart_v1";
 
 const EMPTY_ITEMS: GuestCartItem[] = [];
+const CART_COUNT_EVENT = "zw:cart-count";
+
+function broadcastCartCount(): void {
+  if (typeof window === "undefined") return;
+  try {
+    let total = 0;
+    for (const item of guestCartCollection.values()) total += item.quantity;
+    window.dispatchEvent(new CustomEvent(CART_COUNT_EVENT, { detail: total }));
+  } catch {
+    // Ignore in environments without CustomEvent.
+  }
+}
 
 function createFallbackMemoryStorage(): StorageApi {
   const store = new Map<string, string>();
@@ -216,6 +228,7 @@ function replaceLocalCart(items: GuestCartItem[]): void {
       });
     }
   }
+  broadcastCartCount();
 }
 
 /** Server lines with the not-yet-saved local changes laid on top. */
@@ -367,7 +380,10 @@ export function addCartItem(
     });
   }
 
-  if (target !== currentQty) pushToServer(variantId, target);
+  if (target !== currentQty) {
+    broadcastCartCount();
+    pushToServer(variantId, target);
+  }
   if (track && addedQuantity > 0) trackAddToCart({ ...track, quantity: addedQuantity });
 
   return {
@@ -419,7 +435,10 @@ export function setCartItemQuantity(
     });
   }
 
-  if (before !== target) pushToServer(variantId, target);
+  if (before !== target) {
+    broadcastCartCount();
+    pushToServer(variantId, target);
+  }
   return target;
 }
 
@@ -430,6 +449,7 @@ export function removeCartItem(variantId: number): void {
   ensureCartSyncStarted();
   if (guestCartCollection.has(variantId)) {
     guestCartCollection.delete(variantId);
+    broadcastCartCount();
     pushToServer(variantId, 0);
   }
 }
@@ -442,6 +462,7 @@ export function clearCart(): void {
     guestCartCollection.delete(keys);
   }
   guestCartCollection.utils.clearStorage();
+  broadcastCartCount();
 }
 
 export function reconcileCartWithQuote(quote: CartQuoteResult): void {

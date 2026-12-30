@@ -65,7 +65,7 @@ export function SiteHeader({
 
         <nav aria-label={t("header.accountAndBag")} className="flex shrink-0 items-center lg:gap-2">
           <Button variant="link" asChild className="hidden px-0 font-normal text-muted-foreground hover:text-foreground hover:no-underline lg:inline-flex lg:h-11">
-            <Link href={routes.trackOrder}>{t("nav.trackOrder")}</Link>
+            <Link href={routes.trackOrder} prefetch={false}>{t("nav.trackOrder")}</Link>
           </Button>
           <ThemeToggle className="hidden text-muted-foreground lg:inline-flex lg:size-11" />
           <Button
@@ -74,7 +74,7 @@ export function SiteHeader({
             asChild
             className="hidden text-muted-foreground max-lg:group-has-data-product-page/store:inline-flex"
           >
-            <Link href={routes.search} aria-label={t("header.searchLabel")}>
+            <Link href={routes.search} prefetch={false} aria-label={t("header.searchLabel")}>
               <Search aria-hidden className="size-5" />
             </Link>
           </Button>
@@ -82,7 +82,7 @@ export function SiteHeader({
             <WishlistBadgeLink />
           </span>
           <Button variant="ghost" size="icon" asChild className="rounded-full text-muted-foreground hover:text-foreground max-lg:order-last max-lg:group-has-data-product-page/store:hidden lg:size-11">
-            <Link href={routes.account} aria-label={t("nav.account")}>
+            <Link href={routes.account} prefetch={false} aria-label={t("nav.account")}>
               <UserRound aria-hidden className="size-5" />
             </Link>
           </Button>

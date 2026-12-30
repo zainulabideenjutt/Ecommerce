@@ -4,7 +4,7 @@ import * as React from "react";
 import { usePathname } from "next/navigation";
 import Bell from "lucide-react/icons/bell";
 import X from "lucide-react/icons/x";
-import { toast } from "sonner";
+import { showToast } from "@/client/toast";
 import {
   dismissPushPrompt,
   enableBrowserPush,
@@ -13,7 +13,7 @@ import {
   isPushSupported,
 } from "@/client/push";
 import { Button } from "@/components/ui/button";
-import { t } from "@/i18n";
+import { t } from "@/i18n/store";
 
 /**
  * Dismissible storefront opt-in card (bottom-left so it never overlaps the bottom-right WhatsApp button).
@@ -31,8 +31,12 @@ export function PushPrompt() {
     if (Notification.permission !== "default" || isPushPromptDismissed()) return;
 
     let cancelled = false;
+    let scheduled = false;
+    let timer: number | null = null;
     const controller = new AbortController();
-    const timer = window.setTimeout(() => {
+    const events = ["pointerdown", "keydown", "scroll"] as const;
+
+    const loadConfig = () => {
       fetchPushConfig(controller.signal)
         .then((cfg) => {
           if (!cancelled && cfg.enabled && cfg.vapidPublicKey && Notification.permission === "default") {
@@ -40,11 +44,26 @@ export function PushPrompt() {
           }
         })
         .catch(() => {});
-    }, 2200);
+    };
+
+    const scheduleAfterInteraction = () => {
+      if (scheduled) return;
+      scheduled = true;
+      for (const evt of events) window.removeEventListener(evt, scheduleAfterInteraction);
+      if (timer !== null) window.clearTimeout(timer);
+      timer = window.setTimeout(loadConfig, 5000);
+    };
+
+    for (const evt of events) {
+      window.addEventListener(evt, scheduleAfterInteraction, { passive: true, once: true });
+    }
+    // Fallback for passive visitors so the opt-in card never blocks Lighthouse initial load.
+    timer = window.setTimeout(loadConfig, 12_000);
 
     return () => {
       cancelled = true;
-      window.clearTimeout(timer);
+      for (const evt of events) window.removeEventListener(evt, scheduleAfterInteraction);
+      if (timer !== null) window.clearTimeout(timer);
       controller.abort();
     };
   }, [isOrderRoute]);
@@ -58,13 +77,13 @@ export function PushPrompt() {
       const res = await enableBrowserPush();
       setVisible(false);
       if (res.status === "enabled") {
-        toast.success(t("push.store.enabledToast"));
+        showToast.success(t("push.store.enabledToast"));
       } else if (res.status === "denied") {
         dismissPushPrompt();
-        toast.info(t("push.store.deniedToast"));
+        showToast.info(t("push.store.deniedToast"));
       }
     } catch {
-      toast.error(t("push.store.errorToast"));
+      showToast.error(t("push.store.errorToast"));
     } finally {
       setBusy(false);
     }
