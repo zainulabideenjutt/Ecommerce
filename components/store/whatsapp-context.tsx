@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { DEFAULT_WHATSAPP_PRODUCT_MESSAGE } from "@/shared/whatsapp";
+import { DEFAULT_WHATSAPP_PRODUCT_MESSAGE } from "@/shared/whatsapp-url";
 
 export interface StoreWhatsAppContextValue {
   whatsappUrl: string | null;

@@ -39,7 +39,7 @@ import type {
   StorefrontProductDetail,
   StorefrontProductVariant,
 } from "@/shared/storefront";
-import { buildWhatsAppChatUrl, formatWhatsAppProductMessage } from "@/shared/whatsapp";
+import { buildWhatsAppChatUrl, formatWhatsAppProductMessage } from "@/shared/whatsapp-url";
 import { ProductGallery } from "./product-gallery";
 import { SizeGuideSheet } from "./size-guide-sheet";
 import {

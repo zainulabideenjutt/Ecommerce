@@ -36,7 +36,7 @@ import { useCloseOnBack } from "@/client/use-close-on-back";
 import { cn } from "@/lib/utils";
 import { formatPKR } from "@/shared/money";
 import type { StorefrontProductDetail } from "@/shared/storefront";
-import { buildWhatsAppChatUrl, formatWhatsAppProductMessage } from "@/shared/whatsapp";
+import { buildWhatsAppChatUrl, formatWhatsAppProductMessage } from "@/shared/whatsapp-url";
 import {
   findVariantForSelection,
   isOptionInStock,

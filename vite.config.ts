@@ -34,6 +34,9 @@ function localEnvBindings(mode: string) {
 }
 
 export default defineConfig(({ command, mode }) => ({
+  define: {
+    __ASSET_BUILD_ID__: JSON.stringify(command === "build" ? Date.now().toString(36) : "dev"),
+  },
   plugins: [
     vinext({ precompress: false }),
     cloudflare({

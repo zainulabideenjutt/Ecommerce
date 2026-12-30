@@ -21,8 +21,13 @@ import { setImageResizer, setStorage } from "@/server/storage";
 import { DoKvStorage } from "@/server/storage/do-kv";
 import { R2Storage, type R2BucketLike } from "@/server/storage/r2";
 
+declare const __ASSET_BUILD_ID__: string | undefined;
+
 const BOOT_VERSION = "20261215-prod-v4-push";
 const MEDIA_CACHE_VERSION = "v2";
+const HTML_BUILD_ID = typeof __ASSET_BUILD_ID__ === "string" ? __ASSET_BUILD_ID__ : "dev";
+const HTML_FRESH_MS = 60_000;
+const HTML_STALE_MAX_AGE_S = 3600;
 const PUBLIC_CACHE_PATHS = new Set(["/api/store/config", "/api/store/cities", "/manifest.webmanifest"]);
 const PRIVATE_HTML_PREFIXES = [
   "/api",
@@ -60,26 +65,73 @@ function isPublicStorefrontHtml(request: Request, url: URL): boolean {
   return !PRIVATE_HTML_PREFIXES.some((prefix) => p === prefix || p.startsWith(`${prefix}/`));
 }
 
-function normalizeHtmlCacheKey(url: URL): Request {
+function stripTrackingParams(url: URL): URL {
   const clean = new URL(url.toString());
   const toDelete: string[] = [];
   for (const key of clean.searchParams.keys()) {
-    if (key.startsWith("utm_") || TRACKING_QUERY_PARAMS.includes(key as (typeof TRACKING_QUERY_PARAMS)[number])) {
+    if (
+      key === "_bv" ||
+      key.startsWith("utm_") ||
+      TRACKING_QUERY_PARAMS.includes(key as (typeof TRACKING_QUERY_PARAMS)[number])
+    ) {
       toDelete.push(key);
     }
   }
   for (const key of toDelete) clean.searchParams.delete(key);
+  clean.searchParams.sort();
+  return clean;
+}
+
+function normalizeHtmlCacheKey(url: URL): Request {
+  const clean = stripTrackingParams(url);
+  clean.searchParams.set("_bv", HTML_BUILD_ID);
   return new Request(clean.toString(), { method: "GET" });
 }
 
-function withBrowserCacheControl(response: Response, value: string): Response {
+function buildCachedHtmlResponse(response: Response): Response {
   const headers = new Headers(response.headers);
-  headers.set("Cache-Control", value);
+  headers.set("Cache-Control", `public, max-age=0, s-maxage=${HTML_STALE_MAX_AGE_S}`);
+  headers.set("Vary", "Accept-Encoding");
+  headers.set("X-Edge-Cached-At", String(Date.now()));
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
     headers,
   });
+}
+
+function toBrowserHtmlResponse(response: Response): Response {
+  const headers = new Headers(response.headers);
+  headers.set("Cache-Control", "public, max-age=0, must-revalidate");
+  headers.delete("X-Edge-Cached-At");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+async function refreshHtmlCache(
+  env: WorkerEnv,
+  cache: Cache,
+  cacheKey: Request,
+  originUrl: string,
+): Promise<void> {
+  try {
+    const stub = env.STORE.get(env.STORE.idFromName("main"), { locationHint: "apac" });
+    const fresh = await stub.fetch(
+      new Request(originUrl, {
+        method: "GET",
+        headers: { Accept: "text/html,application/xhtml+xml" },
+      }),
+    );
+    const contentType = fresh.headers.get("content-type") ?? "";
+    if (fresh.status === 200 && contentType.includes("text/html") && !fresh.headers.has("set-cookie")) {
+      await cache.put(cacheKey, buildCachedHtmlResponse(fresh));
+    }
+  } catch (err) {
+    console.warn("[Worker:html-refresh]", err);
+  }
 }
 
 interface ImagesBindingLike {
@@ -361,11 +413,16 @@ export default {
     if (isPublicHtml) {
       try {
         const cache = (caches as unknown as { default?: Cache }).default;
+        const cleanUrl = stripTrackingParams(url);
         const cacheKey = normalizeHtmlCacheKey(url);
         if (cache) {
           const hit = await cache.match(cacheKey);
           if (hit) {
-            return withBrowserCacheControl(hit, "public, max-age=0, must-revalidate");
+            const cachedAt = Number(hit.headers.get("X-Edge-Cached-At") ?? "0");
+            if (!Number.isFinite(cachedAt) || Date.now() - cachedAt > HTML_FRESH_MS) {
+              ctx.waitUntil(refreshHtmlCache(env, cache, cacheKey, cleanUrl.toString()));
+            }
+            return toBrowserHtmlResponse(hit);
           }
         }
         const stub = env.STORE.get(env.STORE.idFromName("main"), { locationHint: "apac" });
@@ -373,22 +430,10 @@ export default {
         const contentType = res.headers.get("content-type") ?? "";
         if (res.status === 200 && contentType.includes("text/html") && !res.headers.has("set-cookie")) {
           if (cache) {
-            const edgeHeaders = new Headers(res.headers);
-            edgeHeaders.set("Cache-Control", "public, max-age=0, s-maxage=60, stale-while-revalidate=300");
-            edgeHeaders.set("Vary", "Accept-Encoding");
-            ctx.waitUntil(
-              cache.put(
-                cacheKey,
-                new Response(res.clone().body, {
-                  status: res.status,
-                  statusText: res.statusText,
-                  headers: edgeHeaders,
-                }),
-              ),
-            );
+            ctx.waitUntil(cache.put(cacheKey, buildCachedHtmlResponse(res.clone())));
           }
           // Strip no-store so browsers allow back/forward cache (bf-cache) even on uncached hits.
-          return withBrowserCacheControl(res, "public, max-age=0, must-revalidate");
+          return toBrowserHtmlResponse(res);
         }
         return res;
       } catch (err) {
@@ -396,9 +441,31 @@ export default {
       }
     }
 
+    const isAdminMutation =
+      url.pathname.startsWith("/api/admin/") &&
+      (request.method === "POST" ||
+        request.method === "PATCH" ||
+        request.method === "PUT" ||
+        request.method === "DELETE");
+
     try {
       const stub = env.STORE.get(env.STORE.idFromName("main"), { locationHint: "apac" });
-      return await stub.fetch(request);
+      const res = await stub.fetch(request);
+      if (isAdminMutation && res.ok) {
+        try {
+          const cache = (caches as unknown as { default?: Cache }).default;
+          if (cache) {
+            const homeUrl = new URL("/", url.origin);
+            ctx.waitUntil(refreshHtmlCache(env, cache, normalizeHtmlCacheKey(homeUrl), homeUrl.toString()));
+            if (url.pathname.startsWith("/api/admin/settings")) {
+              ctx.waitUntil(cache.delete(new Request(`${url.origin}/api/store/config`, { method: "GET" })));
+            }
+          }
+        } catch (err) {
+          console.warn("[Worker:admin-invalidate]", err);
+        }
+      }
+      return res;
     } catch (err) {
       console.error("[Worker:fetch]", err);
       return internalErrorResponse();
