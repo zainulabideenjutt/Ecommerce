@@ -43,7 +43,7 @@ export function BottomNav({ categorySlugs }: { categorySlugs: readonly string[] 
       data-bottom-nav=""
       aria-label={t("nav.quickLinks")}
       className={cn(
-        "pointer-events-auto fixed inset-x-0 bottom-0 bg-background/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_8px_rgb(0_0_0/0.06)] backdrop-blur-xl group-has-data-mobile-buybar/store:hidden supports-backdrop-filter:bg-background/80 lg:hidden",
+        "pointer-events-auto fixed inset-x-0 bottom-0 bg-background/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_8px_rgb(0_0_0/0.06)] backdrop-blur-md group-has-data-mobile-buybar/store:hidden supports-backdrop-filter:bg-background/85 lg:hidden",
         // Over the drawer's backdrop (z-50) while the bag is open, and until its 200 ms exit ends;
         // solid then, so the dimmed backdrop doesn't show through and the bar looks unchanged.
         bagOpen

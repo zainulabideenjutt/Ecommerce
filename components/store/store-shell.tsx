@@ -6,7 +6,7 @@ import { CurrencyFormatSync } from "@/components/store/content/currency-format";
 import { SiteFooter } from "@/components/store/site-footer";
 import { SiteHeader } from "@/components/store/site-header";
 import { NavProgress } from "@/components/store/nav-progress";
-import { PushPrompt } from "@/components/store/push-prompt";
+import { PushPromptLazy } from "@/components/store/push-prompt-lazy";
 import { StoreSessionProvider } from "@/components/store/store-session-context";
 import { WhatsAppButton } from "@/components/store/whatsapp-button";
 import { StoreWhatsAppProvider } from "@/components/store/whatsapp-context";
@@ -52,7 +52,7 @@ export async function StoreShell({ children }: Readonly<{ children: React.ReactN
           </StoreWhatsAppProvider>
           <SiteFooter config={config} categories={categories} />
           <BottomNav categorySlugs={categorySlugs(categories)} />
-          <PushPrompt />
+          <PushPromptLazy />
           <WhatsAppButton whatsappUrl={config.store.whatsappUrl} greeting={config.store.whatsappGreeting} />
           <CartDrawerLazy />
         </div>

@@ -129,7 +129,7 @@ export function SiteFooter({ config, categories = [] }: { config: PublicStoreCon
   );
 
   return (
-    <footer className="mt-auto bg-surface pt-8 pb-6 md:pt-16 md:pb-10">
+    <footer className="cv-auto mt-auto bg-surface pt-8 pb-6 md:pt-16 md:pb-10">
       <div className="mx-auto max-w-7xl px-4 md:px-6 lg:px-12">
         <div className="flex flex-col gap-1 md:hidden">
           <Fold title={t("footer.supportTitle")}>

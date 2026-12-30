@@ -49,7 +49,7 @@ export const isRefundDue = (o: { status: OrderStatus; paymentStatus: PaymentStat
   o.status === "cancelled" && o.paymentStatus === "paid" && o.grandTotal > 0;
 
 /** Header carrying the guest order-access token (FR-6.3). Invoice links may use ?token= instead. */
-export const ORDER_TOKEN_HEADER = "X-Order-Token";
+export { ORDER_TOKEN_HEADER } from "./order-token-header";
 
 // ── Checkout ────────────────────────────────────────────────────────────────
 const itemsSchema = z

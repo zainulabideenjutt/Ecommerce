@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 // Sticky store header shell: marks itself once the page scrolls and publishes its
-// height as `--store-header-h` so other sticky bars (listing toolbar) can sit right below it.
+// height as `--store-header-h` asynchronously via ResizeObserver (avoids forced layout on mount).
 export function StickyHeader({ className, children }: { className?: string; children: React.ReactNode }) {
   const ref = useRef<HTMLElement>(null);
   const [scrolled, setScrolled] = useState(false);
@@ -12,12 +12,20 @@ export function StickyHeader({ className, children }: { className?: string; chil
     const el = ref.current;
     if (!el) return;
     const root = document.documentElement;
+    let lastHeight = -1;
     const onScroll = () => setScrolled(window.scrollY > 4);
-    const publishHeight = () => root.style.setProperty("--store-header-h", `${el.offsetHeight}px`);
-    onScroll();
-    publishHeight();
+    if (window.scrollY > 4) setScrolled(true);
     window.addEventListener("scroll", onScroll, { passive: true });
-    const observer = new ResizeObserver(publishHeight);
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      const nextHeight = Math.round(
+        entry?.borderBoxSize?.[0]?.blockSize ?? entry?.contentRect.height ?? 0,
+      );
+      if (nextHeight > 0 && nextHeight !== lastHeight) {
+        lastHeight = nextHeight;
+        root.style.setProperty("--store-header-h", `${nextHeight}px`);
+      }
+    });
     observer.observe(el);
     return () => {
       window.removeEventListener("scroll", onScroll);

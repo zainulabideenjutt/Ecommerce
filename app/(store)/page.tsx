@@ -230,7 +230,7 @@ export default function Home() {
       <section
         id="how-it-works"
         aria-labelledby="how-heading"
-        className="mx-auto w-full max-w-7xl scroll-mt-[calc(var(--store-header-h,9rem)+1rem)] px-4 pb-8 lg:px-12 lg:pb-16"
+        className="cv-auto mx-auto w-full max-w-7xl scroll-mt-[calc(var(--store-header-h,9rem)+1rem)] px-4 pb-8 lg:px-12 lg:pb-16"
       >
         <div className="rounded-xl bg-surface p-5 sm:p-10 lg:p-12">
           <div className="mb-6 max-w-2xl lg:mb-10">
@@ -275,7 +275,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section aria-labelledby="about-store-heading" className="mx-auto w-full max-w-7xl px-4 pb-10 lg:px-12 lg:pb-16">
+      <section aria-labelledby="about-store-heading" className="cv-auto mx-auto w-full max-w-7xl px-4 pb-10 lg:px-12 lg:pb-16">
         <div className="rounded-xl border border-border/60 bg-card/60 p-5 sm:p-8">
           <p className="mb-1.5 font-mono text-xs tracking-widest text-brand uppercase">
             {t("home.seo.kicker", { name: config.store.name })}

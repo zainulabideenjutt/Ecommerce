@@ -23,7 +23,7 @@ import { R2Storage, type R2BucketLike } from "@/server/storage/r2";
 
 const BOOT_VERSION = "20261215-prod-v4-push";
 const MEDIA_CACHE_VERSION = "v2";
-const PUBLIC_CACHE_PATHS = new Set(["/api/store/config", "/api/store/cities"]);
+const PUBLIC_CACHE_PATHS = new Set(["/api/store/config", "/api/store/cities", "/manifest.webmanifest"]);
 const PRIVATE_HTML_PREFIXES = [
   "/api",
   "/admin",
@@ -322,7 +322,7 @@ export default {
       isPublicMedia ||
       (request.method === "GET" &&
         PUBLIC_CACHE_PATHS.has(url.pathname) &&
-        !request.headers.has("cookie") &&
+        !hasAuthCookie(request) &&
         !request.headers.has("authorization"));
 
     if (canEdgeCache) {

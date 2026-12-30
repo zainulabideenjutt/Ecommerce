@@ -83,4 +83,8 @@ export const storeShellEn = {
   "push.store.enabledToast": "Order notifications enabled for this browser.",
   "push.store.deniedToast": "Browser notifications were blocked. We will still update you on WhatsApp and email.",
   "push.store.errorToast": "Could not enable notifications right now. Please try again.",
+  "errors.pageTitle": "Something went wrong",
+  "errors.pageBody": "We hit a temporary snag loading this page. Check your connection and try again.",
+  "errors.retry": "Try again",
+  "errors.goHome": "Back to home",
 } as const;

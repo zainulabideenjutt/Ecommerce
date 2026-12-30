@@ -50,17 +50,14 @@ export function ProductCardQuickAdd({
   const [open, setOpen] = React.useState(false);
   const [quickViewOpen, setQuickViewOpen] = React.useState(false);
   const [quickViewMounted, setQuickViewMounted] = React.useState(false);
-  const [productUrl, setProductUrl] = React.useState(productHref ?? "");
   const rootRef = React.useRef<HTMLDivElement>(null);
   const waCtx = useStoreWhatsApp();
   const effectiveWhatsappUrl = whatsappUrl ?? waCtx.whatsappUrl;
   const effectiveWhatsappTemplate = whatsappProductMessage ?? waCtx.productMessage;
-
-  React.useEffect(() => {
-    if (typeof window !== "undefined" && productHref) {
-      setProductUrl(`${window.location.origin}${productHref}`);
-    }
-  }, [productHref]);
+  const productUrl =
+    productHref && open && typeof window !== "undefined"
+      ? `${window.location.origin}${productHref}`
+      : (productHref ?? "");
 
   React.useEffect(() => {
     if (!open) return;

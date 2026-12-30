@@ -28,7 +28,7 @@ export function SiteHeader({
   const label = t("header.searchLabel");
   const homeLabel = t("header.homeLabel", { name: config.store.name });
   return (
-    <StickyHeader className="sticky top-0 z-40 bg-background/95 shadow-header backdrop-blur-xl supports-backdrop-filter:bg-background/80">
+    <StickyHeader className="sticky top-0 z-40 bg-background/95 shadow-header backdrop-blur-md supports-backdrop-filter:bg-background/85">
       <div className="max-lg:group-has-data-product-page/store:hidden">
         <AnnouncementBar
           deliveryMessage={config.delivery.message}

@@ -1,6 +1,6 @@
 "use client";
 
-import { ORDER_TOKEN_HEADER } from "@/shared/orders";
+import { ORDER_TOKEN_HEADER } from "@/shared/order-token-header";
 import type { PublicPushConfig } from "@/shared/push";
 
 const PUSH_ENDPOINT_KEY = "zw.pushEndpoint";

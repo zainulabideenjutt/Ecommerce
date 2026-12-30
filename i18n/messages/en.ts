@@ -54,10 +54,6 @@ export const en = {
   "pwa.install.iosHint": "On iPhone or iPad: tap Share, then \"Add to Home Screen\" to install {name} and enable order alerts.",
   "pwa.install.installedToast": "{name} app installed.",
   "pwa.install.dismiss": "Not now",
-  "errors.pageTitle": "Something went wrong",
-  "errors.pageBody": "We hit a temporary snag loading this page. Check your connection and try again.",
-  "errors.retry": "Try again",
-  "errors.goHome": "Back to home",
 
   "account.title": "Your account",
   "account.crumb": "Account",

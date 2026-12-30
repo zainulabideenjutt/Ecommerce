@@ -19,7 +19,7 @@ import { t } from "@/i18n/store";
  * Dismissible storefront opt-in card (bottom-left so it never overlaps the bottom-right WhatsApp button).
  * Clicking Allow triggers the browser's native notification permission prompt and saves the subscription.
  */
-export function PushPrompt() {
+export function PushPrompt({ immediate = false }: { immediate?: boolean } = {}) {
   const pathname = usePathname();
   const [visible, setVisible] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
@@ -46,6 +46,14 @@ export function PushPrompt() {
         .catch(() => {});
     };
 
+    if (immediate) {
+      loadConfig();
+      return () => {
+        cancelled = true;
+        controller.abort();
+      };
+    }
+
     const scheduleAfterInteraction = () => {
       if (scheduled) return;
       scheduled = true;
@@ -66,7 +74,7 @@ export function PushPrompt() {
       if (timer !== null) window.clearTimeout(timer);
       controller.abort();
     };
-  }, [isOrderRoute]);
+  }, [isOrderRoute, immediate]);
 
   if (!visible || isOrderRoute) return null;
 

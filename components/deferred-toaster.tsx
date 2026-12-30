@@ -25,26 +25,10 @@ export function DeferredToaster(props: ToasterProps) {
     window.addEventListener("pointerdown", activate, { passive: true, once: true });
     window.addEventListener("keydown", activate, { passive: true, once: true });
 
-    let idleId: number | null = null;
-    let timerId: number | null = null;
-    const win = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (typeof win.requestIdleCallback === "function") {
-      idleId = win.requestIdleCallback(activate, { timeout: 3000 });
-    } else {
-      timerId = window.setTimeout(activate, 3000);
-    }
-
     return () => {
       unsubscribe();
       window.removeEventListener("pointerdown", activate);
       window.removeEventListener("keydown", activate);
-      if (idleId !== null && typeof win.cancelIdleCallback === "function") {
-        win.cancelIdleCallback(idleId);
-      }
-      if (timerId !== null) window.clearTimeout(timerId);
     };
   }, [ready]);
 

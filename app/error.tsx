@@ -5,7 +5,7 @@ import Link from "next/link";
 import AlertTriangle from "lucide-react/icons/alert-triangle";
 import RefreshCw from "lucide-react/icons/refresh-cw";
 import { Button } from "@/components/ui/button";
-import { t } from "@/i18n";
+import { t } from "@/i18n/store";
 
 export default function AppError({
   error,

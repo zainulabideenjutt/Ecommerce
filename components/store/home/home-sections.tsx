@@ -74,7 +74,7 @@ export function HomeSections({
 
         if (section.key === "category_tiles") {
           return (
-            <section key={section.key} aria-labelledby={headingId} className="mx-auto w-full max-w-7xl lg:px-12">
+            <section key={section.key} aria-labelledby={headingId} className={cn("mx-auto w-full max-w-7xl lg:px-12", sectionIdx > 0 && "cv-auto")}>
               <div className="px-4 lg:px-0">{header}</div>
               {/* A swipeable strip below lg, a four-column grid on desktop. */}
               <ul className="flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 lg:grid lg:grid-cols-4 lg:gap-6 lg:overflow-visible lg:px-0 lg:pb-0">
@@ -126,7 +126,7 @@ export function HomeSections({
           <section
             key={section.key}
             aria-labelledby={headingId}
-            className="mx-auto w-full max-w-7xl px-4 lg:px-12"
+            className={cn("mx-auto w-full max-w-7xl px-4 lg:px-12", sectionIdx > 0 && "cv-auto")}
           >
             {header}
             <ul className="grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-6">

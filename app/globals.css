@@ -313,6 +313,12 @@
   }
 }
 
+/* Skips style/layout/paint work for below-the-fold sections until scrolled near the viewport. */
+@utility cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 360px;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

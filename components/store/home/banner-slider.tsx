@@ -160,13 +160,13 @@ export function BannerSlider({
   }, [count]);
 
   useEffect(() => {
-    if (typeof window === "undefined" || !window.matchMedia) return;
+    if (count <= 1 || typeof window === "undefined" || !window.matchMedia) return;
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setPrefersReducedMotion(mq.matches);
+    if (mq.matches) setPrefersReducedMotion(true);
     const onChange = (event: MediaQueryListEvent) => setPrefersReducedMotion(event.matches);
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
-  }, []);
+  }, [count]);
 
   useEffect(() => {
     if (count <= 1 || isPaused || userPaused || prefersReducedMotion) return;

@@ -8,10 +8,13 @@ import { AccountDashboard } from "@/components/store/account/account-dashboard";
 import { AccountShell } from "@/components/store/account/account-shell";
 import { getRawNextParam, resolvePostSignInRedirect } from "@/components/store/account/auth-helpers";
 import { CustomerAuthView } from "@/components/store/account/customer-auth-view";
+import { BottomNav } from "@/components/store/bottom-nav";
+import { CartDrawerLazy } from "@/components/store/cart/cart-drawer-lazy";
 import { CartSync } from "@/components/store/cart/cart-sync";
 import { CurrencyFormatSync } from "@/components/store/content/currency-format";
 import { ZipVisual } from "@/components/store/home/zip-visual";
 import { routes } from "@/components/store/links";
+import { StoreSessionProvider } from "@/components/store/store-session-context";
 import { StoreShell } from "@/components/store/store-shell";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { t } from "@/i18n";
@@ -19,11 +22,17 @@ import { getUserFromHeaders } from "@/server/auth/middleware";
 import { isStaffRole } from "@/server/auth/permissions";
 import { getDb } from "@/server/db/client";
 import { getCustomerProfile } from "@/server/services/customer-account";
+import { getCachedPublicCategories } from "@/server/services/request-cache";
 import { getPublicStoreConfig } from "@/server/services/store-config";
 import { isWhatsAppOtpEnabled } from "@/server/services/whatsapp-settings";
 import { isAdminPath, resolveAdminRedirect } from "@/shared/safe-redirect";
+import type { StorefrontCategory } from "@/shared/storefront";
 
 export const dynamic = "force-dynamic";
+
+function categorySlugs(categories: StorefrontCategory[]): string[] {
+  return categories.flatMap((category) => [category.slug, ...categorySlugs(category.children ?? [])]);
+}
 
 export async function generateMetadata(): Promise<Metadata> {
   const user = await getUserFromHeaders(await headers());
@@ -68,15 +77,16 @@ export default async function AccountPage({
   }
 
   const config = getPublicStoreConfig(db);
+  const categories = getCachedPublicCategories();
   const rawTab = sp.tab;
   const initialTab = (Array.isArray(rawTab) ? rawTab[0] : rawTab) === "signup" ? "signup" : "signin";
   const googleEnabled = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 
   return (
-    <>
+    <StoreSessionProvider userId={null} role={null}>
       <CurrencyFormatSync format={config.store.currencyFormat} />
       <CartSync />
-      <div className="grid min-h-dvh lg:grid-cols-2">
+      <div className="grid min-h-dvh max-lg:pb-[calc(4rem+env(safe-area-inset-bottom))] lg:grid-cols-2">
         <a
           href="#account-auth-main"
           className="sr-only z-50 rounded-md bg-primary px-4 py-3 text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
@@ -127,6 +137,8 @@ export default async function AccountPage({
           </div>
         </div>
       </div>
-    </>
+      <BottomNav categorySlugs={categorySlugs(categories)} />
+      <CartDrawerLazy />
+    </StoreSessionProvider>
   );
 }
