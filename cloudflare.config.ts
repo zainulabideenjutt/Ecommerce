@@ -23,6 +23,7 @@ export default defineConfig({
         worker: "zainwear",
         exportName: "StoreDO",
       }),
+      IMAGES: bindings.images(),
       // Uncomment after enabling R2 in Cloudflare Dashboard and creating bucket "zainwear-uploads":
       // UPLOADS: bindings.r2({ bucketName: "zainwear-uploads" }),
       APP_URL: bindings.text("https://totbay.com"),

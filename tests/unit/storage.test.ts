@@ -1,8 +1,8 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { serveUpload } from "@/server/storage";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { serveUpload, setImageResizer } from "@/server/storage";
 import { LocalDiskStorage } from "@/server/storage/local-disk";
 
 let root: string;
@@ -67,5 +67,37 @@ describe("serveUpload", () => {
     const res = await serveUpload("p/file.html", storage);
     expect(res.headers.get("content-type")).toBe("application/octet-stream");
     expect(res.headers.get("content-disposition")).toBe("attachment");
+  });
+
+  it("resizes and overwrites legacy oversized -<width>.webp uploads when an image resizer is set", async () => {
+    // 1600x1600 VP8X WebP header + padding so resized bytes are strictly smaller.
+    const big = new Uint8Array(64);
+    big.set([0x52, 0x49, 0x46, 0x46], 0); // RIFF
+    big.set([0x57, 0x45, 0x42, 0x50], 8); // WEBP
+    big.set([0x56, 0x50, 0x38, 0x58], 12); // VP8X
+    big.set([0x3f, 0x06, 0x00], 24); // width - 1 = 1599
+    big.set([0x3f, 0x06, 0x00], 27); // height - 1 = 1599
+
+    const small = new Uint8Array(30);
+    small.set([0x52, 0x49, 0x46, 0x46], 0); // RIFF
+    small.set([0x57, 0x45, 0x42, 0x50], 8); // WEBP
+    small.set([0x56, 0x50, 0x38, 0x58], 12); // VP8X
+    small.set([0x7f, 0x02, 0x00], 24); // width - 1 = 639
+    small.set([0x7f, 0x02, 0x00], 27); // height - 1 = 639
+
+    const resizer = vi.fn().mockResolvedValue(small);
+    setImageResizer(resizer);
+    try {
+      await storage.put("products/3/legacy-640.webp", big);
+      const res = await serveUpload("products/3/legacy-640.webp", storage);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toBe("image/webp");
+      expect(res.headers.get("content-length")).toBe(String(small.byteLength));
+      expect(resizer).toHaveBeenCalledWith(big, 640, 78);
+      expect(new Uint8Array(await res.arrayBuffer())).toEqual(small);
+      expect(await storage.get("products/3/legacy-640.webp")).toEqual(small);
+    } finally {
+      setImageResizer(undefined);
+    }
   });
 });

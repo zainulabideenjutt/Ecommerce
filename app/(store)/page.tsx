@@ -137,7 +137,6 @@ export default function Home() {
         <link
           rel="preload"
           as="image"
-          href={heroMobileImg.src}
           imageSrcSet={heroMobileImg.srcSet}
           imageSizes="100vw"
           media="(max-width: 1023px)"
@@ -148,7 +147,6 @@ export default function Home() {
         <link
           rel="preload"
           as="image"
-          href={heroDesktopImg.src}
           imageSrcSet={heroDesktopImg.srcSet}
           imageSizes="(min-width: 1280px) 700px, 58vw"
           media="(min-width: 1024px)"

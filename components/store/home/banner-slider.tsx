@@ -37,7 +37,7 @@ function BannerLink({
 }) {
   const props = { "aria-label": label, tabIndex: active ? undefined : -1, className };
   return href.startsWith("/") ? (
-    <Link href={href} {...props}>
+    <Link href={href} prefetch={false} {...props}>
       {children}
     </Link>
   ) : (

@@ -16,7 +16,7 @@ import { AppError, notFound, validationError } from "../lib/errors";
 import type { BannerImageSlot } from "@/shared/storefront";
 import { getQueue, type Queue } from "../queue";
 import { drainSoon } from "../queue/drain";
-import { getStorage, type Storage } from "../storage";
+import { getImageResizer, getStorage, type Storage } from "../storage";
 import { logActivity, type Actor } from "./activity-log";
 import { getSetting, setSettings } from "./settings";
 
@@ -429,14 +429,21 @@ export async function renderWebp(
   const dims = readImageDimensions(input, ext);
   const sanitized = stripImageMetadata(input);
   const contentType = imageContentType(ext);
+  const resizer = getImageResizer();
   await Promise.all(
-    widths.map((width) => {
+    widths.map(async (width) => {
       const candidate = preSized?.get(width);
       const candidateExt = candidate ? detectImageType(candidate) : null;
       if (candidate && candidateExt) {
         return storage.put(`${storageKey}-${width}.webp`, stripImageMetadata(candidate), {
           contentType: imageContentType(candidateExt),
         });
+      }
+      if (resizer) {
+        const resized = await resizer(sanitized, Math.min(width, 1280), 78).catch(() => null);
+        if (resized && resized.byteLength > 0 && resized.byteLength < sanitized.byteLength) {
+          return storage.put(`${storageKey}-${width}.webp`, resized, { contentType: "image/webp" });
+        }
       }
       return storage.put(`${storageKey}-${width}.webp`, sanitized, { contentType });
     }),

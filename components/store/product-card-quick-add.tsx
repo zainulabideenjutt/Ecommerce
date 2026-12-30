@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import type { AnalyticsItem } from "@/shared/analytics";
 import { formatPKR } from "@/shared/money";
 import type { StorefrontQuickAdd } from "@/shared/storefront";
-import { buildWhatsAppChatUrl, formatWhatsAppProductMessage } from "@/shared/whatsapp";
+import { buildWhatsAppChatUrl, formatWhatsAppProductMessage } from "@/shared/whatsapp-url";
 
 const LazyProductQuickView = React.lazy(() =>
   import("@/components/store/product-quick-view").then((m) => ({ default: m.ProductQuickView })),

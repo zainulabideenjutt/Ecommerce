@@ -17,11 +17,12 @@ import { setWaitUntil } from "@/server/queue/drain";
 import { jobHandlers } from "@/server/queue/handlers";
 import { SqliteQueue } from "@/server/queue/sqlite-queue";
 import { ensureVapidKeys } from "@/server/services/push";
-import { setStorage } from "@/server/storage";
+import { setImageResizer, setStorage } from "@/server/storage";
 import { DoKvStorage } from "@/server/storage/do-kv";
 import { R2Storage, type R2BucketLike } from "@/server/storage/r2";
 
 const BOOT_VERSION = "20261215-prod-v4-push";
+const MEDIA_CACHE_VERSION = "v2";
 const PUBLIC_CACHE_PATHS = new Set(["/api/store/config", "/api/store/cities"]);
 const PRIVATE_HTML_PREFIXES = [
   "/api",
@@ -81,12 +82,23 @@ function withBrowserCacheControl(response: Response, value: string): Response {
   });
 }
 
+interface ImagesBindingLike {
+  input(stream: ReadableStream<Uint8Array>): {
+    transform(options: { width?: number; fit?: "scale-down" | "contain" | "cover" | "crop" | "pad" }): {
+      output(options: { format: "image/webp" | "image/avif" | "image/jpeg" | "image/png"; quality?: number }): Promise<{
+        response(): Response;
+      }>;
+    };
+  };
+}
+
 interface WorkerEnv {
   ASSETS: {
     fetch(request: Request): Promise<Response>;
   };
   STORE: DurableObjectNamespace<StoreDO>;
   UPLOADS?: R2BucketLike;
+  IMAGES?: ImagesBindingLike;
   [key: string]: unknown;
 }
 
@@ -151,6 +163,29 @@ export class StoreDO extends DurableObject<WorkerEnv> {
             ? new R2Storage(env.UPLOADS, typeof env.R2_PUBLIC_URL === "string" ? env.R2_PUBLIC_URL : undefined)
             : new DoKvStorage(ctx.storage),
         );
+        if (env.IMAGES) {
+          const imagesBinding = env.IMAGES;
+          setImageResizer(async (data, width, quality = 78) => {
+            try {
+              const stream = new ReadableStream<Uint8Array>({
+                start(controller) {
+                  controller.enqueue(data);
+                  controller.close();
+                },
+              });
+              const out = await imagesBinding
+                .input(stream)
+                .transform({ width, fit: "scale-down" })
+                .output({ format: "image/webp", quality });
+              return new Uint8Array(await out.response().arrayBuffer());
+            } catch (err) {
+              console.warn("[StoreDO:imageResize]", err);
+              return null;
+            }
+          });
+        } else {
+          setImageResizer(undefined);
+        }
         this.queue = new SqliteQueue(db, {
           onSchedule: (runAt) => void this.scheduleAlarm(runAt),
         });
@@ -295,7 +330,9 @@ export default {
         const cache = (caches as unknown as { default?: Cache }).default;
         if (cache) {
           // Normalize cache key for public media so query strings, cookies, and headers don't split the edge cache.
-          const cacheKey = isPublicMedia ? new Request(url.origin + url.pathname, { method: "GET" }) : request;
+          const cacheKey = isPublicMedia
+            ? new Request(`${url.origin}${url.pathname}?_cv=${MEDIA_CACHE_VERSION}`, { method: "GET" })
+            : request;
           const hit = await cache.match(cacheKey);
           if (hit) return hit;
           const stub = env.STORE.get(env.STORE.idFromName("main"), { locationHint: "apac" });
@@ -337,7 +374,7 @@ export default {
         if (res.status === 200 && contentType.includes("text/html") && !res.headers.has("set-cookie")) {
           if (cache) {
             const edgeHeaders = new Headers(res.headers);
-            edgeHeaders.set("Cache-Control", "public, max-age=0, s-maxage=30, stale-while-revalidate=120");
+            edgeHeaders.set("Cache-Control", "public, max-age=0, s-maxage=60, stale-while-revalidate=300");
             edgeHeaders.set("Vary", "Accept-Encoding");
             ctx.waitUntil(
               cache.put(
