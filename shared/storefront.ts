@@ -146,11 +146,30 @@ export const storefrontFacetsQuerySchema = z.object(storefrontFilterFields);
 export type StorefrontFacetsQuery = z.output<typeof storefrontFacetsQuerySchema>;
 export type StorefrontFacetsQueryInput = z.input<typeof storefrontFacetsQuerySchema>;
 
+const idListParam = z.preprocess((raw) => {
+  if (raw === undefined || raw === null) return undefined;
+  const parts = (Array.isArray(raw) ? raw : [raw])
+    .flatMap((item) => String(item).split(","))
+    .map((s) => Number(s.trim()))
+    .filter((n) => Number.isInteger(n) && n > 0);
+  if (parts.length === 0) return undefined;
+  return Array.from(new Set(parts)).slice(0, 50);
+}, z.array(z.number().int().positive()).max(50).optional());
+
 export const storefrontProductQuerySchema = z.object({
   ...storefrontFilterFields,
+  ids: idListParam,
   sort: z.enum(PRODUCT_SORT_OPTIONS).default("newest"),
   page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(12).max(24).default(12),
+  limit: z.coerce.number().int().min(1).max(50).default(12),
+}).superRefine((val, ctx) => {
+  if ((!val.ids || val.ids.length === 0) && (val.limit < 12 || val.limit > 24)) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["limit"],
+      message: "Limit must be between 12 and 24",
+    });
+  }
 });
 export type StorefrontProductQuery = z.output<typeof storefrontProductQuerySchema>;
 export type StorefrontProductQueryInput = z.input<typeof storefrontProductQuerySchema>;

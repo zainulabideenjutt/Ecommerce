@@ -1,7 +1,10 @@
 import { Hono, type Context } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
+import { t } from "@/i18n";
 import { ONLINE_PAYMENT_METHODS, type GatewayForm, type OnlinePaymentMethod } from "@/shared/payments";
 import { getDb } from "../db/client";
+import { AppError } from "../lib/errors";
 import { rateLimit } from "../lib/rate-limit";
 import { validate } from "../lib/validate";
 import { getGateway, InvalidGatewayResponse } from "../payments";
@@ -43,8 +46,15 @@ const payPage = (number: string | null, result: string) =>
   number ? `/checkout/pay/${encodeURIComponent(number)}?result=${result}` : "/";
 
 const TEN_MINUTES = 10 * 60 * 1000;
+const paymentBodyLimit = bodyLimit({
+  maxSize: 256 * 1024,
+  onError: () => {
+    throw new AppError(413, "BODY_TOO_LARGE", t("errors.tooLarge"));
+  },
+});
 
 export const paymentRoutes = new Hono()
+  .use("*", paymentBodyLimit)
   // Browser return from the gateway: verify, record, then show the order's pay page.
   .on(["GET", "POST"], "/:gateway/return", rateLimit({ name: "payment-return", limit: 60, windowMs: TEN_MINUTES }), gatewayParam, async (c) => {
     const db = getDb();

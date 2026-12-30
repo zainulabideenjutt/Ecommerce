@@ -12,7 +12,7 @@ import type { StorefrontCategory } from "@/shared/storefront";
 import { routes } from "./links";
 
 const navItemClass =
-  "inline-flex min-h-11 items-center rounded-lg px-3 text-sm whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex min-h-11 items-center rounded-lg px-3 text-sm whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-9";
 const navIdleClass = "text-muted-foreground hover:text-foreground";
 const navActiveClass = "bg-primary-soft font-semibold text-primary-foreground";
 
@@ -225,34 +225,47 @@ export function MegaMenu({ categories: allCategories }: { categories: Storefront
                     className="group relative block aspect-[16/10] overflow-hidden rounded-xl bg-surface-mid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   >
                     {sub.image ? (
-                      <img
-                        src={sub.image.src}
-                        srcSet={sub.image.srcSet}
-                        sizes="(min-width: 1280px) 28vw, 40vw"
-                        alt=""
-                        width={640}
-                        height={400}
-                        loading="lazy"
-                        decoding="async"
-                        className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
-                      />
+                      <>
+                        <img
+                          src={sub.image.src}
+                          srcSet={sub.image.srcSet}
+                          sizes="(min-width: 1280px) 28vw, 40vw"
+                          alt=""
+                          width={640}
+                          height={400}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                        />
+                        <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
+                        <div className="absolute inset-x-4 bottom-4 flex items-end justify-between gap-3 text-white">
+                          <div className="min-w-0">
+                            <p className="text-[0.6875rem] tracking-widest uppercase opacity-80">
+                              {sub.productCount > 0 ? itemCountLabel(sub.productCount) : activeCategory.name}
+                            </p>
+                            <p className="truncate text-base font-semibold tracking-tight">{sub.name}</p>
+                          </div>
+                          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/90 text-black">
+                            <ArrowRight aria-hidden className="size-4" />
+                          </span>
+                        </div>
+                      </>
                     ) : (
-                      <div className="flex h-full w-full items-center justify-center text-muted-foreground/50">
-                        <Tag aria-hidden className="size-8" />
+                      <div className="flex h-full w-full flex-col justify-between bg-surface-mid p-4 text-foreground transition-colors group-hover:bg-surface-high">
+                        <Tag aria-hidden className="size-6 text-brand" />
+                        <div className="flex items-end justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-[0.6875rem] tracking-widest text-muted-foreground uppercase">
+                              {sub.productCount > 0 ? itemCountLabel(sub.productCount) : activeCategory.name}
+                            </p>
+                            <p className="truncate text-base font-semibold tracking-tight">{sub.name}</p>
+                          </div>
+                          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-background text-foreground shadow-xs">
+                            <ArrowRight aria-hidden className="size-4" />
+                          </span>
+                        </div>
                       </div>
                     )}
-                    <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
-                    <div className="absolute inset-x-4 bottom-4 flex items-end justify-between gap-3 text-white">
-                      <div className="min-w-0">
-                        <p className="text-[0.6875rem] tracking-widest uppercase opacity-80">
-                          {sub.productCount > 0 ? itemCountLabel(sub.productCount) : activeCategory.name}
-                        </p>
-                        <p className="truncate text-base font-semibold tracking-tight">{sub.name}</p>
-                      </div>
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/90 text-black">
-                        <ArrowRight aria-hidden className="size-4" />
-                      </span>
-                    </div>
                   </Link>
                 ))}
               </div>

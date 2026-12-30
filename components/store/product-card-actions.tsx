@@ -5,9 +5,12 @@ import Eye from "lucide-react/icons/eye";
 import Heart from "lucide-react/icons/heart";
 import { toast } from "sonner";
 import { useWishlist } from "@/client/wishlist-store";
-import { ProductQuickView } from "@/components/store/product-quick-view";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
+
+const LazyProductQuickView = React.lazy(() =>
+  import("@/components/store/product-quick-view").then((m) => ({ default: m.ProductQuickView })),
+);
 
 export interface ProductCardActionsProps {
   productId: number;
@@ -83,11 +86,13 @@ export function ProductCardActions({
       </div>
 
       {hasOpenedQuickView ? (
-        <ProductQuickView
-          slug={slug}
-          open={quickViewOpen}
-          onOpenChange={setQuickViewOpen}
-        />
+        <React.Suspense fallback={null}>
+          <LazyProductQuickView
+            slug={slug}
+            open={quickViewOpen}
+            onOpenChange={setQuickViewOpen}
+          />
+        </React.Suspense>
       ) : null}
     </>
   );

@@ -21,7 +21,7 @@ const socialLabelKeys = {
 } as const satisfies Record<keyof PublicStoreConfig["social"], MessageKey>;
 
 const linkClass =
-  "inline-flex min-h-11 items-center text-sm text-muted-foreground transition-colors hover:text-foreground lg:min-h-0";
+  "inline-flex min-h-11 items-center rounded-sm text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-0";
 const headingClass = "mb-4 text-sm font-semibold tracking-wider text-foreground uppercase";
 
 function LinkList({ links }: { links: ReadonlyArray<{ href: string; label: string }> }) {

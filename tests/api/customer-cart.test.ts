@@ -62,6 +62,7 @@ const orderBody = (variantId: number, phone: string, cityId: number, extra: Reco
   customerName: "Test Buyer",
   phone,
   cityId,
+  area: "Model Town",
   addressLine: "House 1, Street 2, Model Town",
   paymentMethod: "cod",
   ...extra,

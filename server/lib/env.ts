@@ -48,7 +48,11 @@ let cached: Env | undefined;
 /** Reads and validates environment variables once. */
 export function env(): Env {
   if (cached) return cached;
-  const raw = schema.parse(process.env);
+  // Pass NODE_ENV explicitly so Vite statically replaces process.env.NODE_ENV in production builds.
+  const raw = schema.parse({
+    ...process.env,
+    NODE_ENV: process.env.NODE_ENV,
+  });
   const dataDir = path.resolve(raw.DATA_DIR);
   cached = {
     nodeEnv: raw.NODE_ENV,

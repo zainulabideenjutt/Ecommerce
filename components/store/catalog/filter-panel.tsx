@@ -119,7 +119,7 @@ function CategoryTreeBranch({
           <button
             type="button"
             aria-expanded={open}
-            aria-label={category.name}
+            aria-label={t("catalog.filter.toggleSubcategories", { name: category.name })}
             onClick={() => setOpen((prev) => !prev)}
             className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-8 lg:min-w-8"
           >
@@ -505,6 +505,7 @@ export function FilterPanel({
           </label>
           <Switch
             id={inStockId}
+            aria-label={t("catalog.filter.inStockOnly")}
             checked={filters.inStock}
             disabled={disabled}
             onCheckedChange={onToggleInStock}
@@ -517,6 +518,7 @@ export function FilterPanel({
           </label>
           <Switch
             id={onSaleId}
+            aria-label={t("catalog.filter.onSaleOnly")}
             checked={filters.onSale}
             disabled={disabled}
             onCheckedChange={onToggleOnSale}

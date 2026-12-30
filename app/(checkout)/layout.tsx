@@ -45,7 +45,7 @@ export default async function CheckoutLayout({ children }: Readonly<{ children: 
           </Link>
           <Link
             href={routes.home}
-            className="inline-flex min-h-11 min-w-0 items-center rounded-md"
+            className="inline-flex min-h-11 min-w-0 items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={t("header.homeLabel", { name: config.store.name })}
           >
             <StoreLogo store={config.store} className="max-w-full truncate text-xl tracking-[0.14em] lg:text-2xl" imgClassName="h-9" />

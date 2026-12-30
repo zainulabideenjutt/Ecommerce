@@ -175,10 +175,12 @@ describe("delivery settings and cities", () => {
   it("returns defaults and saves changes, logging settings.delivery", async () => {
     expect(await expectJson<DeliverySettings>(await api("GET", "/api/admin/settings/delivery"), 200)).toEqual({
       chargeEnabled: false,
+      standardDeliveryFee: null,
       freeAboveEnabled: false,
       freeAboveAmount: null,
       codEnabled: true,
       codMaxOrderValue: null,
+      openParcelEnabled: true,
       openParcelText: "Open your parcel and check it before you pay the rider.",
       returnWindowDays: 7,
     });

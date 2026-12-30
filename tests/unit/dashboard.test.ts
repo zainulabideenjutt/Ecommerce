@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { openDatabase, runMigrations, type DB } from "@/server/db/client";
+import type { DB } from "@/server/db/client";
+import { openDatabase, runMigrations } from "@/server/db/local";
 import { orders } from "@/server/db/schema";
 import { seedSettings } from "@/server/db/seed/settings";
 import { getDashboard, karachiDay, karachiDayStart, lastDays } from "@/server/services/dashboard";
@@ -66,7 +67,7 @@ describe("getDashboard", () => {
   }
 
   beforeEach(() => {
-    db = openDatabase(":memory:");
+    db = openDatabase(":memory:") as unknown as DB;
     runMigrations(db);
     seedSettings(db);
   });

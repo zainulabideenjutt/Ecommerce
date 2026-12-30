@@ -82,6 +82,7 @@ async function placeOrder(variantId: number, quantity = 2, phone = "03001234567"
       phone,
       email: "",
       cityId: lahore,
+      area: "Gulberg III",
       addressLine: "Flat 3, Block B, Gulberg III",
       paymentMethod: "cod",
     }),
@@ -130,7 +131,7 @@ describe("GET /api/orders/:number", () => {
     ]);
     expect(d.taxTotal).toBe(106_749);
     expect(d.history).toEqual([expect.objectContaining({ fromStatus: null, toStatus: "pending_confirmation" })]);
-    expect(d.invoiceUrl).toBe(`/api/orders/${o.orderNumber}/invoice.pdf?token=${encodeURIComponent(o.token)}`);
+    expect(d.invoiceUrl).toBe(`/api/orders/${o.orderNumber}/invoice.pdf`);
   });
 
   it("404s a bad, missing or other order's token and an unknown number (same message)", async () => {
@@ -262,22 +263,25 @@ describe("POST /api/orders/:number/cancel (FR-8.3)", () => {
 });
 
 describe("GET /api/orders/:number/invoice.pdf (FR-T.2, D10)", () => {
-  it("returns a PDF attachment with a valid token", async () => {
+  it("returns a PDF attachment with a valid token header", async () => {
     const { variantId } = seedProduct(5, { gstPercent: 18 });
     const o = await placeOrder(variantId, 1);
-    const res = await app.request(`/api/orders/${o.orderNumber}/invoice.pdf?token=${encodeURIComponent(o.token)}`);
+    const res = await app.request(`/api/orders/${o.orderNumber}/invoice.pdf`, {
+      headers: { "X-Order-Token": o.token },
+    });
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("application/pdf");
-    expect(res.headers.get("content-disposition")).toContain(`zain-wear-invoice-${o.orderNumber}.pdf`);
+    expect(res.headers.get("content-disposition")).toContain(`totbay-invoice-${o.orderNumber}.pdf`);
     const bytes = new Uint8Array(await res.arrayBuffer());
     expect(new TextDecoder().decode(bytes.subarray(0, 5))).toBe("%PDF-");
     expect(bytes.length).toBeGreaterThan(500);
   });
 
-  it("404s without or with a bad token", async () => {
+  it("404s without, with a query token, or with a bad token", async () => {
     const { variantId } = seedProduct(5);
     const o = await placeOrder(variantId, 1);
     expect((await app.request(`/api/orders/${o.orderNumber}/invoice.pdf`)).status).toBe(404);
-    expect((await app.request(`/api/orders/${o.orderNumber}/invoice.pdf?token=${"z".repeat(43)}`)).status).toBe(404);
+    expect((await app.request(`/api/orders/${o.orderNumber}/invoice.pdf?token=${encodeURIComponent(o.token)}`)).status).toBe(404);
+    expect((await app.request(`/api/orders/${o.orderNumber}/invoice.pdf`, { headers: { "X-Order-Token": "z".repeat(43) } })).status).toBe(404);
   });
 });

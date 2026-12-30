@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import type { DB } from "@/server/db/client";
+import { setDb, type DB } from "@/server/db/client";
 import { activityLog, cities, orders, orderStatusHistory, phoneBlacklist, productVariants, stockMovements } from "@/server/db/schema";
 import { seedCities } from "@/server/db/seed/cities";
 import { seedSettings } from "@/server/db/seed/settings";
@@ -38,6 +38,7 @@ let seq = 0;
 
 beforeEach(() => {
   db = createTestDb();
+  setDb(db);
   seedSettings(db);
   seedCities(db);
   actor = makeActor(db);
@@ -72,6 +73,7 @@ const request = (variantId: number, extra: Partial<PlaceOrderRequestInput> = {})
     customerName: "Hamza Ali",
     phone: "0321 7654321",
     cityId: lahore,
+    area: "Johar Town",
     addressLine: "House 7, Street 9, Johar Town",
     paymentMethod: "cod",
     ...extra,

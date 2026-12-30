@@ -90,6 +90,7 @@ export function CustomerAuthView({
   const [signInError, setSignInError] = React.useState<string | null>(null);
   const [signInFields, setSignInFields] = React.useState<Record<string, string>>({});
   const [signInPending, setSignInPending] = React.useState(false);
+  const signInPendingRef = React.useRef(false);
 
   // Sign-up form state
   const [signUpName, setSignUpName] = React.useState("");
@@ -100,6 +101,7 @@ export function CustomerAuthView({
   const [signUpError, setSignUpError] = React.useState<string | null>(null);
   const [signUpFields, setSignUpFields] = React.useState<Record<string, string>>({});
   const [signUpPending, setSignUpPending] = React.useState(false);
+  const signUpPendingRef = React.useRef(false);
 
   const handleTabChange = (nextTab: string) => {
     const resolved = nextTab === "signup" ? "signup" : "signin";
@@ -116,6 +118,7 @@ export function CustomerAuthView({
 
   const handleSignInSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (signInPendingRef.current) return;
     // Set just before navigating away: the button keeps its spinner until the
     // next page replaces this one, instead of flashing back to "Sign in".
     let navigating = false;
@@ -137,6 +140,7 @@ export function CustomerAuthView({
         return;
       }
 
+      signInPendingRef.current = true;
       setSignInPending(true);
       try {
         const res = await authClient.signIn.email({
@@ -159,7 +163,10 @@ export function CustomerAuthView({
       } catch {
         setSignInError(t("orders.ui.error.network"));
       } finally {
-        if (!navigating) setSignInPending(false);
+        if (!navigating) {
+          signInPendingRef.current = false;
+          setSignInPending(false);
+        }
       }
       return;
     }
@@ -178,6 +185,7 @@ export function CustomerAuthView({
       return;
     }
 
+    signInPendingRef.current = true;
     setSignInPending(true);
     try {
       const res = await authClient.signIn.phoneNumber({
@@ -200,12 +208,16 @@ export function CustomerAuthView({
     } catch {
       setSignInError(t("orders.ui.error.network"));
     } finally {
-      if (!navigating) setSignInPending(false);
+      if (!navigating) {
+        signInPendingRef.current = false;
+        setSignInPending(false);
+      }
     }
   };
 
   const handleSignUpSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (signUpPendingRef.current) return;
     let navigating = false;
     setSignUpError(null);
     setSignUpFields({});
@@ -228,6 +240,7 @@ export function CustomerAuthView({
       return;
     }
 
+    signUpPendingRef.current = true;
     setSignUpPending(true);
     try {
       const payload: Record<string, string> = {
@@ -288,9 +301,12 @@ export function CustomerAuthView({
       router.refresh();
     } catch {
       setSignUpError(t("orders.ui.error.network"));
-    } finally {
-      if (!navigating) setSignUpPending(false);
-    }
+      } finally {
+        if (!navigating) {
+          signUpPendingRef.current = false;
+          setSignUpPending(false);
+        }
+      }
   };
 
   const title = tab === "signup" ? t("auth.signUp.title") : t("auth.signIn.title", { name: storeName });

@@ -102,8 +102,6 @@ async function request<T>(
   return body as T;
 }
 
-const MAX_WISHLIST_HYDRATION_PAGES = 25;
-
 export const accountApi = {
   getProfile: (signal?: AbortSignal) => request<CustomerProfileDTO>("/api/me", { signal }),
   updateProfile: (input: UpdateProfileInput) =>
@@ -142,29 +140,22 @@ export const accountApi = {
   listCities: (signal?: AbortSignal) => request<StoreCitiesResult>("/api/store/cities", { signal }),
 
   /**
-   * Hydrates guest wishlist product cards via GET /api/products?limit=24&page=N.
-   * Stops early once every requested productId is resolved or `hasMore` is false.
+   * Hydrates guest wishlist product cards in a single batched GET /api/products?ids=... request.
    */
   async fetchProductsByIds(
     ids: number[],
     signal?: AbortSignal,
   ): Promise<Map<number, StorefrontProductCard>> {
-    const wanted = new Set(ids.filter((id) => Number.isInteger(id) && id > 0));
+    const clean = Array.from(new Set(ids.filter((id) => Number.isInteger(id) && id > 0))).slice(0, 50);
     const found = new Map<number, StorefrontProductCard>();
-    if (wanted.size === 0) return found;
+    if (clean.length === 0) return found;
 
-    for (let page = 1; page <= MAX_WISHLIST_HYDRATION_PAGES; page++) {
-      const res = await request<StorefrontProductListResult>(`/api/products?limit=24&page=${page}`, {
-        signal,
-      });
-      for (const product of res.items) {
-        if (wanted.has(product.id)) {
-          found.set(product.id, product);
-        }
-      }
-      if (found.size >= wanted.size || !res.hasMore) {
-        break;
-      }
+    const res = await request<StorefrontProductListResult>(
+      `/api/products?ids=${clean.join(",")}&limit=${Math.max(clean.length, 1)}`,
+      { signal },
+    );
+    for (const product of res.items) {
+      found.set(product.id, product);
     }
     return found;
   },

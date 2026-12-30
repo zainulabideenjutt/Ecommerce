@@ -32,6 +32,7 @@ const PURCHASE_KEY = "zw-analytics-purchase:";
 let state: "pending" | "on" | "off" = "pending";
 let activeGa4Id: string | null = null;
 let activeMetaPixelId: string | null = null;
+let lastTrackedPath: string | null = null;
 let queue: Array<() => void> = [];
 /** Fallback when localStorage is blocked (private mode): at least once per page load. */
 const sentThisLoad = new Set<string>();
@@ -164,6 +165,9 @@ export function startAnalytics(config: AnalyticsConfig): void {
     }
   }
   state = "on";
+  if (lastTrackedPath === null && typeof window !== "undefined") {
+    lastTrackedPath = window.location?.pathname ?? null;
+  }
   const pending = queue;
   queue = [];
   for (const send of pending) send();
@@ -182,10 +186,29 @@ export function trackPageView(): void {
   });
 }
 
+/** Tracks SPA route changes globally across layout groups (e.g. (store) ↔ (checkout)). */
+export function trackRouteChange(pathname: string): void {
+  if (typeof window === "undefined" || isAdminPath()) return;
+  if (lastTrackedPath === null) {
+    lastTrackedPath = pathname;
+    return;
+  }
+  if (lastTrackedPath === pathname) return;
+  lastTrackedPath = pathname;
+  if (activeGa4Id && typeof window.gtag === "function") {
+    window.gtag("event", "page_view", {
+      page_path: pathname,
+      page_location: window.location?.href,
+    });
+  }
+  trackPageView();
+}
+
 /** Stops GA4 and Meta Pixel if previously loaded in the same tab (e.g. storefront → /admin SPA nav). */
 export function disableAnalyticsForAdmin(ga4Id?: string | null): void {
   state = "off";
   activeMetaPixelId = null;
+  lastTrackedPath = null;
   queue = [];
   if (typeof window === "undefined") return;
   const id = ga4Id ?? activeGa4Id;
@@ -212,6 +235,7 @@ export function resetAnalyticsForTests(): void {
   state = "pending";
   activeGa4Id = null;
   activeMetaPixelId = null;
+  lastTrackedPath = null;
   queue = [];
   sentThisLoad.clear();
   sentPageViewCapiIds.clear();

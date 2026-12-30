@@ -173,6 +173,7 @@ function PayOrderView({
   const preferred = online.find((c) => c.method === order.paymentMethod)?.method ?? online[0]?.method ?? null;
   const [method, setMethod] = React.useState<OnlinePaymentMethod | null>(preferred);
   const [busy, setBusy] = React.useState<"pay" | "cod" | null>(null);
+  const busyRef = React.useRef(false);
   const [redirect, setRedirect] = React.useState<{ form: GatewayForm; method: OnlinePaymentMethod } | null>(null);
   const minutesLeft = useMinutesLeft(payment.expiresAt);
 
@@ -194,7 +195,8 @@ function PayOrderView({
             : null;
 
   async function pay() {
-    if (!method) return;
+    if (!method || busyRef.current) return;
+    busyRef.current = true;
     setBusy("pay");
     try {
       const res = await startPayment(order.orderNumber, method, token);
@@ -205,12 +207,15 @@ function PayOrderView({
       }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t("orders.ui.error.generic"));
+      busyRef.current = false;
       setBusy(null);
       onReload();
     }
   }
 
   async function switchToCod() {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy("cod");
     try {
       await startPayment(order.orderNumber, "cod", token);
@@ -219,6 +224,7 @@ function PayOrderView({
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t("orders.ui.error.generic"));
     } finally {
+      busyRef.current = false;
       setBusy(null);
     }
   }

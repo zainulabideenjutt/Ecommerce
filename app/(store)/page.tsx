@@ -73,7 +73,7 @@ export default function Home() {
         "@type": "WebSite",
         "@id": `${homeUrl}#website`,
         name: config.store.name,
-        alternateName: [`${config.store.name} Pakistan`, `${config.store.name}.com`],
+        alternateName: [`${config.store.name} Pakistan`, new URL(homeUrl).hostname],
         url: homeUrl,
         description: t("home.seo.defaultDescription", { name: config.store.name }),
         inLanguage: "en-PK",
@@ -200,6 +200,7 @@ export default function Home() {
         sections={home.sections}
         whatsappUrl={whatsapp}
         whatsappProductMessage={config.store.whatsappProductMessage}
+        prioritizeFirstSection={home.banners.length === 0}
       />
 
       <section
@@ -226,7 +227,7 @@ export default function Home() {
                       {i + 1}
                     </span>
                     <h3 className="mb-1.5 text-base font-semibold">
-                      <span className="sr-only">Step {i + 1}: </span>
+                      <span className="sr-only">{t("home.stepPrefix", { step: i + 1 })}</span>
                       {step.title}
                     </h3>
                     <p className="text-sm leading-relaxed text-muted-foreground">{step.body}</p>

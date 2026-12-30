@@ -63,7 +63,7 @@ export const pushSwitchSchema = z.object({
 });
 
 export const pushTestRequestSchema = z.object({
-  endpoint: z.url().max(2000).optional(),
+  endpoint: z.url().max(2000).refine(isSafePushEndpoint, "Invalid push endpoint.").optional(),
 });
 
 export interface PublicPushConfig {

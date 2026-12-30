@@ -134,7 +134,10 @@ async function normalizePhoneAndForward(c: Context, targetPathname: string): Pro
 
 // Mounted at "/auth" in server/app.ts BEFORE `.all("/auth/*", ...)`.
 export const authExtrasRoutes = new Hono()
-  .post("/sign-up/email", async (c) => {
+  .post(
+    "/sign-up/email",
+    rateLimit({ name: "sign-up", limit: 10, windowMs: TEN_MINUTES }),
+    async (c) => {
     let raw: unknown;
     try {
       raw = await c.req.json();

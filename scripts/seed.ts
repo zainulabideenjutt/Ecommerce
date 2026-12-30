@@ -1,5 +1,6 @@
 import "dotenv/config";
-import { openDatabase, runMigrations, type DB } from "../server/db/client";
+import type { DB } from "../server/db/client";
+import { openDatabase, runMigrations } from "../server/db/local";
 import { seedFirstAdmin } from "../server/db/seed/admin";
 import { seedAttributes } from "../server/db/seed/attributes";
 import { seedCities } from "../server/db/seed/cities";
@@ -22,7 +23,7 @@ const seeders: Array<{ name: string; run: (db: DB) => unknown }> = [
   { name: "first admin", run: seedFirstAdmin },
 ];
 
-const db = openDatabase(env().databasePath);
+const db = openDatabase(env().databasePath) as unknown as DB;
 runMigrations(db);
 for (const seeder of seeders) {
   const note = await seeder.run(db);

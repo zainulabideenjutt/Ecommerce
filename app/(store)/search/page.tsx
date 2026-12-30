@@ -13,6 +13,7 @@ import {
 import { t } from "@/i18n";
 import { getDb } from "@/server/db/client";
 import { getSearchFacets, searchStorefrontProducts } from "@/server/services/search";
+import { getSettings } from "@/server/services/settings";
 import type { StorefrontFacets } from "@/shared/storefront";
 
 export const dynamic = "force-dynamic";
@@ -34,9 +35,10 @@ export async function generateMetadata({ searchParams }: SearchPageProps): Promi
   const rawSearchParams = await searchParams;
   const query = parseStorefrontSearchQuery(rawSearchParams);
   if (query.q) {
+    const fallbackTagline = getSettings(getDb(), ["store.tagline"])["store.tagline"] || t("store.tagline");
     return {
       title: t("search.resultsTitle", { query: query.q }),
-      description: t("store.tagline"),
+      description: fallbackTagline,
       // Result pages are endless variations of the catalog: keep them out of the index (NFR-10).
       robots: { index: false, follow: true },
     };

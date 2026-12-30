@@ -54,7 +54,12 @@ export const meRoutes = new Hono<AuthEnv>()
     rateLimit({ name: "me-password", limit: 5, windowMs: 10 * 60 * 1000 }),
     validate("json", changePasswordSchema),
     async (c) => {
-      await changeCustomerPassword(c.req.raw.headers, c.req.valid("json"));
+      const authHeaders = await changeCustomerPassword(c.req.raw.headers, c.req.valid("json"));
+      if (authHeaders) {
+        for (const cookie of authHeaders.getSetCookie()) {
+          c.header("Set-Cookie", cookie, { append: true });
+        }
+      }
       return c.json({ ok: true }, 200);
     },
   )

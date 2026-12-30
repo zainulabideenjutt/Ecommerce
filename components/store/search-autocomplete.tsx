@@ -297,15 +297,9 @@ export function SearchAutocomplete({
       </form>
 
       {showDropdown ? (
-        <div
-          id={listboxId}
-          role="listbox"
-          aria-label={t("search.suggest.label")}
-          aria-busy={showSkeleton || undefined}
-          className="absolute inset-x-0 top-full z-50 mt-1.5 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-lg"
-        >
+        <div className="absolute inset-x-0 top-full z-50 mt-1.5 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-lg">
           {showSkeleton ? (
-            <div className="space-y-1 p-1.5">
+            <div className="space-y-1 p-1.5" aria-busy="true">
               <p className="sr-only">{t("search.suggest.loading")}</p>
               {SKELETON_ROWS.map((row) => (
                 <div key={row} className="flex min-h-11 items-center gap-3 rounded-lg px-2.5 py-2">
@@ -321,6 +315,10 @@ export function SearchAutocomplete({
           ) : suggestions.length > 0 ? (
             <>
               <div
+                id={listboxId}
+                role="listbox"
+                aria-label={t("search.suggest.label")}
+                aria-busy={isPending || undefined}
                 className={cn(
                   "max-h-[min(65vh,26rem)] overflow-y-auto p-1.5 transition-opacity",
                   isPending && "opacity-70",
@@ -332,70 +330,68 @@ export function SearchAutocomplete({
                   const href = `/${item.categorySlug}/${item.slug}`;
 
                   return (
-                    <div
+                    <Link
                       key={item.id}
                       id={optionId}
                       role="option"
                       aria-selected={isActive}
+                      tabIndex={-1}
+                      href={href}
                       onMouseEnter={() => setActiveIndex(index)}
+                      onClick={() => {
+                        cancelPendingRequest();
+                        closeDropdown();
+                      }}
+                      className={cn(
+                        "flex min-h-11 w-full items-center gap-3 rounded-lg px-2.5 py-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        isActive ? "bg-accent text-accent-foreground" : "hover:bg-accent/70",
+                      )}
                     >
-                      <Link
-                        href={href}
-                        onClick={() => {
-                          cancelPendingRequest();
-                          closeDropdown();
-                        }}
-                        className={cn(
-                          "flex min-h-11 w-full items-center gap-3 rounded-lg px-2.5 py-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                          isActive ? "bg-accent text-accent-foreground" : "hover:bg-accent/70",
+                      <div className="h-[50px] w-[40px] shrink-0 overflow-hidden rounded-md border border-border/60 bg-muted">
+                        {item.image ? (
+                          <img
+                            src={item.image.src}
+                            srcSet={item.image.srcSet}
+                            sizes="40px"
+                            alt=""
+                            width={40}
+                            height={50}
+                            loading="lazy"
+                            decoding="async"
+                            className={cn("h-full w-full object-cover", !item.inStock && "opacity-70")}
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center text-muted-foreground/60">
+                            <Package aria-hidden className="size-4 stroke-[1.5]" />
+                          </div>
                         )}
-                      >
-                        <div className="h-[50px] w-[40px] shrink-0 overflow-hidden rounded-md border border-border/60 bg-muted">
-                          {item.image ? (
-                            <img
-                              src={item.image.src}
-                              srcSet={item.image.srcSet}
-                              sizes="40px"
-                              alt=""
-                              width={40}
-                              height={50}
-                              loading="lazy"
-                              decoding="async"
-                              className={cn("h-full w-full object-cover", !item.inStock && "opacity-70")}
-                            />
-                          ) : (
-                            <div className="flex h-full w-full items-center justify-center text-muted-foreground/60">
-                              <Package aria-hidden className="size-4 stroke-[1.5]" />
-                            </div>
-                          )}
-                        </div>
+                      </div>
 
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium text-foreground">{item.name}</p>
-                          <p className="mt-0.5 truncate text-xs text-muted-foreground">{item.categoryName}</p>
-                        </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-foreground">{item.name}</p>
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground">{item.categoryName}</p>
+                      </div>
 
-                        <div className="flex shrink-0 flex-col items-end gap-0.5 text-end tabular-nums">
-                          {item.onSale ? (
-                            <>
-                              <span className="text-sm font-semibold text-sale">
-                                {formatPKR(item.effectivePrice)}
-                              </span>
-                              <s className="text-xs text-muted-foreground">{formatPKR(item.listPrice)}</s>
-                            </>
-                          ) : (
-                            <span className="text-sm font-semibold text-foreground">
+                      <div className="flex shrink-0 flex-col items-end gap-0.5 text-end tabular-nums">
+                        {item.onSale ? (
+                          <>
+                            <span className="text-sm font-semibold text-sale">
                               {formatPKR(item.effectivePrice)}
                             </span>
-                          )}
-                          {!item.inStock ? (
-                            <Badge variant="destructive" className="h-4.5 px-1.5 text-[0.6875rem]">
-                              {t("catalog.badge.outOfStock")}
-                            </Badge>
-                          ) : null}
-                        </div>
-                      </Link>
-                    </div>
+                            <s className="text-xs text-muted-foreground">{formatPKR(item.listPrice)}</s>
+                          </>
+                        ) : (
+                          <span className="text-sm font-semibold text-foreground">
+                            {formatPKR(item.effectivePrice)}
+                          </span>
+                        )}
+                        {!item.inStock ? (
+                          <Badge variant="destructive" className="h-4.5 px-1.5 text-[0.6875rem]">
+                            {t("catalog.badge.outOfStock")}
+                          </Badge>
+                        ) : null}
+                      </div>
+                    </Link>
                   );
                 })}
               </div>

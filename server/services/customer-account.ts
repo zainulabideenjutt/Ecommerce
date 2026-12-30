@@ -132,16 +132,18 @@ export function updateCustomerProfile(
   return getCustomerProfile(db, userId);
 }
 
-export async function changeCustomerPassword(headers: Headers, input: ChangePasswordInput): Promise<void> {
+export async function changeCustomerPassword(headers: Headers, input: ChangePasswordInput): Promise<Headers | null> {
   try {
-    await getAuth().api.changePassword({
+    const res = await getAuth().api.changePassword({
       headers,
       body: {
         currentPassword: input.currentPassword,
         newPassword: input.newPassword,
         revokeOtherSessions: true,
       },
+      returnHeaders: true,
     });
+    return res.headers ?? null;
   } catch {
     throw new AppError(422, "VALIDATION_ERROR", "Current password is incorrect.", {
       currentPassword: ["Current password is incorrect."],

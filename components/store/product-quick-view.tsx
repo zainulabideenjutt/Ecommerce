@@ -426,8 +426,7 @@ export function ProductQuickView({
                                 <button
                                   key={val.id}
                                   type="button"
-                                  role="radio"
-                                  aria-checked={isSelected}
+                                  aria-pressed={isSelected}
                                   aria-label={
                                     inStock
                                       ? val.value
@@ -458,8 +457,7 @@ export function ProductQuickView({
                               <button
                                 key={val.id}
                                 type="button"
-                                role="radio"
-                                aria-checked={isSelected}
+                                aria-pressed={isSelected}
                                 aria-label={
                                   inStock
                                     ? val.value
@@ -579,7 +577,6 @@ export function ProductQuickView({
                         href={whatsappChatHref}
                         target="_blank"
                         rel="noopener noreferrer"
-                        aria-label={t("whatsappFab.label")}
                         data-testid="quick-view-whatsapp-btn"
                         onClick={handleWhatsAppOrder}
                       >

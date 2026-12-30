@@ -14,22 +14,24 @@ function itemCountLabel(count: number): string {
 
 const sectionMeta: Record<
   HomeSectionKey,
-  { kicker: string; href: string }
+  { kickerKey: Parameters<typeof t>[0]; href: string }
 > = {
-  category_tiles: { kicker: "01 · Collections", href: routes.shop },
-  featured: { kicker: "02 · Curated", href: "/shop?featured=1" },
-  new_arrivals: { kicker: "03 · Just landed", href: routes.newArrivals },
-  on_sale: { kicker: "04 · Offers", href: routes.onSale },
+  category_tiles: { kickerKey: "home.sectionKicker.categories", href: routes.shop },
+  featured: { kickerKey: "home.sectionKicker.featured", href: "/shop?featured=1" },
+  new_arrivals: { kickerKey: "home.sectionKicker.newArrivals", href: routes.newArrivals },
+  on_sale: { kickerKey: "home.sectionKicker.onSale", href: routes.onSale },
 };
 
 export function HomeSections({
   sections,
   whatsappUrl = null,
   whatsappProductMessage,
+  prioritizeFirstSection = false,
 }: {
   sections: StorefrontHomeSection[];
   whatsappUrl?: string | null;
   whatsappProductMessage?: string;
+  prioritizeFirstSection?: boolean;
 }) {
   const visibleSections = sections.filter((section) =>
     section.key === "category_tiles" ? section.categories.length > 0 : section.products.length > 0,
@@ -39,7 +41,8 @@ export function HomeSections({
 
   return (
     <div className="flex flex-col gap-7 pb-7 lg:gap-20 lg:pb-20">
-      {visibleSections.map((section) => {
+      {visibleSections.map((section, sectionIdx) => {
+        const isFirstPriority = prioritizeFirstSection && sectionIdx === 0;
         const headingId = `home-section-${section.key}`;
         const meta = sectionMeta[section.key];
         const isCategories = section.key === "category_tiles";
@@ -48,7 +51,7 @@ export function HomeSections({
           <div className="mb-4 flex items-baseline justify-between gap-4 lg:mb-8 lg:items-end">
             <div>
               <p className="mb-1 hidden font-mono text-xs tracking-widest text-muted-foreground uppercase lg:block">
-                {meta.kicker}
+                {t(meta.kickerKey)}
               </p>
               <h2 id={headingId} className="text-lg font-semibold tracking-tight lg:text-3xl">
                 {section.title}
@@ -74,7 +77,7 @@ export function HomeSections({
               <div className="px-4 lg:px-0">{header}</div>
               {/* A swipeable strip below lg, a four-column grid on desktop. */}
               <ul className="flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 lg:grid lg:grid-cols-4 lg:gap-6 lg:overflow-visible lg:px-0 lg:pb-0">
-                {section.categories.map((cat) => (
+                {section.categories.map((cat, catIdx) => (
                   <li key={cat.id} className="w-36 shrink-0 snap-start sm:w-48 lg:w-auto">
                     <Link
                       href={`/${cat.slug}`}
@@ -90,7 +93,7 @@ export function HomeSections({
                             alt={cat.name}
                             width={640}
                             height={640}
-                            loading="lazy"
+                            loading={isFirstPriority && catIdx < 4 ? "eager" : "lazy"}
                             decoding="async"
                             className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
                           />
@@ -124,10 +127,11 @@ export function HomeSections({
           >
             {header}
             <ul className="grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-6">
-              {section.products.map((product) => (
+              {section.products.map((product, productIdx) => (
                 <li key={product.id}>
                   <ProductCard
                     product={product}
+                    priority={isFirstPriority && productIdx < 4}
                     whatsappUrl={whatsappUrl}
                     whatsappProductMessage={whatsappProductMessage}
                   />

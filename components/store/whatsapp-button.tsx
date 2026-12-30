@@ -22,7 +22,7 @@ export function WhatsAppButton({
   if (!whatsappUrl) return null;
   const href = buildWhatsAppChatUrl(whatsappUrl, greeting);
   return (
-    <div className="fixed right-4 bottom-4 z-30 -translate-y-(--bottom-bar-height) transition-transform duration-200 ease-out print:hidden lg:right-6 lg:bottom-6">
+    <div className="fixed right-4 bottom-4 z-30 -translate-y-(--bottom-bar-height) transition-transform duration-200 ease-out max-lg:group-has-[[data-mobile-buybar]:not([inert])]/store:hidden print:hidden lg:right-6 lg:bottom-6">
       <a
         href={href}
         target="_blank"

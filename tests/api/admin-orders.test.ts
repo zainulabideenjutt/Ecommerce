@@ -96,6 +96,7 @@ async function placeOrder(
       phone: opts.phone ?? "03001234567",
       email: "",
       cityId: opts.cityId ?? lahore,
+      area: "Gulberg III",
       addressLine: "Flat 3, Block B, Gulberg III",
       paymentMethod: "cod",
     }),

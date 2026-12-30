@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { openDatabase } from "@/server/db/client";
+import { openDatabase } from "@/server/db/local";
 
 // Two connections to one file, like the web server and the job worker.
 const dir = mkdtempSync(path.join(tmpdir(), "db-client-"));

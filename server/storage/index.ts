@@ -41,14 +41,15 @@ export async function serveUpload(key: string, storage: Storage = getStorage()):
   const ext = key.split(".").pop()?.toLowerCase() ?? "";
   const sniffed = detectImageType(data);
   const type = sniffed ? imageContentType(sniffed) : CONTENT_TYPES[ext];
+  const isSvg = ext === "svg" || type === "image/svg+xml";
   return new Response(data as BodyInit, {
     headers: {
-      "Content-Type": type ?? "application/octet-stream",
+      "Content-Type": isSvg ? "application/octet-stream" : (type ?? "application/octet-stream"),
       "Content-Length": String(data.byteLength),
       "Cache-Control": "public, max-age=31536000, immutable",
       "X-Content-Type-Options": "nosniff",
-      ...(type ? {} : { "Content-Disposition": "attachment" }),
-      ...(ext === "svg" ? { "Content-Security-Policy": "script-src 'none'" } : {}),
+      ...(type && !isSvg ? {} : { "Content-Disposition": "attachment" }),
+      ...(isSvg ? { "Content-Security-Policy": "default-src 'none'; sandbox" } : {}),
     },
   });
 }

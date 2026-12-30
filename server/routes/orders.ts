@@ -28,8 +28,7 @@ import { t } from "@/i18n";
 
 const TEN_MINUTES = 10 * 60 * 1000;
 const numberParam = validate("param", z.object({ number: z.string().trim().min(1).max(20) }));
-const tokenQuery = validate("query", z.object({ token: z.string().max(128).optional() }));
-const guestToken = (c: Context) => c.req.header(ORDER_TOKEN_HEADER) ?? c.req.query("token") ?? null;
+const guestToken = (c: Context) => c.req.header(ORDER_TOKEN_HEADER) ?? null;
 /** FR-R.4: multipart with a JSON "data" field and an optional "photo" file. */
 async function readReturnRequest(c: Context) {
   const body = await c.req.parseBody().catch(() => {
@@ -82,7 +81,7 @@ export const checkoutRoutes = new Hono()
     },
   )
   // FR-P.3: the pay page's state, then pay online (again) or switch to COD.
-  .get("/orders/:number/pay", numberParam, tokenQuery, async (c) => {
+  .get("/orders/:number/pay", numberParam, async (c) => {
     const user = await getUserFromHeaders(c.req.raw.headers);
     c.header("Cache-Control", "private, no-store");
     return c.json(getPaymentPage(getDb(), c.req.valid("param").number, { token: guestToken(c), user }), 200);
@@ -115,7 +114,7 @@ export const orderRoutes = new Hono()
       return c.json(lookupOrder(getDb(), orderNumber, phone), 200);
     },
   )
-  .get("/:number/invoice.pdf", numberParam, tokenQuery, async (c) => {
+  .get("/:number/invoice.pdf", numberParam, async (c) => {
     const db = getDb();
     const user = await getUserFromHeaders(c.req.raw.headers);
     const order = orderDetail(db, getOrderForViewer(db, c.req.valid("param").number, { token: guestToken(c), user }));
@@ -123,11 +122,11 @@ export const orderRoutes = new Hono()
     const pdf = await renderInvoicePdf(order, getSetting(db, "store.name"));
     return c.body(pdf as Uint8Array<ArrayBuffer>, 200, {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="zain-wear-invoice-${order.orderNumber}.pdf"`,
+      "Content-Disposition": `attachment; filename="totbay-invoice-${order.orderNumber}.pdf"`,
       "Cache-Control": "private, no-store",
     });
   })
-  .get("/:number", numberParam, tokenQuery, async (c) => {
+  .get("/:number", numberParam, async (c) => {
     const db = getDb();
     const user = await getUserFromHeaders(c.req.raw.headers);
     c.header("Cache-Control", "private, no-store");

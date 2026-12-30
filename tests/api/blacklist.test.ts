@@ -68,6 +68,7 @@ async function placeOrder(phone: string) {
       customerName: "Kamran Shah",
       phone,
       cityId: lahore,
+      area: "Township",
       addressLine: "House 1, Street 2, Township",
       paymentMethod: "cod",
     }),

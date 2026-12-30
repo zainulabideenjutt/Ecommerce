@@ -203,6 +203,13 @@ export function CheckoutPage() {
 
   // Saved addresses for signed-in users (GET /api/me/addresses).
   const userId = session?.user?.id ?? null;
+  const sessionUserName = session?.user?.name ?? "";
+  const sessionUserEmail = session?.user?.email ?? "";
+  const sessionUserPhone =
+    session?.user && "phoneNumber" in session.user && typeof session.user.phoneNumber === "string"
+      ? session.user.phoneNumber
+      : "";
+
   React.useEffect(() => {
     if (!userId) {
       setSavedAddresses(null);
@@ -232,18 +239,14 @@ export function CheckoutPage() {
               phone: preferred.phone,
               cityId: preferred.cityId,
               addressLine: preferred.addressLine,
-              email: v.email || visibleEmail(session?.user?.email),
+              email: v.email || visibleEmail(sessionUserEmail),
             }));
-          } else if (session?.user) {
-            const sessionPhone =
-              "phoneNumber" in session.user && typeof session.user.phoneNumber === "string"
-                ? session.user.phoneNumber
-                : "";
+          } else {
             setValues((v) => ({
               ...v,
-              customerName: v.customerName || session.user.name || "",
-              email: v.email || visibleEmail(session.user.email),
-              phone: v.phone || sessionPhone,
+              customerName: v.customerName || sessionUserName,
+              email: v.email || visibleEmail(sessionUserEmail),
+              phone: v.phone || sessionUserPhone,
             }));
           }
         }
@@ -252,7 +255,7 @@ export function CheckoutPage() {
         // Non-blocking: signed-in users can still type a new address manually.
       });
     return () => controller.abort();
-  }, [userId, session?.user]);
+  }, [userId, sessionUserName, sessionUserEmail, sessionUserPhone]);
 
   const itemsKey = items.map((i) => `${i.variantId}:${i.quantity}`).join(",");
   const normalizedPhone = normalizePkMobile(values.phone);
@@ -410,7 +413,7 @@ export function CheckoutPage() {
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting || !data) return;
+    if (submitting || !data || quote.status === "loading") return;
     setSubmitError(null);
 
     const appliedCouponCode = data.quote.appliedCoupon?.code ?? null;
@@ -521,7 +524,10 @@ export function CheckoutPage() {
   const isEmpty = isReady && items.length === 0 && !placed;
 
   const heading = (
-    <h1 className="text-xs font-semibold tracking-widest text-foreground uppercase">{t("checkout.heading")}</h1>
+    <div className="flex flex-col gap-1">
+      <p className="text-xs font-semibold tracking-widest text-brand uppercase">{t("checkout.heading")}</p>
+      <h1 className="font-heading text-2xl font-semibold tracking-tight lg:text-3xl">{t("checkout.placeOrder")}</h1>
+    </div>
   );
 
   return (
@@ -695,9 +701,10 @@ export function CheckoutPage() {
                       value={values.customerName}
                       maxLength={80}
                       aria-invalid={Boolean(errors.customerName)}
+                      aria-describedby={errors.customerName ? `${fieldIds.customerName}-error` : undefined}
                       onChange={(e) => set("customerName", e.target.value)}
                     />
-                    {errors.customerName ? <FieldError>{errors.customerName}</FieldError> : null}
+                    {errors.customerName ? <FieldError id={`${fieldIds.customerName}-error`}>{errors.customerName}</FieldError> : null}
                   </Field>
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -713,11 +720,11 @@ export function CheckoutPage() {
                         value={values.phone}
                         maxLength={20}
                         aria-invalid={Boolean(errors.phone)}
-                        aria-describedby="checkout-phone-hint"
+                        aria-describedby={errors.phone ? `checkout-phone-hint ${fieldIds.phone}-error` : "checkout-phone-hint"}
                         onChange={(e) => set("phone", e.target.value)}
                       />
                       <FieldDescription id="checkout-phone-hint">{t("checkout.field.phoneHint")}</FieldDescription>
-                      {errors.phone ? <FieldError>{errors.phone}</FieldError> : null}
+                      {errors.phone ? <FieldError id={`${fieldIds.phone}-error`}>{errors.phone}</FieldError> : null}
                     </Field>
 
                     <Field data-invalid={Boolean(errors.alternatePhone)}>
@@ -732,13 +739,13 @@ export function CheckoutPage() {
                         value={values.alternatePhone}
                         maxLength={20}
                         aria-invalid={Boolean(errors.alternatePhone)}
-                        aria-describedby="checkout-alt-phone-hint"
+                        aria-describedby={errors.alternatePhone ? `checkout-alt-phone-hint ${fieldIds.alternatePhone}-error` : "checkout-alt-phone-hint"}
                         onChange={(e) => set("alternatePhone", e.target.value)}
                       />
                       <FieldDescription id="checkout-alt-phone-hint">
                         {t("checkout.field.alternatePhoneHint")}
                       </FieldDescription>
-                      {errors.alternatePhone ? <FieldError>{errors.alternatePhone}</FieldError> : null}
+                      {errors.alternatePhone ? <FieldError id={`${fieldIds.alternatePhone}-error`}>{errors.alternatePhone}</FieldError> : null}
                     </Field>
                   </div>
 
@@ -753,10 +760,11 @@ export function CheckoutPage() {
                       value={values.email}
                       maxLength={120}
                       aria-invalid={Boolean(errors.email)}
+                      aria-describedby={errors.email ? `${fieldIds.email}-error` : undefined}
                       onChange={(e) => set("email", e.target.value)}
                     />
                     <FieldDescription>{t("checkout.field.emailHint")}</FieldDescription>
-                    {errors.email ? <FieldError>{errors.email}</FieldError> : null}
+                    {errors.email ? <FieldError id={`${fieldIds.email}-error`}>{errors.email}</FieldError> : null}
                   </Field>
                 </FieldGroup>
               </FieldSet>
@@ -778,7 +786,7 @@ export function CheckoutPage() {
                         invalid={Boolean(errors.cityId)}
                         onChange={(id) => set("cityId", id)}
                       />
-                      {errors.cityId ? <FieldError>{errors.cityId}</FieldError> : null}
+                      {errors.cityId ? <FieldError id={`${fieldIds.cityId}-error`}>{errors.cityId}</FieldError> : null}
                     </Field>
 
                     <Field data-invalid={Boolean(errors.area)}>
@@ -790,7 +798,7 @@ export function CheckoutPage() {
                         invalid={Boolean(errors.area)}
                         onChange={(area) => set("area", area)}
                       />
-                      {errors.area ? <FieldError>{errors.area}</FieldError> : null}
+                      {errors.area ? <FieldError id={`${fieldIds.area}-error`}>{errors.area}</FieldError> : null}
                     </Field>
                   </div>
 
@@ -805,9 +813,10 @@ export function CheckoutPage() {
                       placeholder={t("checkout.field.addressPlaceholder")}
                       value={values.addressLine}
                       aria-invalid={Boolean(errors.addressLine)}
+                      aria-describedby={errors.addressLine ? `${fieldIds.addressLine}-error` : undefined}
                       onChange={(e) => set("addressLine", e.target.value)}
                     />
-                    {errors.addressLine ? <FieldError>{errors.addressLine}</FieldError> : null}
+                    {errors.addressLine ? <FieldError id={`${fieldIds.addressLine}-error`}>{errors.addressLine}</FieldError> : null}
                   </Field>
 
                   <Field data-invalid={Boolean(errors.landmark)}>
@@ -819,9 +828,10 @@ export function CheckoutPage() {
                       maxLength={160}
                       placeholder={t("checkout.field.landmarkPlaceholder")}
                       aria-invalid={Boolean(errors.landmark)}
+                      aria-describedby={errors.landmark ? `${fieldIds.landmark}-error` : undefined}
                       onChange={(e) => set("landmark", e.target.value)}
                     />
-                    {errors.landmark ? <FieldError>{errors.landmark}</FieldError> : null}
+                    {errors.landmark ? <FieldError id={`${fieldIds.landmark}-error`}>{errors.landmark}</FieldError> : null}
                   </Field>
 
                   <Field data-invalid={Boolean(errors.notes)}>
@@ -834,9 +844,10 @@ export function CheckoutPage() {
                       placeholder={t("checkout.field.notesPlaceholder")}
                       value={values.notes}
                       aria-invalid={Boolean(errors.notes)}
+                      aria-describedby={errors.notes ? `${fieldIds.notes}-error` : undefined}
                       onChange={(e) => set("notes", e.target.value)}
                     />
-                    {errors.notes ? <FieldError>{errors.notes}</FieldError> : null}
+                    {errors.notes ? <FieldError id={`${fieldIds.notes}-error`}>{errors.notes}</FieldError> : null}
                   </Field>
                 </FieldGroup>
               </FieldSet>
@@ -949,8 +960,9 @@ function CityPicker({
           role="combobox"
           aria-expanded={open}
           aria-invalid={invalid}
+          aria-describedby={invalid ? `${fieldIds.cityId}-error` : undefined}
           disabled={!cities}
-          className="h-11 w-full justify-between border-transparent bg-field font-normal transition-colors hover:bg-surface-mid aria-expanded:bg-surface-mid aria-invalid:border-destructive lg:h-9"
+          className="h-11 w-full justify-between border-input bg-field font-normal transition-colors hover:bg-surface-mid aria-expanded:bg-surface-mid aria-invalid:border-destructive lg:h-9"
         >
           <span className={selected ? "truncate" : "truncate text-muted-foreground"}>
             {selected
@@ -1021,8 +1033,9 @@ function AreaPicker({
         role="combobox"
         aria-expanded={false}
         aria-invalid={invalid}
+        aria-describedby={invalid ? `${fieldIds.area}-error` : undefined}
         disabled
-        className="h-11 w-full justify-between border-transparent bg-field font-normal aria-invalid:border-destructive lg:h-9"
+        className="h-11 w-full justify-between border-input bg-field font-normal aria-invalid:border-destructive lg:h-9"
       >
         <span className="truncate text-muted-foreground">{t("checkout.field.areaSelectCityFirst")}</span>
         <ChevronsUpDown aria-hidden className="size-4 shrink-0 opacity-60" />

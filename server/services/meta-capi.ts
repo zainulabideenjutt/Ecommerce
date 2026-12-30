@@ -474,7 +474,7 @@ export async function processMetaCapiJob(
   }
 
   if (result.ok) {
-    if (!process.env.VITEST) {
+    if (!process.env.VITEST && process.env.META_CAPI_DEBUG === "1") {
       console.log("[meta-capi] delivered", {
         event: payload.event_name,
         eventId: payload.event_id,
@@ -617,7 +617,7 @@ export async function sendMetaCapiTestEvent(
     };
   }
 
-  if (!process.env.VITEST) {
+  if (!process.env.VITEST && process.env.META_CAPI_DEBUG === "1") {
     console.log("[meta-capi] test result", {
       ok: res.ok,
       pixelId: config.pixelId,

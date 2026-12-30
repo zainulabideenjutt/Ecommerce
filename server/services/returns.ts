@@ -30,6 +30,7 @@ import { drainSoon } from "../queue/drain";
 import { getStorage, type Storage } from "../storage";
 import { logActivity } from "./activity-log";
 import { adminOrderDetail, staffActor, variantSnapshots } from "./admin-orders";
+import { imageContentType } from "../lib/image-bytes";
 import { detectImageType, type UploadFile } from "./images";
 import {
   getOrderForViewer,
@@ -325,7 +326,7 @@ export function adminReturnDetail(db: Conn, id: number): AdminReturnDetail {
   };
 }
 
-const PHOTO_TYPES: Record<string, string> = { jpg: "image/jpeg", png: "image/png", webp: "image/webp", avif: "image/avif" };
+// Real image MIME type is sniffed from bytes in returnPhoto().
 
 /** The customer's photo, for staff only (never served from /uploads). */
 export async function returnPhoto(db: Conn, id: number, deps: ReturnDeps = {}): Promise<{ data: Uint8Array; contentType: string } | null> {
@@ -333,7 +334,8 @@ export async function returnPhoto(db: Conn, id: number, deps: ReturnDeps = {}): 
   if (!key) return null;
   const data = await (deps.storage ?? getStorage()).get(key);
   if (!data) return null;
-  return { data, contentType: PHOTO_TYPES[key.split(".").pop() ?? ""] ?? "application/octet-stream" };
+  const sniffed = detectImageType(data);
+  return { data, contentType: sniffed ? imageContentType(sniffed) : "application/octet-stream" };
 }
 
 export function decideReturn(db: DB, actor: StaffUser, id: number, decision: "approved" | "rejected", note: string | null | undefined, meta: Meta = {}) {
@@ -548,7 +550,7 @@ export function createReplacementOrder(
       }
 
       const orderNumber = nextOrderNumber(tx);
-      const idempotencyKey = `replacement-${req.id}`;
+      const idempotencyKey = `replacement-${req.id}-${randomBytes(12).toString("hex")}`;
       const order = tx
         .insert(orders)
         .values({

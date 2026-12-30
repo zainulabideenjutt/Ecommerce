@@ -1,5 +1,5 @@
-import { OrderDetailSkeleton } from "@/components/admin/orders/skeletons";
+import { FormPageSkeleton } from "@/components/admin/page-skeletons";
 
-export default function OrderDetailLoading() {
-  return <OrderDetailSkeleton />;
+export default function Loading() {
+  return <FormPageSkeleton fields={5} />;
 }

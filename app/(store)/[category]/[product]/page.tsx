@@ -14,7 +14,8 @@ import {
 import { t } from "@/i18n";
 import { getDb } from "@/server/db/client";
 import { listProductReviews } from "@/server/services/reviews";
-import { largestImage, plainExcerpt, shareMetadata } from "@/server/services/seo";
+import { getSettings } from "@/server/services/settings";
+import { largestImage, plainExcerpt, productJsonLd, breadcrumbJsonLd, serializeJsonLd, shareMetadata } from "@/server/services/seo";
 import { getRelatedProducts, getStorefrontProductDetail } from "@/server/services/storefront-catalog";
 import { getPublicStoreConfig } from "@/server/services/store-config";
 import { paisaToRupees } from "@/shared/money";
@@ -31,7 +32,8 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
   const product = getStorefrontProductDetail(db, productSlug);
   if (!product) notFound();
   const title = product.metaTitle || product.name;
-  const description = product.metaDescription || plainExcerpt(product.descriptionHtml) || t("store.tagline");
+  const fallbackTagline = getSettings(db, ["store.tagline"])["store.tagline"] || t("store.tagline");
+  const description = product.metaDescription || plainExcerpt(product.descriptionHtml) || fallbackTagline;
   const cover = product.images[0];
   return {
     title,
@@ -70,11 +72,19 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
   const related = getRelatedProducts(db, product.slug, 4);
   const config = getPublicStoreConfig(db);
+  const crumbsLd = breadcrumbJsonLd([
+    { name: t("nav.home"), path: "/" },
+    ...(product.category.parent ? [{ name: product.category.parent.name, path: `/${product.category.parent.slug}` }] : []),
+    { name: product.category.name, path: `/${product.category.slug}` },
+    { name: product.name },
+  ]);
+  const prodLd = productJsonLd(product, config.store.name);
 
   return (
     // data-product-page switches the phone header to its product form (site-header.tsx). It sits at the
     // start of the page so the header is right from the first paint and nothing jumps.
     <div data-product-page="" className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 sm:px-6 sm:pt-4 lg:px-12 lg:py-6">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd([prodLd, crumbsLd]) }} />
       <Breadcrumb aria-label={t("catalog.breadcrumbLabel")} className="hidden sm:block">
         <BreadcrumbList className="text-xs">
           <BreadcrumbItem>

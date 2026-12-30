@@ -90,6 +90,7 @@ async function buy(cookie: string | null, status: "shipped" | "delivered" | "ret
         customerName: "Ayesha Khan",
         phone: "03001234567",
         cityId,
+        area: "Johar Town",
         addressLine: "House 5, Street 9, Johar Town",
         paymentMethod: "cod",
       }),
@@ -267,7 +268,7 @@ describe("review photos", () => {
     await json(await admin(`/${created.id}`, "PATCH", { status: "approved" }), 200);
     const open = await app.request(url);
     expect(open.status).toBe(200);
-    expect(open.headers.get("content-type")).toBe("image/webp");
+    expect(open.headers.get("content-type")).toBe("image/png");
     expect((await publicReviews()).reviews[0]!.photo).toEqual({ thumb: `/api/reviews/${created.id}/photo?w=320`, full: url });
 
     expect((await admin(`/${created.id}`, "DELETE")).status).toBe(204);

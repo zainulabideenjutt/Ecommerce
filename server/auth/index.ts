@@ -29,7 +29,15 @@ export function googleCredentials(): { clientId: string; clientSecret: string } 
 const OTP_ATTEMPTS = 4;
 
 // Self-service account endpoints team accounts may not use (see hooks.before below).
-const TEAM_BLOCKED_PATHS = new Set(["/update-user", "/change-email", "/change-password", "/set-password", "/delete-user"]);
+const TEAM_BLOCKED_PATHS = new Set([
+  "/update-user",
+  "/change-email",
+  "/change-password",
+  "/set-password",
+  "/delete-user",
+  "/phone-number/send-otp",
+  "/phone-number/verify",
+]);
 
 // Better Auth (www.better-auth.com/docs): email + password, phoneNumber (WhatsApp OTP),
 // admin plugin roles, argon2id password hashes (NFR-6), login rate limit stored in SQLite (NFR-7).
@@ -210,7 +218,7 @@ export function createAuth(db: DB) {
       },
     },
     advanced: {
-      useSecureCookies: nodeEnv === "production",
+      useSecureCookies: nodeEnv === "production" || appUrl.startsWith("https://"),
       // Better Auth skips its origin/CSRF check under test runners by default; keep it on
       // everywhere so tests exercise the same protection as production (NFR-7).
       disableOriginCheck: false,

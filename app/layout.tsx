@@ -55,10 +55,12 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     }
   }
 
+  const domainVerification = process.env.META_DOMAIN_VERIFICATION || "56vzyuwi6h3hmchmdbxfwtzz76ecur";
+
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <meta name="facebook-domain-verification" content="56vzyuwi6h3hmchmdbxfwtzz76ecur" />
+        <meta name="facebook-domain-verification" content={domainVerification} />
         {metaPixelScript ? <script id="meta-pixel-base" dangerouslySetInnerHTML={{ __html: metaPixelScript }} /> : null}
       </head>
       <body>

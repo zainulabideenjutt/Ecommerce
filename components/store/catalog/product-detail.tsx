@@ -340,20 +340,18 @@ export function ProductDetail({
               <p className="text-xs font-semibold tracking-widest text-brand uppercase">{product.brand.name}</p>
             ) : null}
             <h1 className="font-heading text-xl font-semibold tracking-tight text-foreground lg:text-3xl">{product.name}</h1>
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <div className="flex flex-col items-start gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-4">
               {product.ratingCount > 0 ? (
                 <a
                   href="#reviews"
                   aria-label={t("product.reviews.jump", { rating: product.ratingAvg.toFixed(1), count: product.ratingCount })}
-                  className="relative inline-flex items-center gap-1 text-xs font-medium text-foreground tabular-nums underline-offset-4 after:absolute after:-inset-3 hover:underline"
+                  className="relative inline-flex items-center gap-1 rounded-sm text-xs font-medium text-foreground tabular-nums underline-offset-4 after:absolute after:-inset-3 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Star aria-hidden className="size-3.5 fill-current text-highlight" />
                   <span>{product.ratingAvg.toFixed(1)}</span>
                   <span className="text-muted-foreground">({product.ratingCount})</span>
                 </a>
-              ) : (
-                <span />
-              )}
+              ) : null}
               {selectedVariant ? (
                 <span className="font-mono text-xs text-muted-foreground">
                   {t("product.sku", { sku: selectedVariant.sku })}
@@ -405,7 +403,7 @@ export function ProductDetail({
                     </div>
 
                     <div
-                      role="radiogroup"
+                      role="group"
                       aria-label={group.name}
                       className={isColor ? "flex flex-wrap gap-2.5" : "grid grid-cols-4 gap-2 sm:grid-cols-5"}
                     >
@@ -416,8 +414,7 @@ export function ProductDetail({
                           <button
                             key={val.id}
                             type="button"
-                            role="radio"
-                            aria-checked={isSelected}
+                            aria-pressed={isSelected}
                             aria-label={inStock ? val.value : t("product.stock.soldOutOption", { value: val.value })}
                             title={val.value}
                             onClick={() => handleSelectOption(group.id, val.id)}
@@ -563,7 +560,6 @@ export function ProductDetail({
                     href={whatsappChatHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    aria-label={t("whatsappFab.label")}
                     data-testid="product-whatsapp-btn"
                     onClick={() => handleWhatsAppOrder("product_page")}
                   >
@@ -741,7 +737,6 @@ export function ProductDetail({
                   href={whatsappChatHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label={t("whatsappFab.label")}
                   data-testid="sticky-whatsapp-btn"
                   onClick={() => handleWhatsAppOrder("sticky_bar")}
                 >

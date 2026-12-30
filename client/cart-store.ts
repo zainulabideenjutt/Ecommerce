@@ -37,10 +37,34 @@ function resolveStorage(): StorageApi | undefined {
   if (typeof window === "undefined") {
     return undefined;
   }
+  const fallback = createFallbackMemoryStorage();
   try {
-    return window.localStorage;
+    const ls = window.localStorage;
+    return {
+      getItem(key: string) {
+        try {
+          return ls.getItem(key);
+        } catch {
+          return fallback.getItem(key);
+        }
+      },
+      setItem(key: string, value: string) {
+        try {
+          ls.setItem(key, value);
+        } catch {
+          fallback.setItem(key, value);
+        }
+      },
+      removeItem(key: string) {
+        try {
+          ls.removeItem(key);
+        } catch {
+          fallback.removeItem(key);
+        }
+      },
+    };
   } catch {
-    return createFallbackMemoryStorage();
+    return fallback;
   }
 }
 
@@ -107,6 +131,7 @@ const PENDING_KEY = "zainwear_cart_pending_v1";
 
 let remoteWrites: Promise<unknown> = Promise.resolve();
 let mirrorUserId: string | null = null;
+const inFlightPendingKeys = new Set<string>();
 
 export function getCartOwner(): string | null {
   return resolveStorage()?.getItem(CART_OWNER_STORAGE_KEY) ?? null;
@@ -168,8 +193,13 @@ function sendToServer(variantId: number, quantity: number): Promise<void> {
 
 function pushToServer(variantId: number, quantity: number): void {
   if (typeof window === "undefined" || (!mirrorUserId && !getCartOwner())) return;
+  const key = String(variantId);
   writePending({ ...readPending(), [variantId]: quantity });
-  remoteWrites = remoteWrites.then(() => sendToServer(variantId, quantity));
+  inFlightPendingKeys.add(key);
+  remoteWrites = remoteWrites.then(async () => {
+    await sendToServer(variantId, quantity);
+    inFlightPendingKeys.delete(key);
+  });
 }
 
 function replaceLocalCart(items: GuestCartItem[]): void {
@@ -217,27 +247,45 @@ export async function syncCartForUser(userId: string): Promise<void> {
     replaceLocalCart([]);
     setCartOwner(null);
   }
-  mirrorUserId = userId;
   const merging = getCartOwner() !== userId;
   if (merging) writePending({});
+  // Only enqueue pending keys that aren't already queued/in-flight from pushToServer.
   for (const [key, quantity] of Object.entries(readPending())) {
-    remoteWrites = remoteWrites.then(() => sendToServer(Number(key), quantity));
+    if (inFlightPendingKeys.has(key)) continue;
+    inFlightPendingKeys.add(key);
+    remoteWrites = remoteWrites.then(async () => {
+      await sendToServer(Number(key), quantity);
+      inFlightPendingKeys.delete(key);
+    });
   }
-  await remoteWrites;
-  const res = await fetch(merging ? "/api/cart/merge" : "/api/cart", {
-    method: merging ? "POST" : "GET",
-    credentials: "same-origin",
-    cache: "no-store",
-    ...(merging
-      ? {
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ items: Array.from(guestCartCollection.values(), (i) => ({ ...i })) }),
-        }
-      : {}),
-  });
-  if (!res.ok || mirrorUserId !== userId) return;
-  const body = (await res.json()) as CustomerCartResponse;
-  if (body.userId !== userId) return;
+  // Serialize the merge/fetch behind pending writes and defer mirrorUserId mutations until done.
+  const previousMirror = mirrorUserId;
+  mirrorUserId = null;
+  let body: CustomerCartResponse | null = null;
+  try {
+    await remoteWrites;
+    const res = await fetch(merging ? "/api/cart/merge" : "/api/cart", {
+      method: merging ? "POST" : "GET",
+      credentials: "same-origin",
+      cache: "no-store",
+      ...(merging
+        ? {
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ items: Array.from(guestCartCollection.values(), (i) => ({ ...i })) }),
+          }
+        : {}),
+    });
+    if (!res.ok) {
+      mirrorUserId = previousMirror === userId ? userId : previousMirror;
+      return;
+    }
+    body = (await res.json().catch(() => null)) as CustomerCartResponse | null;
+  } catch {
+    mirrorUserId = previousMirror === userId ? userId : previousMirror;
+    return;
+  }
+  if (!body || body.userId !== userId) return;
+  mirrorUserId = userId;
   setCartOwner(userId);
   replaceLocalCart(withPending(body.items));
 }

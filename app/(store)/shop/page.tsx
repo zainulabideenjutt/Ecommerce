@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/breadcrumb";
 import { t } from "@/i18n";
 import { getDb } from "@/server/db/client";
-import { shareMetadata } from "@/server/services/seo";
+import { breadcrumbJsonLd, serializeJsonLd, shareMetadata } from "@/server/services/seo";
 import {
   getStorefrontFacets,
   listPublicCategories,
@@ -55,8 +55,14 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
     ? t("catalog.activeFilter.onSale")
     : t("catalog.shop.title");
 
+  const crumbsLd = breadcrumbJsonLd([
+    { name: t("nav.home"), path: "/" },
+    { name: t("catalog.title") },
+  ]);
+
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-4 sm:px-6 lg:px-12 lg:py-6">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(crumbsLd) }} />
       <Breadcrumb aria-label={t("catalog.breadcrumbLabel")}>
         <BreadcrumbList className="text-xs">
           <BreadcrumbItem>

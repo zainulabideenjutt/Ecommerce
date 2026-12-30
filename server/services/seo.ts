@@ -1,6 +1,8 @@
 import { and, asc, eq, isNull } from "drizzle-orm";
 import type { Metadata } from "next";
 import { imageSources } from "@/shared/images";
+import { paisaToRupees } from "@/shared/money";
+import type { StorefrontProductDetail } from "@/shared/storefront";
 import type { Conn } from "../db/client";
 import { pages, products } from "../db/schema";
 import { env } from "../lib/env";
@@ -57,9 +59,11 @@ export interface ShareInput {
  * openGraph, so every page builds the full set here, including the store name and fallback logo.
  */
 export function shareMetadata(conn: Conn, input: ShareInput): Pick<Metadata, "alternates" | "openGraph" | "twitter"> {
-  const s = getSettings(conn, ["store.name", "store.logo_key"]);
-  const image = input.image ?? (s["store.logo_key"] ? largestImage(imageSources(s["store.logo_key"], "logo")) : null);
-  const description = input.description || undefined;
+  const s = getSettings(conn, ["store.name", "store.tagline", "store.logo_key"]);
+  const image =
+    input.image ??
+    (s["store.logo_key"] ? largestImage(imageSources(s["store.logo_key"], "logo")) : "/opengraph-image.png");
+  const description = input.description || s["store.tagline"] || undefined;
   const images = image ? [{ url: image, alt: input.imageAlt || input.title }] : undefined;
   return {
     alternates: { canonical: input.path },
@@ -73,6 +77,82 @@ export function shareMetadata(conn: Conn, input: ShareInput): Pick<Metadata, "al
       images,
     },
     twitter: { card: image ? "summary_large_image" : "summary", title: input.title, description, images: images?.map((i) => i.url) },
+  };
+}
+
+/** Safely serializes JSON-LD so `</script>` cannot break out of a script tag. */
+export function serializeJsonLd(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, "\\u003c");
+}
+
+export function breadcrumbJsonLd(items: ReadonlyArray<{ name: string; path?: string }>) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((item, idx) => ({
+      "@type": "ListItem",
+      position: idx + 1,
+      name: item.name,
+      ...(item.path ? { item: absoluteUrl(item.path) } : {}),
+    })),
+  };
+}
+
+export function productJsonLd(product: StorefrontProductDetail, storeName: string) {
+  const url = absoluteUrl(`/${product.category.slug}/${product.slug}`);
+  const images = product.images
+    .map((img) => largestImage(img))
+    .filter((u): u is string => Boolean(u))
+    .map((u) => absoluteUrl(u));
+  const firstSku = product.variants[0]?.sku;
+  return {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    url,
+    description: product.metaDescription || plainExcerpt(product.descriptionHtml) || product.name,
+    ...(images.length > 0 ? { image: images } : {}),
+    ...(firstSku ? { sku: firstSku } : {}),
+    brand: {
+      "@type": "Brand",
+      name: product.brand?.name || storeName,
+    },
+    offers: {
+      "@type": "Offer",
+      url,
+      priceCurrency: "PKR",
+      price: paisaToRupees(product.effectivePrice).toFixed(2),
+      availability: product.inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+      itemCondition: "https://schema.org/NewCondition",
+      seller: {
+        "@type": "Organization",
+        name: storeName,
+      },
+    },
+    ...(product.ratingCount > 0
+      ? {
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue: Number(product.ratingAvg.toFixed(1)),
+            reviewCount: product.ratingCount,
+          },
+        }
+      : {}),
+  };
+}
+
+export function faqJsonLd(faqs: ReadonlyArray<{ question: string; answer: string }>) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map((f) => ({
+      "@type": "Question",
+      name: f.question,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: f.answer,
+      },
+    })),
   };
 }
 

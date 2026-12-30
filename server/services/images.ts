@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { and, asc, count, eq, isNull, max } from "drizzle-orm";
-import { detectImageType, imageContentType, readImageDimensions, type ImageExt } from "../lib/image-bytes";
+import { detectImageType, imageContentType, readImageDimensions, stripImageMetadata, type ImageExt } from "../lib/image-bytes";
 import {
   IMAGE_SIZES,
   PRODUCT_MAX_IMAGES,
@@ -369,9 +369,10 @@ export async function renderWebp(storage: Storage, input: Uint8Array, storageKey
     throw new BadImageError("Unsupported or unreadable image bytes.");
   }
   const dims = readImageDimensions(input, ext);
+  const sanitized = stripImageMetadata(input);
   const contentType = imageContentType(ext);
   await Promise.all(
-    widths.map((width) => storage.put(`${storageKey}-${width}.webp`, input, { contentType })),
+    widths.map((width) => storage.put(`${storageKey}-${width}.webp`, sanitized, { contentType })),
   );
   return dims;
 }

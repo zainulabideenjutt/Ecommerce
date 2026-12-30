@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import ArrowRight from "lucide-react/icons/arrow-right";
 import LoaderCircle from "lucide-react/icons/loader-circle";
@@ -186,6 +187,7 @@ export function SearchResults({
 
   const searchInputRef = React.useRef<HTMLInputElement>(null);
   const abortRef = React.useRef<AbortController | null>(null);
+  const loadMoreAbortRef = React.useRef<AbortController | null>(null);
   const serverKey = serializeInitialParams(initialParams);
   const prevServerKeyRef = React.useRef(serverKey);
   // Which params the results on screen belong to.
@@ -209,6 +211,7 @@ export function SearchResults({
       nextQuery: string = trimmedQuery,
     ) => {
       abortRef.current?.abort();
+      loadMoreAbortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
 
@@ -263,7 +266,7 @@ export function SearchResults({
         }
       } catch (error) {
         if ((error as Error)?.name !== "AbortError") {
-          // Keep current view intact if a transient network error happens.
+          toast.error(t("orders.ui.error.network"));
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -337,6 +340,9 @@ export function SearchResults({
 
   const handleLoadMore = async () => {
     if (isLoadingMore || !result.hasMore) return;
+    loadMoreAbortRef.current?.abort();
+    const controller = new AbortController();
+    loadMoreAbortRef.current = controller;
     setIsLoadingMore(true);
     try {
       const nextPage = result.page + 1;
@@ -348,9 +354,10 @@ export function SearchResults({
         nextPage,
         result.limit,
       ).toString();
-      const res = await fetch(`/api/search?${qs}`);
+      const res = await fetch(`/api/search?${qs}`, { signal: controller.signal });
       if (!res.ok) throw new Error("Failed to load more results");
       const pageData = (await res.json()) as StorefrontSearchResult;
+      if (controller.signal.aborted) return;
       setResult((prev) => {
         const existingIds = new Set(prev.items.map((p) => p.id));
         const appended = pageData.items.filter((p) => !existingIds.has(p.id));
@@ -359,10 +366,14 @@ export function SearchResults({
           items: [...prev.items, ...appended],
         };
       });
-    } catch {
-      // Ignore transient error; user can retry Load more.
+    } catch (error) {
+      if ((error as Error)?.name !== "AbortError") {
+        toast.error(t("orders.ui.error.network"));
+      }
     } finally {
-      setIsLoadingMore(false);
+      if (!controller.signal.aborted) {
+        setIsLoadingMore(false);
+      }
     }
   };
 

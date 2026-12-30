@@ -81,6 +81,7 @@ function orderBody(variantId: number, extra: Partial<PlaceOrderRequestInput> = {
     phone: "0300 1234567",
     email: "ayesha@example.com",
     cityId: lahore,
+    area: "Model Town",
     addressLine: "House 12, Street 4, Model Town",
     notes: "Call before delivery",
     paymentMethod: "cod",
@@ -294,12 +295,12 @@ describe("POST /api/checkout/orders", () => {
   it("validates fields with friendly messages and rejects unknown or inactive cities", async () => {
     const { variantId } = seedProduct(5);
     const bad = await expectJson<ErrorBody>(
-      await place(orderBody(variantId, { customerName: "A", phone: "12345", addressLine: "short", email: "nope" })),
+      await place(orderBody(variantId, { customerName: "A", phone: "12345", addressLine: "no", email: "nope" })),
       422,
     );
     expect(bad.error.code).toBe("VALIDATION_ERROR");
     expect(Object.keys(bad.error.fields ?? {})).toEqual(expect.arrayContaining(["customerName", "phone", "addressLine", "email"]));
-    expect(bad.error.fields!.addressLine![0]).toContain("full address");
+    expect(bad.error.fields!.addressLine![0]).toContain("street address");
 
     const unknown = await expectJson<ErrorBody>(await place(orderBody(variantId, { cityId: 999_999 })), 422);
     expect(unknown.error.code).toBe("CITY_INVALID");

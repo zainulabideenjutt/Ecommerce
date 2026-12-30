@@ -11,6 +11,7 @@ import RotateCcw from "lucide-react/icons/rotate-ccw";
 import X from "lucide-react/icons/x";
 import ZoomIn from "lucide-react/icons/zoom-in";
 import ZoomOut from "lucide-react/icons/zoom-out";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { t } from "@/i18n";
@@ -98,17 +99,22 @@ export function ProductGallery({ images, productName, topRightOverlay }: Product
     loader.src = img.src;
   }, []);
 
-  // Sync loading state on image switch: if already cached by the browser, show immediately so
-  // the loader never gets stuck; otherwise show shimmer + spinner until onLoad or onError fires.
+  // Sync loading state on image switch: if already complete, reflect loaded vs error
+  // (prevents infinite spinner when an image errored before hydration). Keep the initial
+  // SSR slide visible while streaming so LCP paint is never hidden behind a shimmer.
   React.useEffect(() => {
     if (!activeImage) return;
     const el = mainImgRef.current;
-    if (el && el.complete && el.naturalWidth > 0) {
-      setImageStatus("loaded");
-    } else {
-      setImageStatus("loading");
+    if (el?.complete) {
+      setImageStatus(el.naturalWidth > 0 ? "loaded" : "error");
+      return;
     }
-  }, [activeImage?.src, retryKey]);
+    if (safeIndex === 0 && retryKey === 0) {
+      setImageStatus("loaded");
+      return;
+    }
+    setImageStatus("loading");
+  }, [activeImage?.src, retryKey, safeIndex]);
 
   // Gently preload adjacent images in the background for snappier switching on slow networks.
   React.useEffect(() => {
@@ -574,8 +580,8 @@ export function ProductGallery({ images, productName, topRightOverlay }: Product
         ) : null}
         {topRightOverlay ? <div className="absolute top-3 right-3 z-10">{topRightOverlay}</div> : null}
         {count > 1 ? (
-          <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
-            <div className="pointer-events-auto inline-flex h-5 items-center rounded-full bg-black/45 px-2 backdrop-blur-xs lg:hidden">
+          <div className="pointer-events-none absolute inset-x-3 bottom-3 flex justify-center">
+            <div className="scrollbar-none pointer-events-auto inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full bg-black/45 px-1.5 backdrop-blur-xs lg:hidden">
               {images.map((img, index) => {
                 const isSelected = index === safeIndex;
                 return (
@@ -585,13 +591,13 @@ export function ProductGallery({ images, productName, topRightOverlay }: Product
                     onClick={() => selectIndex(index)}
                     aria-label={t("product.gallery.thumbnail", { index: index + 1 })}
                     aria-current={isSelected ? "true" : undefined}
-                    className="-mx-1 flex min-h-11 min-w-11 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <span
                       aria-hidden
                       className={cn(
-                        "size-1.5 rounded-full transition-colors",
-                        isSelected ? "bg-white" : "bg-white/50",
+                        "size-2 rounded-full transition-colors",
+                        isSelected ? "bg-white" : "bg-white/55",
                       )}
                     />
                   </button>
@@ -710,14 +716,19 @@ export function ProductGallery({ images, productName, topRightOverlay }: Product
         </div>
       ) : null}
 
-      {/* Fullscreen Zoom & Pinch-Zoom Lightbox (FR-4.1) */}
-      {zoomOpen ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={t("product.gallery.zoom")}
-          className="fixed inset-0 z-50 flex flex-col bg-background/95 backdrop-blur-sm"
+      {/* Fullscreen Zoom & Pinch-Zoom Lightbox (FR-4.1) using Radix Dialog for focus trap & restoration */}
+      <Dialog
+        open={zoomOpen}
+        onOpenChange={(next) => {
+          if (!next) closeZoom();
+        }}
+      >
+        <DialogContent
+          showCloseButton={false}
+          className="fixed inset-0 top-0 left-0 z-50 flex h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 bg-background/95 p-0 backdrop-blur-sm sm:max-w-none"
         >
+          <DialogTitle className="sr-only">{t("product.gallery.zoom")}</DialogTitle>
+          <DialogDescription className="sr-only">{productName}</DialogDescription>
           {/* Top bar */}
           <div className="flex items-center justify-between gap-2 border-b bg-background/90 px-4 py-2.5">
             <span className="text-sm font-medium text-muted-foreground tabular-nums">
@@ -825,8 +836,8 @@ export function ProductGallery({ images, productName, topRightOverlay }: Product
               </>
             ) : null}
           </div>
-        </div>
-      ) : null}
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

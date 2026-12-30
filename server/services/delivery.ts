@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { asc, eq, inArray, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { t } from "@/i18n";
 import type { DeliveryZone, DeliveryZoneDetail, deliveryZoneSchema, deliveryZoneUpdateSchema } from "@/shared/delivery";

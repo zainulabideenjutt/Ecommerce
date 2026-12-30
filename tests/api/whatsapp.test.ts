@@ -343,7 +343,8 @@ describe("sending", () => {
     await call<unknown>("PATCH", `/notification-templates/${saved.id}`, { body: "Order {{order_number}} is confirmed. Shukriya!" });
     // Saving queued the new text for approval by itself.
     await work();
-    expect(templates).toHaveLength(7);
+    expect(templates.length).toBeGreaterThanOrEqual(7);
+    const updatedName = templates.findLast((item) => item.name.startsWith("zw_order_confirmed_"))!.name;
     expect(row(await call("GET", "/whatsapp"), "order_confirmed")).toMatchObject({ status: "in_review", sending: true });
 
     notifyOrderStatus(getDb(), order, "confirmed");
@@ -354,7 +355,7 @@ describe("sending", () => {
     await call("POST", "/whatsapp/templates/refresh");
     notifyOrderStatus(getDb(), order, "confirmed");
     await work();
-    expect(sent.at(-1)!.template).toMatchObject({ name: templates[6]!.name, components: [{ parameters: [{ text: "10042" }] }] });
+    expect(sent.at(-1)!.template).toMatchObject({ name: updatedName, components: [{ parameters: [{ text: "10042" }] }] });
   });
 
   it("sends the new store name for approval", async () => {

@@ -36,15 +36,48 @@ function createFallbackMemoryStorage(): StorageApi {
   };
 }
 
-function resolveStorage(): StorageApi | undefined {
+const WISHLIST_TOGGLE_MUTATION_KEY = ["me", "wishlist", "toggle"] as const;
+let mergedForUser: string | null = null;
+let inFlightMerge: Promise<void> | null = null;
+let wishlistWrites: Promise<unknown> = Promise.resolve();
+
+function createSafeLocalStorage(): StorageApi | undefined {
   if (typeof window === "undefined") {
     return undefined;
   }
+  const fallback = createFallbackMemoryStorage();
   try {
-    return window.localStorage;
+    const ls = window.localStorage;
+    return {
+      getItem(key: string) {
+        try {
+          return ls.getItem(key);
+        } catch {
+          return fallback.getItem(key);
+        }
+      },
+      setItem(key: string, value: string) {
+        try {
+          ls.setItem(key, value);
+        } catch {
+          fallback.setItem(key, value);
+        }
+      },
+      removeItem(key: string) {
+        try {
+          ls.removeItem(key);
+        } catch {
+          fallback.removeItem(key);
+        }
+      },
+    };
   } catch {
-    return createFallbackMemoryStorage();
+    return fallback;
   }
+}
+
+function resolveStorage(): StorageApi | undefined {
+  return createSafeLocalStorage();
 }
 
 const safeWishlistParser: Parser = {
@@ -164,7 +197,14 @@ async function wishlistRequest<T>(path: string, init: RequestInit = {}): Promise
     },
   });
   const text = await res.text();
-  const parsed = text ? (JSON.parse(text) as unknown) : null;
+  let parsed: unknown = null;
+  if (text) {
+    try {
+      parsed = JSON.parse(text) as unknown;
+    } catch {
+      parsed = null;
+    }
+  }
   if (!res.ok) {
     const err =
       parsed && typeof parsed === "object" && "error" in parsed
@@ -182,6 +222,9 @@ async function wishlistRequest<T>(path: string, init: RequestInit = {}): Promise
       err?.message ?? "Could not update your wishlist. Please try again.",
       fields,
     );
+  }
+  if (text && parsed === null) {
+    throw new StoreApiError(res.status, "INVALID_RESPONSE", "Could not read server response. Please try again.");
   }
   return parsed as T;
 }
@@ -230,20 +273,24 @@ export function useWishlist(): UseWishlistReturn {
     queryClient,
   );
 
-  // Merge guest localStorage wishlist into the authenticated account once per sign-in.
-  const mergedForUserRef = React.useRef<string | null>(null);
+  // Merge guest localStorage wishlist into the authenticated account ONCE globally per sign-in
+  // (deduped at module scope so 24 ProductCard instances never trigger a merge storm).
   React.useEffect(() => {
-    if (!mounted || !userId) {
-      if (!userId) mergedForUserRef.current = null;
+    if (!mounted) return;
+    if (!userId) {
+      mergedForUser = null;
       return;
     }
-    if (mergedForUserRef.current === userId) return;
-    mergedForUserRef.current = userId;
+    if (mergedForUser === userId || inFlightMerge) return;
 
     const localItems = getGuestWishlistItems();
-    if (localItems.length === 0) return;
+    if (localItems.length === 0) {
+      mergedForUser = userId;
+      return;
+    }
 
-    void wishlistRequest<WishlistResponse>("/api/me/wishlist/merge", {
+    mergedForUser = userId;
+    const mergePromise = wishlistRequest<WishlistResponse>("/api/me/wishlist/merge", {
       method: "POST",
       body: JSON.stringify({ items: localItems }),
     })
@@ -252,8 +299,12 @@ export function useWishlist(): UseWishlistReturn {
         clearGuestWishlist();
       })
       .catch(() => {
-        mergedForUserRef.current = null;
+        mergedForUser = null;
+      })
+      .finally(() => {
+        if (inFlightMerge === mergePromise) inFlightMerge = null;
       });
+    inFlightMerge = mergePromise;
   }, [mounted, userId, queryClient, queryKey]);
 
   const toggleMutation = useMutation<
@@ -263,18 +314,25 @@ export function useWishlist(): UseWishlistReturn {
     { previous?: WishlistResponse }
   >(
     {
+      mutationKey: WISHLIST_TOGGLE_MUTATION_KEY,
       mutationFn: async ({ productId, variantId, shouldSave }) => {
-        if (shouldSave) {
-          const res = await wishlistRequest<WishlistResponse>("/api/me/wishlist", {
-            method: "POST",
-            body: JSON.stringify({ productId, variantId }),
+        // Serialize authenticated writes so rapid toggles on multiple cards never race out of order.
+        const run = async () => {
+          if (shouldSave) {
+            const res = await wishlistRequest<WishlistResponse>("/api/me/wishlist", {
+              method: "POST",
+              body: JSON.stringify({ productId, variantId }),
+            });
+            return { saved: true, items: res.items };
+          }
+          const res = await wishlistRequest<WishlistResponse>(`/api/me/wishlist/${productId}`, {
+            method: "DELETE",
           });
-          return { saved: true, items: res.items };
-        }
-        const res = await wishlistRequest<WishlistResponse>(`/api/me/wishlist/${productId}`, {
-          method: "DELETE",
-        });
-        return { saved: false, items: res.items };
+          return { saved: false, items: res.items };
+        };
+        const next = wishlistWrites.then(run, run);
+        wishlistWrites = next.catch(() => undefined);
+        return next;
       },
       onMutate: async ({ productId, variantId, shouldSave }) => {
         await queryClient.cancelQueries({ queryKey });
@@ -289,13 +347,23 @@ export function useWishlist(): UseWishlistReturn {
         queryClient.setQueryData<WishlistResponse>(queryKey, { items: nextItems });
         return { previous };
       },
-      onError: (_err, _vars, ctx) => {
-        if (ctx?.previous) {
-          queryClient.setQueryData(queryKey, ctx.previous);
+      onError: (_err, vars, ctx) => {
+        // Only roll back if no other toggle is currently in flight; otherwise re-sync.
+        if (queryClient.isMutating({ mutationKey: WISHLIST_TOGGLE_MUTATION_KEY }) <= 1) {
+          if (ctx?.previous) {
+            queryClient.setQueryData(queryKey, ctx.previous);
+          } else {
+            void queryClient.invalidateQueries({ queryKey });
+          }
+        } else {
+          void queryClient.invalidateQueries({ queryKey });
         }
+        void vars;
       },
       onSuccess: (data) => {
-        queryClient.setQueryData<WishlistResponse>(queryKey, { items: data.items });
+        if (queryClient.isMutating({ mutationKey: WISHLIST_TOGGLE_MUTATION_KEY }) <= 1) {
+          queryClient.setQueryData<WishlistResponse>(queryKey, { items: data.items });
+        }
       },
     },
     queryClient,

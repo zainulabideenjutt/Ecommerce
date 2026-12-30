@@ -42,7 +42,11 @@ export function SiteHeader({
         <span className="contents max-lg:group-has-data-product-page/store:hidden">
           <MobileMenu config={config} categories={categories} />
         </span>
-        <Link href={routes.home} className="inline-flex min-h-11 min-w-0 items-center rounded-md" aria-label={homeLabel}>
+        <Link
+          href={routes.home}
+          className="inline-flex min-h-11 min-w-0 items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label={homeLabel}
+        >
           <StoreLogo
             store={config.store}
             className="max-w-full truncate text-xl tracking-[0.14em] lg:text-2xl lg:tracking-wider"
@@ -77,11 +81,9 @@ export function SiteHeader({
           <span className="contents max-lg:group-has-data-product-page/store:hidden">
             <WishlistBadgeLink />
           </span>
-          <Button variant="ghost" size="icon" asChild className="rounded-full max-lg:order-last max-lg:group-has-data-product-page/store:hidden lg:size-11">
+          <Button variant="ghost" size="icon" asChild className="rounded-full text-muted-foreground hover:text-foreground max-lg:order-last max-lg:group-has-data-product-page/store:hidden lg:size-11">
             <Link href={routes.account} aria-label={t("nav.account")}>
-              <span className="flex size-8 items-center justify-center rounded-full bg-primary-soft text-primary-foreground">
-                <UserRound aria-hidden className="size-[1.125rem]" />
-              </span>
+              <UserRound aria-hidden className="size-5" />
             </Link>
           </Button>
           <CartBagLink />

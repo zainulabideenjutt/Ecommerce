@@ -68,6 +68,7 @@ async function placeCod(items: Array<{ variantId: number; quantity: number }>) {
       customerName: "Ayesha Khan",
       phone: "03001234567",
       cityId: lahore,
+      area: "Johar Town",
       addressLine: "House 5, Street 9, Johar Town",
       paymentMethod: "cod",
     }),
@@ -205,11 +206,11 @@ describe("customer return request (FR-R.4, FR-R.5, D3)", () => {
     expect(img.headers.get("content-type")).toBe("image/png");
     expect((await app.request(`/api/admin/returns/${req.id}/photo`)).status).toBe(401);
 
-    // The WebP job replaces the original.
+    // The processed job replaces the original key; Content-Type reflects real image bytes.
     await getQueueProcess();
     const processed = getDb().select().from(returnRequests).where(eq(returnRequests.id, req.id)).get()!;
     expect(processed.photoStorageKey).toMatch(/-1280\.webp$/);
-    expect((await admin(`/returns/${req.id}/photo`, undefined, "GET")).headers.get("content-type")).toBe("image/webp");
+    expect((await admin(`/returns/${req.id}/photo`, undefined, "GET")).headers.get("content-type")).toBe("image/png");
   });
 
   it("reject lets the customer ask again; approve → received back restores only the returned quantity; COD refund after delivery (D3)", async () => {

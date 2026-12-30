@@ -33,7 +33,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { t } from "@/i18n";
 import { formatDateTime } from "@/shared/format";
 import { formatPKR } from "@/shared/money";
-import { isRefundDue, type OrderDetail } from "@/shared/orders";
+import { ORDER_TOKEN_HEADER, isRefundDue, type OrderDetail } from "@/shared/orders";
 import { formatPkMobile } from "@/shared/phone";
 
 // FR-8.2 (status, no tracking yet), FR-8.3 (cancel before shipping), FR-T.2 (invoice),
@@ -50,6 +50,7 @@ export function OrderDetailView({ orderNumber }: { orderNumber: string }) {
   const [token, setToken] = React.useState<string | null>(null);
   const [retry, setRetry] = React.useState(0);
   const [copied, setCopied] = React.useState(false);
+  const [downloadingInvoice, setDownloadingInvoice] = React.useState(false);
 
   React.useEffect(() => {
     const saved = getOrderToken(orderNumber);
@@ -140,6 +141,30 @@ export function OrderDetailView({ orderNumber }: { orderNumber: string }) {
     window.setTimeout(() => setCopied(false), 2000);
   };
 
+  async function downloadInvoice() {
+    if (downloadingInvoice) return;
+    setDownloadingInvoice(true);
+    try {
+      const headers: Record<string, string> = {};
+      if (token) headers[ORDER_TOKEN_HEADER] = token;
+      const res = await fetch(order.invoiceUrl, { headers });
+      if (!res.ok) throw new Error(t("orders.ui.error.generic"));
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `totbay-invoice-${order.orderNumber}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      toast.error(t("orders.ui.error.generic"));
+    } finally {
+      setDownloadingInvoice(false);
+    }
+  }
+
   const itemCount = order.items.reduce((n, i) => n + i.quantity, 0);
 
   return (
@@ -167,11 +192,15 @@ export function OrderDetailView({ orderNumber }: { orderNumber: string }) {
           </p>
         </div>
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-          <Button asChild variant="outline" className="min-h-11 lg:h-10 lg:min-h-0">
-            <a href={order.invoiceUrl} download>
-              <Download aria-hidden className="size-4" />
-              {t("orders.ui.detail.invoice")}
-            </a>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={downloadingInvoice}
+            onClick={() => void downloadInvoice()}
+            className="min-h-11 lg:h-10 lg:min-h-0"
+          >
+            <Download aria-hidden className="size-4" />
+            {t("orders.ui.detail.invoice")}
           </Button>
           {order.returns.canRequest ? (
             <Button asChild className="min-h-11 lg:h-10 lg:min-h-0">

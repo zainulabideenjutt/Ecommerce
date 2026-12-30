@@ -51,6 +51,8 @@ export function VerifyPhoneView({
   const [otpError, setOtpError] = React.useState<string | null>(null);
   const [pending, setPending] = React.useState(false);
   const [resending, setResending] = React.useState(false);
+  const pendingRef = React.useRef(false);
+  const resendingRef = React.useRef(false);
 
   React.useEffect(() => {
     if (cooldown <= 0) return;
@@ -81,6 +83,7 @@ export function VerifyPhoneView({
 
   const handleSendSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (pendingRef.current) return;
     setPhoneError(null);
     setError(null);
 
@@ -90,19 +93,21 @@ export function VerifyPhoneView({
       return;
     }
 
+    pendingRef.current = true;
     setPending(true);
     try {
       await sendOtp(normalized);
     } catch {
       setError(t("orders.ui.error.network"));
     } finally {
+      pendingRef.current = false;
       setPending(false);
     }
   };
 
   const handleVerifySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activePhone) return;
+    if (!activePhone || pendingRef.current) return;
     setOtpError(null);
     setError(null);
 
@@ -112,6 +117,7 @@ export function VerifyPhoneView({
     }
 
     let navigating = false;
+    pendingRef.current = true;
     setPending(true);
     try {
       const res = await fetch("/api/auth/phone-otp/verify", {
@@ -140,18 +146,23 @@ export function VerifyPhoneView({
     } catch {
       setError(t("orders.ui.error.network"));
     } finally {
-      if (!navigating) setPending(false);
+      if (!navigating) {
+        pendingRef.current = false;
+        setPending(false);
+      }
     }
   };
 
   const handleResend = async () => {
-    if (!activePhone || cooldown > 0) return;
+    if (!activePhone || cooldown > 0 || resendingRef.current) return;
+    resendingRef.current = true;
     setResending(true);
     try {
       await sendOtp(activePhone);
     } catch {
       setError(t("orders.ui.error.network"));
     } finally {
+      resendingRef.current = false;
       setResending(false);
     }
   };

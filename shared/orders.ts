@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isSafePushEndpoint } from "./push";
 import type { StorefrontProductImage } from "./storefront";
 import { CART_MAX_ITEM_QUANTITY, CART_MAX_LINES, type CartQuoteResult } from "./cart";
 import { pkMobileSchema } from "./phone";
@@ -118,7 +119,7 @@ export const placeOrderRequestSchema = z
     notes: z.string().trim().max(500).optional().nullable(),
     couponCode: z.string().trim().max(64).optional().nullable(),
     paymentMethod: z.enum(["cod", "jazzcash", "easypaisa"]),
-    pushEndpoint: z.url().max(2000).nullable().optional(),
+    pushEndpoint: z.url().max(2000).refine(isSafePushEndpoint, "Invalid push endpoint.").nullable().optional(),
   })
   .superRefine((data, ctx) => {
     if (!data.addressId) {

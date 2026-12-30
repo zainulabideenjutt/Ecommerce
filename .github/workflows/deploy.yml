@@ -64,6 +64,11 @@ jobs:
           PID_WORKER=$!
           wait $PID_APP && wait $PID_WORKER
 
+      - name: Lint and run unit/API tests
+        run: |
+          npm run lint
+          npm test
+
       - name: Build and deploy to Cloudflare Workers
         run: npx cf deploy --force --durable-objects-code-update-mode immediate
         env:

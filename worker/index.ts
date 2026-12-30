@@ -184,7 +184,6 @@ export class StoreDO extends DurableObject<WorkerEnv> {
   async alarm(): Promise<void> {
     await this.ready;
     if (this.initError) return;
-    syncEnvVars(this.env);
     const started = Date.now();
     for (let batch = 0; batch < 5 && Date.now() - started < 20_000; batch++) {
       const result = await this.queue.process(jobHandlers, { limit: 10, workerId: "do-alarm" });
@@ -203,7 +202,6 @@ export class StoreDO extends DurableObject<WorkerEnv> {
       return internalErrorResponse();
     }
     try {
-      syncEnvVars(this.env);
       return await vinextHandler.fetch(request, this.env, {
         waitUntil: (promise: Promise<unknown>) => this.ctx.waitUntil(promise),
       });
@@ -223,7 +221,10 @@ export default {
     }
     const isPublicMedia =
       request.method === "GET" &&
-      (url.pathname.startsWith("/uploads/") || url.pathname === "/api/push/icon.png");
+      (url.pathname.startsWith("/uploads/") ||
+        url.pathname === "/api/push/icon.png" ||
+        url.pathname === "/api/push/icon-512.png" ||
+        url.pathname === "/api/push/icon-maskable-512.png");
 
     const canEdgeCache =
       isPublicMedia ||
@@ -236,8 +237,8 @@ export default {
       try {
         const cache = (caches as unknown as { default?: Cache }).default;
         if (cache) {
-          // Normalize cache key for public media so cookies/headers don't split the edge cache.
-          const cacheKey = isPublicMedia ? new Request(url.toString(), { method: "GET" }) : request;
+          // Normalize cache key for public media so query strings, cookies, and headers don't split the edge cache.
+          const cacheKey = isPublicMedia ? new Request(url.origin + url.pathname, { method: "GET" }) : request;
           const hit = await cache.match(cacheKey);
           if (hit) return hit;
           const stub = env.STORE.get(env.STORE.idFromName("main"), { locationHint: "apac" });

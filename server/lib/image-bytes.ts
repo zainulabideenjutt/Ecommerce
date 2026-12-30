@@ -93,3 +93,142 @@ export function readImageDimensions(data: Uint8Array, ext: ImageExt): { width: n
 
   return { width: 800, height: 800 };
 }
+
+/**
+ * Pure-JS EXIF/XMP/comment metadata stripper for JPEG, PNG, and WebP.
+ * Prevents customer GPS coordinates and device metadata from leaking in public review/product images.
+ * Falls back cleanly to the original bytes on malformed or unsupported structures.
+ */
+export function stripImageMetadata(input: Uint8Array): Uint8Array {
+  try {
+    const ext = detectImageType(input);
+    if (ext === "jpg") return stripJpegMetadata(input);
+    if (ext === "png") return stripPngMetadata(input);
+    if (ext === "webp") return stripWebpMetadata(input);
+  } catch {
+    // Keep original bytes if a malformed container trips the parser.
+  }
+  return input;
+}
+
+function concatBytes(parts: Uint8Array[]): Uint8Array {
+  let total = 0;
+  for (const p of parts) total += p.byteLength;
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const p of parts) {
+    out.set(p, offset);
+    offset += p.byteLength;
+  }
+  return out;
+}
+
+function stripJpegMetadata(data: Uint8Array): Uint8Array {
+  const parts: Uint8Array[] = [data.subarray(0, 2)]; // SOI
+  let i = 2;
+  let changed = false;
+  while (i + 1 < data.length) {
+    if (data[i] !== 0xff) return data;
+    while (i + 1 < data.length && data[i + 1] === 0xff) i++;
+    if (i + 1 >= data.length) break;
+    const marker = data[i + 1]!;
+    if (marker === 0xda) {
+      parts.push(data.subarray(i)); // SOS + entropy-coded image data to EOF
+      return changed ? concatBytes(parts) : data;
+    }
+    if (marker === 0xd9) {
+      parts.push(data.subarray(i, i + 2));
+      return changed ? concatBytes(parts) : data;
+    }
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+      parts.push(data.subarray(i, i + 2));
+      i += 2;
+      continue;
+    }
+    if (i + 4 > data.length) return data;
+    const len = readU16BE(data, i + 2);
+    if (len < 2 || i + 2 + len > data.length) return data;
+    // Strip APP1 (EXIF/XMP), APP13 (IPTC/Photoshop), and COM (comments).
+    if (marker === 0xe1 || marker === 0xed || marker === 0xfe) {
+      changed = true;
+    } else {
+      parts.push(data.subarray(i, i + 2 + len));
+    }
+    i += 2 + len;
+  }
+  return changed ? concatBytes(parts) : data;
+}
+
+const PNG_DROP_CHUNKS = new Set(["eXIf", "tEXt", "iTXt", "zTXt"]);
+
+function stripPngMetadata(data: Uint8Array): Uint8Array {
+  const parts: Uint8Array[] = [data.subarray(0, 8)]; // PNG signature
+  let i = 8;
+  let changed = false;
+  while (i + 12 <= data.length) {
+    const len = readU32BE(data, i);
+    const type = String.fromCharCode(...data.subarray(i + 4, i + 8));
+    const end = i + 12 + len;
+    if (end > data.length) return data;
+    if (PNG_DROP_CHUNKS.has(type)) {
+      changed = true;
+    } else {
+      parts.push(data.subarray(i, end));
+    }
+    i = end;
+    if (type === "IEND") break;
+  }
+  return changed ? concatBytes(parts) : data;
+}
+
+function readU32LE(data: Uint8Array, offset: number): number {
+  return (data[offset]! | (data[offset + 1]! << 8) | (data[offset + 2]! << 16) | (data[offset + 3]! << 24)) >>> 0;
+}
+
+function writeU32LE(out: Uint8Array, offset: number, val: number): void {
+  out[offset] = val & 0xff;
+  out[offset + 1] = (val >>> 8) & 0xff;
+  out[offset + 2] = (val >>> 16) & 0xff;
+  out[offset + 3] = (val >>> 24) & 0xff;
+}
+
+const WEBP_DROP_CHUNKS = new Set(["EXIF", "XMP "]);
+
+function stripWebpMetadata(data: Uint8Array): Uint8Array {
+  const parts: Uint8Array[] = [data.subarray(0, 12)]; // RIFF + size + WEBP
+  let i = 12;
+  let changed = false;
+  let hasExif = false;
+  let hasXmp = false;
+  let vp8xIdx = -1;
+  while (i + 8 <= data.length) {
+    const fourcc = String.fromCharCode(...data.subarray(i, i + 4));
+    const size = readU32LE(data, i + 4);
+    const padded = size + (size & 1);
+    const end = i + 8 + padded;
+    if (end > data.length) return data;
+    if (WEBP_DROP_CHUNKS.has(fourcc)) {
+      changed = true;
+      if (fourcc === "EXIF") hasExif = true;
+      if (fourcc === "XMP ") hasXmp = true;
+    } else {
+      if (fourcc === "VP8X" && size >= 10) {
+        vp8xIdx = parts.length;
+        parts.push(new Uint8Array(data.subarray(i, end)));
+      } else {
+        parts.push(data.subarray(i, end));
+      }
+    }
+    i = end;
+  }
+  if (!changed) return data;
+  // Clear EXIF (bit 3) and XMP (bit 2) flags in VP8X header if present.
+  if (vp8xIdx >= 0) {
+    const vp8x = parts[vp8xIdx]!;
+    if (hasExif) vp8x[8] = vp8x[8]! & ~0x08;
+    if (hasXmp) vp8x[8] = vp8x[8]! & ~0x04;
+  }
+  const out = concatBytes(parts);
+  writeU32LE(out, 4, out.byteLength - 8);
+  return out;
+}

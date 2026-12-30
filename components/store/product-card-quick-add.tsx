@@ -218,7 +218,7 @@ export function ProductCardQuickAdd({
                     )}
                     target="_blank"
                     rel="noopener noreferrer"
-                    aria-label={t("whatsappFab.label")}
+                    aria-label={t("product.whatsappOrderFor", { name: productName })}
                     title={t("product.whatsappOrder")}
                     data-testid="card-whatsapp-btn"
                     onClick={() =>

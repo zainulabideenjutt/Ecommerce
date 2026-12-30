@@ -1,5 +1,5 @@
 import { FormPageSkeleton } from "@/components/admin/page-skeletons";
 
-export default function EditDeliveryZoneLoading() {
-  return <FormPageSkeleton fields={3} />;
+export default function Loading() {
+  return <FormPageSkeleton fields={4} />;
 }

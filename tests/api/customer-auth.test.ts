@@ -314,21 +314,23 @@ describe("Customer auth: sign-up, WhatsApp OTP, password reset & ban guard", () 
 
     // Other device session (cookie1) must be revoked immediately.
     expect((await app.request("/api/me", { headers: { cookie: cookie1, origin: ORIGIN } })).status).toBe(401);
-    // Current session (cookie2) remains active.
-    expect((await app.request("/api/me", { headers: { cookie: cookie2, origin: ORIGIN } })).status).toBe(200);
+    // Current session stays active (Better Auth rotates the session token cookie when revoking others).
+    const rotated = changeRes.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+    const activeCookie = rotated || cookie2;
+    expect((await app.request("/api/me", { headers: { cookie: activeCookie, origin: ORIGIN } })).status).toBe(200);
 
     // 4 more attempts (total 5) allowed; 6th within window is rate-limited (429).
     for (let i = 0; i < 4; i++) {
       const res = await app.request("/api/me/password", {
         method: "POST",
-        headers: { "content-type": "application/json", cookie: cookie2, origin: ORIGIN },
+        headers: { "content-type": "application/json", cookie: activeCookie, origin: ORIGIN },
         body: JSON.stringify({ currentPassword: "wrong-password-123", newPassword: "another-password-999" }),
       });
       expect(res.status).toBe(422);
     }
     const limited = await app.request("/api/me/password", {
       method: "POST",
-      headers: { "content-type": "application/json", cookie: cookie2, origin: ORIGIN },
+      headers: { "content-type": "application/json", cookie: activeCookie, origin: ORIGIN },
       body: JSON.stringify({ currentPassword: "wrong-password-123", newPassword: "another-password-999" }),
     });
     expect(limited.status).toBe(429);

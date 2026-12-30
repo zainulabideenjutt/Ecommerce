@@ -183,7 +183,7 @@ export function SizeGuideSheet({ guide, selectedSize = null, className }: SizeGu
 
         <SheetFooter className="border-t px-5 py-4">
           <SheetClose asChild>
-            <Button size="lg" className="h-12 w-full">
+            <Button type="button" size="lg" className="h-12 w-full">
               {t("product.sizeGuide.done")}
             </Button>
           </SheetClose>

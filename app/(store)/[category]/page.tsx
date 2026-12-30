@@ -13,7 +13,8 @@ import {
 } from "@/components/ui/breadcrumb";
 import { t } from "@/i18n";
 import { getDb } from "@/server/db/client";
-import { largestImage, shareMetadata } from "@/server/services/seo";
+import { getSettings } from "@/server/services/settings";
+import { breadcrumbJsonLd, largestImage, serializeJsonLd, shareMetadata } from "@/server/services/seo";
 import {
   getPublicCategoryBySlug,
   getStorefrontFacets,
@@ -38,7 +39,8 @@ export async function generateMetadata({
   const category = getPublicCategoryBySlug(db, categorySlug);
   if (!category) notFound();
   const title = category.metaTitle || category.name;
-  const description = category.metaDescription || t("store.tagline");
+  const fallbackTagline = getSettings(db, ["store.tagline"])["store.tagline"] || t("store.tagline");
+  const description = category.metaDescription || fallbackTagline;
   return {
     title,
     description,
@@ -69,8 +71,15 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
     featured: query.featured,
   });
 
+  const crumbsLd = breadcrumbJsonLd([
+    { name: t("nav.home"), path: "/" },
+    ...(category.parent ? [{ name: category.parent.name, path: `/${category.parent.slug}` }] : []),
+    { name: category.name },
+  ]);
+
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-4 sm:px-6 lg:px-12 lg:py-6">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(crumbsLd) }} />
       <Breadcrumb aria-label={t("catalog.breadcrumbLabel")}>
         <BreadcrumbList className="text-xs">
           <BreadcrumbItem>

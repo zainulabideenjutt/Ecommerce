@@ -10,6 +10,7 @@ import { NavProgress } from "@/components/store/nav-progress";
 import { PushPrompt } from "@/components/store/push-prompt";
 import { WhatsAppButton } from "@/components/store/whatsapp-button";
 import { StoreWhatsAppProvider } from "@/components/store/whatsapp-context";
+import { t } from "@/i18n";
 import { getUserFromHeaders } from "@/server/auth/middleware";
 import { isStaffRole } from "@/server/auth/permissions";
 import { getDb } from "@/server/db/client";
@@ -27,7 +28,7 @@ export default async function StoreLayout({ children }: Readonly<{ children: Rea
   const user = await getUserFromHeaders(await headers()).catch(() => null);
   const isStaff = isStaffRole(user?.role);
   return (
-    <div className="group/store flex min-h-dvh flex-col max-lg:pb-[calc(4rem+env(safe-area-inset-bottom))] max-lg:has-data-mobile-buybar:pb-0">
+    <div className="group/store flex min-h-dvh flex-col max-lg:pb-[calc(4rem+env(safe-area-inset-bottom))] max-lg:has-data-mobile-buybar:pb-[calc(4.5rem+env(safe-area-inset-bottom))]">
       <CurrencyFormatSync format={config.store.currencyFormat} />
       <NavProgress />
       <CartSync />
@@ -36,7 +37,7 @@ export default async function StoreLayout({ children }: Readonly<{ children: Rea
         href="#main"
         className="sr-only z-50 rounded-md bg-primary px-4 py-3 text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
       >
-        Skip to content
+        {t("common.skipToContent")}
       </a>
       <SiteHeader config={config} categories={categories} />
       <StoreWhatsAppProvider

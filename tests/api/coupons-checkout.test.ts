@@ -242,6 +242,7 @@ describe("Coupons, D6 Checkout, Saved Address, Online Payments & /shop /api/prod
         customerName: "Online Buyer",
         phone: "03005556677",
         cityId: lahoreId,
+        area: "F-7/2",
         addressLine: "House 88, F-7/2 Islamabad",
         paymentMethod: "jazzcash",
       }),

@@ -75,6 +75,7 @@ async function place(method: "jazzcash" | "easypaisa" | "cod", extra: Record<str
       phone: "03001234567",
       email: "ayesha@example.com",
       cityId: lahore,
+      area: "Model Town",
       addressLine: "House 12, Street 4, Model Town",
       paymentMethod: method,
       ...extra,
@@ -133,7 +134,7 @@ describe("settings (FR-A6.4)", () => {
     const refused = await app.request("/api/checkout/orders", {
       method: "POST",
       headers: { "Content-Type": "application/json", Origin: ORIGIN },
-      body: JSON.stringify({ idempotencyKey: crypto.randomUUID(), items: [{ variantId, quantity: 1 }], customerName: "A K", phone: "03001234567", cityId: lahore, addressLine: "House 1, Street 2, Lahore", paymentMethod: "jazzcash" }),
+      body: JSON.stringify({ idempotencyKey: crypto.randomUUID(), items: [{ variantId, quantity: 1 }], customerName: "A K", phone: "03001234567", cityId: lahore, area: "Model Town", addressLine: "House 1, Street 2, Lahore", paymentMethod: "jazzcash" }),
     });
     expect(refused.status).toBe(422);
 

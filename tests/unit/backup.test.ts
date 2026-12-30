@@ -2,14 +2,15 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { openDatabase, runMigrations, type DB } from "@/server/db/client";
+import type { DB } from "@/server/db/client";
+import { openDatabase, runMigrations, type LocalDB } from "@/server/db/local";
 import { seedCities } from "@/server/db/seed/cities";
 import { checkDatabase, restoreBackup, runBackup } from "@/server/lib/backup";
 
 // NFR-9, NFR-14: a backup taken while the store is running can be restored, database and photos.
 
 let dir: string;
-let db: DB;
+let db: LocalDB;
 const at = (...parts: string[]) => path.join(dir, ...parts);
 const DAY = 86_400_000;
 
@@ -17,7 +18,7 @@ beforeEach(() => {
   dir = mkdtempSync(path.join(tmpdir(), "store-backup-test-"));
   db = openDatabase(at("live/store.db"));
   runMigrations(db);
-  seedCities(db); // still in the -wal file: the connection stays open during the backup
+  seedCities(db as unknown as DB); // still in the -wal file: the connection stays open during the backup
   mkdirSync(at("live/uploads/products/1"), { recursive: true });
   writeFileSync(at("live/uploads/products/1/a-320.webp"), "photo");
 });

@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { StaffUser } from "@/server/auth/middleware";
-import type { DB } from "@/server/db/client";
+import { setDb, type DB } from "@/server/db/client";
 import { activityLog, cities, orders, orderStatusHistory, productVariants, stockMovements } from "@/server/db/schema";
 import { seedCities } from "@/server/db/seed/cities";
 import { seedSettings } from "@/server/db/seed/settings";
@@ -41,6 +41,7 @@ let seq = 0;
 
 beforeEach(() => {
   db = createTestDb();
+  setDb(db);
   seedSettings(db);
   seedCities(db);
   staff = { ...makeActor(db, "staff-1", "Sara Staff"), email: "staff-1@zainwear.test", role: "staff" } as StaffUser;
@@ -72,7 +73,7 @@ const stockOf = (variantId: number) => db.select({ s: productVariants.stock }).f
 function order(items: { variantId: number; quantity: number }[], phone = "03217654321", name = "Hamza Ali") {
   const r = placeOrder(
     db,
-    placeOrderRequestSchema.parse({ idempotencyKey: crypto.randomUUID(), items, customerName: name, phone, cityId: lahore, addressLine: "House 7, Street 9, Johar Town", paymentMethod: "cod" }),
+    placeOrderRequestSchema.parse({ idempotencyKey: crypto.randomUUID(), items, customerName: name, phone, cityId: lahore, area: "Johar Town", addressLine: "House 7, Street 9, Johar Town", paymentMethod: "cod" }),
   );
   return db.select().from(orders).where(eq(orders.orderNumber, r.orderNumber)).get()!;
 }

@@ -8,7 +8,7 @@ import Phone from "lucide-react/icons/phone";
 import { useCloseOnBack } from "@/client/use-close-on-back";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { displayPhone, telHref } from "@/shared/phone";
@@ -42,13 +42,14 @@ export function MobileMenu({
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={t("menu.open")} className="lg:hidden">
+        <Button type="button" variant="ghost" size="icon" aria-label={t("menu.open")} className="lg:hidden">
           <Menu aria-hidden className="size-5" />
         </Button>
       </SheetTrigger>
       <SheetContent side="left" className="gap-0 p-0 data-[side=left]:w-[min(20rem,88vw)]">
         <SheetHeader className="flex-row items-center justify-between gap-2 border-b pe-14">
           <SheetTitle>{t("menu.title")}</SheetTitle>
+          <SheetDescription className="sr-only">{t("menu.title")}</SheetDescription>
           <ThemeToggle />
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto">

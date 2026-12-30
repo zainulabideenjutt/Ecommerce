@@ -130,7 +130,7 @@
   --accent: #eae7ea;
   --accent-foreground: #1c1b1d;
   --border: #eae7ea;
-  --input: #bdc9c6;
+  --input: #8b9694;
   --field: #f6f2f5;
   --ring: #006a63;
   --card-shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 1px 8px rgb(0 0 0 / 0.03);
@@ -138,9 +138,9 @@
 
   --brand-soft: #ddf6f3;
   --brand-soft-foreground: #00504a;
-  /* WhatsApp's own brand green, the same in both themes (floating chat button). */
-  --whatsapp: #25d366;
-  --whatsapp-hover: #1ebe5d;
+  /* WhatsApp brand green darkened for WCAG AA 5.45:1 contrast with white text/icons. */
+  --whatsapp: #0b7a38;
+  --whatsapp-hover: #09652e;
   --whatsapp-foreground: #ffffff;
   --destructive: #ba1a1a;
   --destructive-foreground: #ffffff;
@@ -240,7 +240,7 @@
   --accent: #2a2a2b;
   --accent-foreground: #f4f4f5;
   --border: #27272a;
-  --input: #3c4a46;
+  --input: #5c6865;
   --field: #111113;
   --ring: #2dd4bf;
   --card-shadow: 0 0 0 1px #27272a;
@@ -282,9 +282,9 @@
   --sidebar-ring: #2dd4bf;
 }
 
-/* Dark fields carry a hairline; overlays lift with a diffused shadow. */
+/* Dark fields keep an accessible >=3:1 hairline; overlays lift with a diffused shadow. */
 .dark .bg-field:not(:focus-visible):not(:focus-within):not([aria-invalid="true"]) {
-  border-color: var(--border);
+  border-color: var(--input);
 }
 .dark :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="sheet-content"], [data-slot="popover-content"], [data-slot="dropdown-menu-content"], [data-slot="select-content"]) {
   box-shadow: var(--overlay-shadow), 0 0 0 1px var(--border);

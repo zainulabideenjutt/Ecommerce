@@ -49,6 +49,7 @@ function orderBody(phone: string, quantity = 1, couponCode = "ONCE") {
     customerName: "Bilal Ahmed",
     phone,
     cityId: lahore,
+    area: "Gulberg",
     addressLine: "House 9, Street 3, Gulberg",
     paymentMethod: "cod",
   });

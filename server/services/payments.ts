@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { and, desc, eq, inArray, lt, ne } from "drizzle-orm";
 import { t } from "@/i18n";
 import type { OrderDetail } from "@/shared/orders";
@@ -86,8 +87,9 @@ export function getPaymentPage(db: DB, orderNumber: string, viewer: Viewer): { o
 
 /** Unique per attempt, letters and digits, ≤ 20 characters (JazzCash pp_TxnRefNo limit). */
 export function newPaymentRef(orderNumber: string, now: number): string {
-  const rand = Math.floor(Math.random() * 36 ** 3).toString(36).padStart(3, "0");
-  return `T${orderNumber}${now.toString(36)}${rand}`.toUpperCase().slice(0, 20);
+  const rand = randomBytes(3).toString("hex");
+  const prefix = `T${orderNumber}${now.toString(36)}`.slice(0, 20 - rand.length);
+  return `${prefix}${rand}`.toUpperCase();
 }
 
 export const gatewayReturnUrl = (method: OnlinePaymentMethod) => `${env().appUrl.replace(/\/$/, "")}/api/payments/${method}/return`;

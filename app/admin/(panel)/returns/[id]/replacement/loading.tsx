@@ -1,5 +1,5 @@
 import { FormPageSkeleton } from "@/components/admin/page-skeletons";
 
-export default function ReplacementLoading() {
-  return <FormPageSkeleton fields={5} />;
+export default function Loading() {
+  return <FormPageSkeleton fields={4} />;
 }

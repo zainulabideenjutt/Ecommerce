@@ -7,7 +7,7 @@ import { seedCities } from "@/server/db/seed/cities";
 import { seedNotificationTemplates } from "@/server/db/seed/notification-templates";
 import { seedSettings } from "@/server/db/seed/settings";
 import { resetEnvCache } from "@/server/lib/env";
-import { SmtpEmailProvider } from "@/server/notify/smtp";
+import { ResendEmailProvider } from "@/server/notify/resend";
 import { setQueue } from "@/server/queue";
 import { jobHandlers } from "@/server/queue/handlers";
 import { SqliteQueue } from "@/server/queue/sqlite-queue";
@@ -85,6 +85,7 @@ async function placeOrder(email = "ayesha@example.com") {
       phone: "03001234567",
       email,
       cityId: lahore,
+      area: "Model Town",
       addressLine: "House 12, Street 4, Model Town",
       paymentMethod: "cod",
     }),
@@ -248,17 +249,17 @@ describe("sending and retries", () => {
     expect(calls).toBe(2);
   });
 
-  it("uses SMTP (Nodemailer) when SMTP_URL is set, else logs to the console", () => {
+  it("uses Resend when RESEND_API_KEY is set, else logs to the console", () => {
     setEmailProvider(undefined);
     resetEnvCache();
     expect(getEmailProvider()).toBeInstanceOf(ConsoleEmailProvider);
     setEmailProvider(undefined);
-    process.env.SMTP_URL = "smtp://user:pass@127.0.0.1:2525";
+    process.env.RESEND_API_KEY = "re_test_key";
     resetEnvCache();
     try {
-      expect(getEmailProvider()).toBeInstanceOf(SmtpEmailProvider);
+      expect(getEmailProvider()).toBeInstanceOf(ResendEmailProvider);
     } finally {
-      delete process.env.SMTP_URL;
+      delete process.env.RESEND_API_KEY;
       resetEnvCache();
       setEmailProvider(undefined);
     }

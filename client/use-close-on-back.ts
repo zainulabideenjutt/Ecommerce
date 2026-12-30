@@ -17,10 +17,18 @@ function isCurrentEntry(id: number): boolean {
   return state?.[ENTRY_KEY] === id;
 }
 
-/** history.back(), resolved once the browser has moved (popstate). */
+/** history.back(), resolved once popstate fires or after a short safeguard timeout. */
 function back(): Promise<void> {
   const landed = new Promise<void>((resolve) => {
-    window.addEventListener("popstate", () => resolve(), { once: true });
+    const onPop = () => {
+      window.clearTimeout(timer);
+      resolve();
+    };
+    const timer = window.setTimeout(() => {
+      window.removeEventListener("popstate", onPop);
+      resolve();
+    }, 500);
+    window.addEventListener("popstate", onPop, { once: true });
   });
   window.history.back();
   const tracked: Promise<void> = landed.then(() => {

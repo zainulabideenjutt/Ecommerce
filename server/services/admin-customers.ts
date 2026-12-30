@@ -6,12 +6,12 @@ import type {
   AdminCustomerRow,
   AdminCustomerUpdateInput,
 } from "@/shared/admin-customers";
+import { can } from "@/shared/permissions";
 import { visibleEmail } from "@/shared/placeholder-email";
-import { getAuth } from "../auth";
 import type { StaffUser } from "../auth/middleware";
 import { isStaffRole } from "../auth/permissions";
 import { likePattern, type Conn, type DB } from "../db/client";
-import { addresses, cities, orderItems, orders, phoneBlacklist, user } from "../db/schema";
+import { addresses, cities, orderItems, orders, phoneBlacklist, session as sessionTable, user } from "../db/schema";
 import { AppError, forbidden, notFound } from "../lib/errors";
 import { logActivity } from "./activity-log";
 import { listCustomerAddresses } from "./customer-account";
@@ -256,18 +256,19 @@ export async function updateAdminCustomer(
   if (isStaffRole(target.role) || target.role !== "customer") throw forbidden();
 
   if (input.banned !== undefined && input.banned !== Boolean(target.banned)) {
-    const auth = getAuth();
-    if (input.banned) {
-      await auth.api.banUser({
-        body: {
-          userId: customerId,
-          banReason: input.banReason?.trim() || `Blocked by ${actor.name}`,
-        },
-        headers: meta.headers,
-      });
-    } else {
-      await auth.api.unbanUser({ body: { userId: customerId }, headers: meta.headers });
-    }
+    // Update directly in DB (target.role === "customer" is guaranteed above) and revoke
+    // sessions immediately so permitted staff with customers.edit aren't blocked by
+    // Better Auth's admin-only banUser endpoint.
+    const reason = input.banned ? input.banReason?.trim() || `Blocked by ${actor.name}` : null;
+    db.transaction((tx) => {
+      tx.update(user)
+        .set({ banned: input.banned, banReason: reason, banExpires: null, updatedAt: new Date(now) })
+        .where(eq(user.id, customerId))
+        .run();
+      if (input.banned) {
+        tx.delete(sessionTable).where(eq(sessionTable.userId, customerId)).run();
+      }
+    });
     logActivity(
       db,
       actor,
@@ -296,6 +297,7 @@ export async function updateAdminCustomer(
       .get();
 
     if (input.codBlocked && !existingBlacklist) {
+      if (!can(actor, "blacklist.add")) throw forbidden();
       const reason = input.codBlockReason?.trim() || "Blocked from customer CRM";
       db.insert(phoneBlacklist)
         .values({ phone, reason, createdBy: actor.id, createdAt: now })
@@ -314,6 +316,7 @@ export async function updateAdminCustomer(
         now,
       );
     } else if (!input.codBlocked && existingBlacklist) {
+      if (!can(actor, "blacklist.remove")) throw forbidden();
       db.delete(phoneBlacklist).where(eq(phoneBlacklist.phone, phone)).run();
       logActivity(
         db,

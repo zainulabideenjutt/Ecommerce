@@ -5,6 +5,8 @@ import Link from "next/link";
 import ArrowRight from "lucide-react/icons/arrow-right";
 import ChevronLeft from "lucide-react/icons/chevron-left";
 import ChevronRight from "lucide-react/icons/chevron-right";
+import Pause from "lucide-react/icons/pause";
+import Play from "lucide-react/icons/play";
 import { routes } from "@/components/store/links";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
@@ -60,36 +62,32 @@ function BannerSlideContent({
   const desktopImg = banner.image ?? banner.mobileImage;
   const mobileImg = banner.mobileImage ?? banner.image;
   const href = banner.linkUrl || routes.shop;
-  const image = (
-    <>
+  const fallbackImg = mobileImg ?? desktopImg;
+  const image = fallbackImg ? (
+    <picture className="block h-full w-full">
       {desktopImg ? (
-        <img
-          src={desktopImg.src}
+        <source
+          media="(min-width: 1024px)"
           srcSet={desktopImg.srcSet}
           sizes="(min-width: 1280px) 700px, 58vw"
-          alt={banner.title}
           width={1920}
           height={720}
-          loading={priority ? "eager" : "lazy"}
-          decoding="async"
-          className="hidden h-full w-full object-cover lg:block"
         />
       ) : null}
-      {mobileImg ? (
-        <img
-          src={mobileImg.src}
-          srcSet={mobileImg.srcSet}
-          sizes="100vw"
-          alt={banner.title}
-          width={768}
-          height={960}
-          loading={priority ? "eager" : "lazy"}
-          decoding="async"
-          className="block h-full w-full object-cover lg:hidden"
-        />
-      ) : null}
-    </>
-  );
+      <img
+        src={fallbackImg.src}
+        srcSet={fallbackImg.srcSet}
+        sizes="100vw"
+        alt={banner.title}
+        width={768}
+        height={960}
+        loading={priority ? "eager" : "lazy"}
+        fetchPriority={priority ? "high" : undefined}
+        decoding={priority ? "sync" : "async"}
+        className="block h-full w-full object-cover"
+      />
+    </picture>
+  ) : null;
 
   return (
     <div className="relative grid h-full lg:grid-cols-12">
@@ -144,6 +142,7 @@ export function BannerSlider({
 } & HeroCopy) {
   const [index, setIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const [userPaused, setUserPaused] = useState(false);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
@@ -170,12 +169,12 @@ export function BannerSlider({
   }, []);
 
   useEffect(() => {
-    if (count <= 1 || isPaused || prefersReducedMotion) return;
+    if (count <= 1 || isPaused || userPaused || prefersReducedMotion) return;
     const timer = window.setInterval(() => {
       setIndex((current) => (current + 1) % count);
     }, AUTO_ADVANCE_MS);
     return () => window.clearInterval(timer);
-  }, [count, isPaused, prefersReducedMotion]);
+  }, [count, isPaused, userPaused, prefersReducedMotion]);
 
   if (count === 0) return null;
 
@@ -269,7 +268,7 @@ export function BannerSlider({
                     <span aria-hidden className="relative flex h-1.5 w-5 items-center justify-center">
                       <span
                         className={cn(
-                          "size-1.5 rounded-full bg-input transition-opacity duration-300 ease-out group-hover/dot:bg-muted-foreground motion-reduce:transition-none",
+                          "size-1.5 rounded-full bg-foreground/45 transition-opacity duration-300 ease-out group-hover/dot:bg-foreground/75 motion-reduce:transition-none",
                           isActive ? "opacity-0" : "opacity-100",
                         )}
                       />
@@ -283,6 +282,17 @@ export function BannerSlider({
                   </button>
                 );
               })}
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setUserPaused((p) => !p)}
+                aria-pressed={userPaused}
+                aria-label={userPaused ? "Play slideshow" : "Pause slideshow"}
+                className="rounded-full"
+              >
+                {userPaused ? <Play aria-hidden className="size-4" /> : <Pause aria-hidden className="size-4" />}
+              </Button>
             </div>
             <div className="hidden items-center gap-1 lg:flex">
               <Button type="button" variant="ghost" size="icon" onClick={goPrev} aria-label={t("home.slider.prev")} className="rounded-full">

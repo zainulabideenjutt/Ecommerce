@@ -2,7 +2,7 @@ import { cpSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { MIGRATIONS_FOLDER, openDatabase, runMigrations } from "@/server/db/client";
+import { MIGRATIONS_FOLDER, openDatabase, runMigrations } from "@/server/db/local";
 
 // The migration that rebuilds `user` to add the phone columns.
 const USER_REBUILD = "20261203090740_m2_customer_coupons_payments";

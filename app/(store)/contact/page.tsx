@@ -8,7 +8,7 @@ import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
 import { getDb } from "@/server/db/client";
-import { shareMetadata } from "@/server/services/seo";
+import { breadcrumbJsonLd, serializeJsonLd, shareMetadata } from "@/server/services/seo";
 import { getPublicStoreConfig } from "@/server/services/store-config";
 import { displayPhone, telHref } from "@/shared/phone";
 
@@ -23,8 +23,13 @@ const rowClass = "flex min-h-11 items-center gap-3 text-sm underline-offset-4 ho
 // FR-11.1: contact form plus WhatsApp, phone, email and address from store settings.
 export default function ContactPage() {
   const { store } = getPublicStoreConfig(getDb());
+  const crumbsLd = breadcrumbJsonLd([
+    { name: t("nav.home"), path: "/" },
+    { name: t("nav.contactUs") },
+  ]);
   return (
     <StorePageShell crumbs={[{ label: t("nav.contactUs") }]}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(crumbsLd) }} />
       <div className="flex flex-col gap-1">
         <h1 className="font-heading text-2xl font-semibold tracking-tight sm:text-3xl">{t("content.ui.store.contactTitle")}</h1>
         <p className="text-sm text-muted-foreground">{t("content.ui.store.contactDescription")}</p>

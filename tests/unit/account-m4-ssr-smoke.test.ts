@@ -10,12 +10,18 @@ const mockRedirect = vi.fn((url: string) => {
 });
 const mockGetUserFromHeaders = vi.fn();
 
+const mockCurrentRequestPath = vi.fn(async () => "/account/orders");
+
 vi.mock("next/headers", () => ({
   headers: vi.fn(async () => new Headers()),
 }));
 
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => mockRedirect(url),
+}));
+
+vi.mock("@/server/auth/request-path", () => ({
+  currentRequestPath: () => mockCurrentRequestPath(),
 }));
 
 vi.mock("@/server/auth/middleware", () => ({
@@ -45,12 +51,14 @@ describe("M4 Auth Guard (`requireCustomerPage`)", () => {
     const { requireCustomerPage } = await import("@/components/store/account/auth-guard");
     mockGetUserFromHeaders.mockResolvedValue(null);
 
-    await expect(requireCustomerPage("/account/orders")).rejects.toThrow(
+    mockCurrentRequestPath.mockResolvedValue("/account/orders");
+    await expect(requireCustomerPage()).rejects.toThrow(
       "NEXT_REDIRECT:/account/login?next=%2Faccount%2Forders",
     );
     expect(mockRedirect).toHaveBeenCalledWith("/account/login?next=%2Faccount%2Forders");
 
-    await expect(requireCustomerPage("https://evil.example")).rejects.toThrow(
+    mockCurrentRequestPath.mockResolvedValue("https://evil.example");
+    await expect(requireCustomerPage()).rejects.toThrow(
       "NEXT_REDIRECT:/account/login?next=%2Faccount",
     );
   });
@@ -68,7 +76,7 @@ describe("M4 Auth Guard (`requireCustomerPage`)", () => {
     };
     mockGetUserFromHeaders.mockResolvedValue(user);
 
-    await expect(requireCustomerPage("/account")).resolves.toEqual(user);
+    await expect(requireCustomerPage()).resolves.toEqual(user);
     expect(mockRedirect).not.toHaveBeenCalled();
   });
 });

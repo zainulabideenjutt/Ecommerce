@@ -56,6 +56,7 @@ export function ForgotPasswordView({ initialToken = null, whatsappOtpEnabled = f
   const [fields, setFields] = React.useState<Record<string, string>>({});
   const [pending, setPending] = React.useState(false);
   const [resending, setResending] = React.useState(false);
+  const pendingRef = React.useRef(false);
 
   React.useEffect(() => {
     if (cooldown <= 0) return;
@@ -67,6 +68,7 @@ export function ForgotPasswordView({ initialToken = null, whatsappOtpEnabled = f
 
   const handleTokenReset = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (pendingRef.current) return;
     setError(null);
     setFields({});
 
@@ -81,6 +83,7 @@ export function ForgotPasswordView({ initialToken = null, whatsappOtpEnabled = f
       return;
     }
 
+    pendingRef.current = true;
     setPending(true);
     try {
       const res = await fetch("/api/auth/reset-password", {
@@ -103,12 +106,14 @@ export function ForgotPasswordView({ initialToken = null, whatsappOtpEnabled = f
     } catch {
       setError(t("orders.ui.error.network"));
     } finally {
+      pendingRef.current = false;
       setPending(false);
     }
   };
 
   const handleEmailRequest = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (pendingRef.current) return;
     setError(null);
     setFields({});
 
@@ -125,6 +130,7 @@ export function ForgotPasswordView({ initialToken = null, whatsappOtpEnabled = f
       return;
     }
 
+    pendingRef.current = true;
     setPending(true);
     try {
       const endpoint = whatsappOtpEnabled ? "/api/auth/request-password-reset" : "/api/auth/forgot-password";
@@ -149,6 +155,7 @@ export function ForgotPasswordView({ initialToken = null, whatsappOtpEnabled = f
     } catch {
       setError(t("orders.ui.error.network"));
     } finally {
+      pendingRef.current = false;
       setPending(false);
     }
   };
@@ -171,6 +178,7 @@ export function ForgotPasswordView({ initialToken = null, whatsappOtpEnabled = f
 
   const handlePhoneStep1 = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (pendingRef.current) return;
     setError(null);
     setFields({});
 
@@ -180,6 +188,7 @@ export function ForgotPasswordView({ initialToken = null, whatsappOtpEnabled = f
       return;
     }
 
+    pendingRef.current = true;
     setPending(true);
     try {
       const ok = await sendResetOtp(parsed.data.phoneNumber);
@@ -189,13 +198,14 @@ export function ForgotPasswordView({ initialToken = null, whatsappOtpEnabled = f
     } catch {
       setError(t("orders.ui.error.network"));
     } finally {
+      pendingRef.current = false;
       setPending(false);
     }
   };
 
   const handlePhoneStep2 = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!normalizedPhone) return;
+    if (!normalizedPhone || pendingRef.current) return;
     setError(null);
     setFields({});
 
@@ -215,6 +225,7 @@ export function ForgotPasswordView({ initialToken = null, whatsappOtpEnabled = f
       return;
     }
 
+    pendingRef.current = true;
     setPending(true);
     try {
       const res = await fetch("/api/auth/phone-number/reset-password", {
@@ -238,6 +249,7 @@ export function ForgotPasswordView({ initialToken = null, whatsappOtpEnabled = f
     } catch {
       setError(t("orders.ui.error.network"));
     } finally {
+      pendingRef.current = false;
       setPending(false);
     }
   };

@@ -34,8 +34,9 @@ export class ConsoleWhatsAppProvider implements WhatsAppProvider {
   readonly sent: WhatsAppMessage[] = [];
 
   async sendMessage(message: WhatsAppMessage): Promise<void> {
-    this.sent.push(message);
-    if (env().nodeEnv !== "test") {
+    if (env().nodeEnv === "test") {
+      this.sent.push(message);
+    } else {
       console.info(`[whatsapp:dev] to=${message.to} template=${message.template ?? "text"} body=${message.body}`);
     }
   }
@@ -45,8 +46,9 @@ export class ConsoleEmailProvider implements EmailProvider {
   readonly sent: EmailMessage[] = [];
 
   async sendEmail(message: EmailMessage): Promise<void> {
-    this.sent.push(message);
-    if (env().nodeEnv !== "test") {
+    if (env().nodeEnv === "test") {
+      this.sent.push(message);
+    } else {
       console.info(`[email:dev] to=${message.to} subject=${message.subject}\n${message.text}`);
     }
   }

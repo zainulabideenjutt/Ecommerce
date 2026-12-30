@@ -119,7 +119,7 @@ export function PushPrompt() {
           type="button"
           onClick={handleDismiss}
           aria-label={t("push.store.dismiss")}
-          className="flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-surface-mid hover:text-foreground"
+          className="flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-surface-mid hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:size-9"
         >
           <X aria-hidden className="size-4" />
         </button>

@@ -5,6 +5,7 @@ import { t } from "@/i18n";
 import { can } from "@/shared/permissions";
 import { REVIEW_PHOTO_MAX_BYTES, REVIEW_PHOTO_SIZES, productReviewsQuerySchema, reviewInputSchema } from "@/shared/reviews";
 import { getStaffFromHeaders, getUserFromHeaders, requireAuth, type AuthEnv } from "../auth/middleware";
+import { detectImageType, imageContentType } from "../lib/image-bytes";
 import { getDb } from "../db/client";
 import { AppError, notFound, validationError } from "../lib/errors";
 import { clientIp, rateLimit } from "../lib/rate-limit";
@@ -70,9 +71,11 @@ export const reviewRoutes = new Hono<AuthEnv>()
       photo = await reviewPhoto(db, id, w, { userId: user?.id ?? null, canModerate: staff !== null && can(staff, "marketing.reviews") });
     }
     if (!photo) throw notFound();
+    const sniffed = detectImageType(photo.data);
     return c.body(photo.data as Uint8Array<ArrayBuffer>, 200, {
-      "Content-Type": "image/webp",
+      "Content-Type": sniffed ? imageContentType(sniffed) : "application/octet-stream",
       "Cache-Control": photo.isPublic ? "public, max-age=3600" : "private, no-store",
       "X-Content-Type-Options": "nosniff",
+      ...(sniffed ? {} : { "Content-Disposition": "attachment" }),
     });
   });

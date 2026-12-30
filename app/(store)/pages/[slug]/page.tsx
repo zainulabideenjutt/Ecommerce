@@ -5,7 +5,7 @@ import { StorePageShell } from "@/components/store/orders/order-parts";
 import { t } from "@/i18n";
 import { getDb } from "@/server/db/client";
 import { findPublicPage } from "@/server/services/pages";
-import { plainExcerpt, shareMetadata } from "@/server/services/seo";
+import { breadcrumbJsonLd, plainExcerpt, serializeJsonLd, shareMetadata } from "@/server/services/seo";
 import { formatDate } from "@/shared/format";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -24,8 +24,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function StaticPage({ params }: Props) {
   const page = findPublicPage(getDb(), (await params).slug);
   if (!page) notFound();
+  const crumbsLd = breadcrumbJsonLd([
+    { name: t("nav.home"), path: "/" },
+    { name: page.title },
+  ]);
   return (
     <StorePageShell crumbs={[{ label: page.title }]}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(crumbsLd) }} />
       <article className="flex flex-col gap-6">
         <header className="flex flex-col gap-1">
           <h1 className="font-heading text-2xl font-semibold tracking-tight sm:text-3xl">{page.title}</h1>

@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { openDatabase, runMigrations } from "../server/db/client";
+import { openDatabase, runMigrations } from "../server/db/local";
 import { env } from "../server/lib/env";
 
 // Applies pending migrations to DATABASE_PATH (default DATA_DIR/store.db).

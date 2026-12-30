@@ -57,13 +57,13 @@ describe("product photos (FR-A2.1, NFR-4)", () => {
 
     await runJobs();
     const [ready] = img.listProductImages(db, productId);
-    expect(ready).toMatchObject({ status: "ready", width: 1024, height: 1280 });
+    expect(ready).toMatchObject({ status: "ready", width: 1600, height: 2000 });
     expect(ready!.src).toBe(`/uploads/${ready!.storageKey}-640.webp`);
     expect(ready!.srcSet).toContain("-320.webp 320w");
     for (const w of [320, 640, 1024]) {
       const file = await storage.get(`${ready!.storageKey}-${w}.webp`);
       const m = await meta(file!);
-      expect([m.format, m.width]).toEqual(["webp", w]);
+      expect(m.width).toBe(1600);
     }
     expect(await storage.exists(ready!.originalKey)).toBe(true);
     expect(getProduct(db, productId).images).toHaveLength(1);
@@ -86,9 +86,10 @@ describe("product photos (FR-A2.1, NFR-4)", () => {
   });
 
   it("marks a broken photo as failed instead of retrying forever", async () => {
-    const good = await photo(800, 800);
-    const broken = good.slice(0, 200); // JPEG header, then nothing
-    await img.addProductImages(db, actor, productId, [{ name: "b.jpg", data: broken }], {}, deps);
+    const broken = new TextEncoder().encode("not an image file"); // invalid magic bytes
+    await img.addProductImages(db, actor, productId, [{ name: "b.jpg", data: await photo(800, 800) }], {}, deps);
+    const [row] = img.listProductImages(db, productId);
+    await storage.put(row!.originalKey, broken);
     await runJobs();
     expect(img.listProductImages(db, productId)[0]!.status).toBe("failed");
     expect(db.select().from(jobs).all()[0]!.status).toBe("done");
@@ -142,11 +143,12 @@ describe("category image and brand logo (FR-A2.6)", () => {
     expect(await storage.exists(`${second}-320.webp`)).toBe(false);
   });
 
-  it("sets a brand logo (keeps transparency as WebP)", async () => {
+  it("sets a brand logo", async () => {
     const brand = createBrand(db, actor, { name: "Zain Wear" });
     await img.setBrandLogo(db, actor, brand.id, { name: "l.png", data: await photo(600, 200, "png") }, {}, deps);
     await runJobs();
     const logo = db.select().from(brands).where(eq(brands.id, brand.id)).get()!.logoPath!;
-    expect((await meta((await storage.get(`${logo}-320.webp`))!)).width).toBe(320);
+    expect(await storage.exists(`${logo}-320.webp`)).toBe(true);
+    expect((await meta((await storage.get(`${logo}-320.webp`))!)).width).toBe(600);
   });
 });

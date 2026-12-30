@@ -55,7 +55,7 @@ import { getQueue } from "../queue";
 import { UNPAID_ORDER_TTL_MS } from "@/shared/payments";
 import { quoteCart } from "./pricing";
 import { orderReturnInfo } from "./returns";
-import { getSetting, getSettings } from "./settings";
+import { getSettings } from "./settings";
 import { changeStock, InsufficientStockError } from "./stock";
 
 /** Payload of the `orders.expire_unpaid` job (D1). */
@@ -270,9 +270,27 @@ export function placeOrder(db: DB, input: PlaceOrderRequest, meta: OrderRequestM
   const now = meta.now ?? Date.now();
   let purchaseCapi: MetaCapiJobPayload | null = null;
   const result = db.transaction((tx) => {
-    // Idempotent retry: same key → same order and token.
+    // Idempotent retry: same key → same order and token ONLY when caller & phone match
+    // and never for staff-created replacement orders (prevents IDOR token disclosure).
     const existing = tx.select().from(orders).where(eq(orders.idempotencyKey, input.idempotencyKey)).get();
-    if (existing) return placed(existing);
+    if (existing) {
+      let savedPhone: string | null = null;
+      if (input.addressId && meta.userId) {
+        savedPhone =
+          tx
+            .select({ phone: addresses.phone })
+            .from(addresses)
+            .where(and(eq(addresses.id, input.addressId), eq(addresses.userId, meta.userId)))
+            .get()?.phone ?? null;
+      }
+      const callerPhone = input.phone ?? savedPhone;
+      const ownerMatches = (existing.userId ?? null) === (meta.userId ?? null);
+      const phoneMatches = callerPhone !== null && existing.phone === callerPhone;
+      if (existing.replacementForOrderId !== null || !ownerMatches || !phoneMatches) {
+        throw conflict("IDEMPOTENCY_CONFLICT", t("orders.server.idempotencyConflict"));
+      }
+      return placed(existing);
+    }
 
     let savedAddr: typeof addresses.$inferSelect | undefined;
     if (input.addressId) {
@@ -776,6 +794,6 @@ export function orderDetail(db: Conn, order: Order): OrderDetail {
     refund: refundSent(db, order),
     deliveredAt: order.deliveredAt,
     returns: orderReturnInfo(db, order),
-    invoiceUrl: `/api/orders/${encodeURIComponent(order.orderNumber)}/invoice.pdf?token=${encodeURIComponent(tokenFor(order))}`,
+    invoiceUrl: `/api/orders/${encodeURIComponent(order.orderNumber)}/invoice.pdf`,
   };
 }

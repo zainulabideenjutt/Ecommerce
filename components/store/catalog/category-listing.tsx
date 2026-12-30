@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { toast } from "sonner";
 import LoaderCircle from "lucide-react/icons/loader-circle";
 import Package from "lucide-react/icons/package";
 import SlidersHorizontal from "lucide-react/icons/sliders-horizontal";
@@ -27,6 +28,7 @@ import {
 import {
   Sheet,
   SheetContent,
+  SheetDescription,
   SheetFooter,
   SheetHeader,
   SheetTitle,
@@ -128,6 +130,7 @@ export function CategoryListing({
   const [tabletSidebarOpen, setTabletSidebarOpen] = React.useState(false);
 
   const abortRef = React.useRef<AbortController | null>(null);
+  const loadMoreAbortRef = React.useRef<AbortController | null>(null);
   const serverKey = serializeListingKey(fixedCategorySlug, initialParams);
   const prevServerKeyRef = React.useRef(serverKey);
   // Which params the list on screen belongs to.
@@ -136,6 +139,7 @@ export function CategoryListing({
   React.useEffect(() => {
     return () => {
       abortRef.current?.abort();
+      loadMoreAbortRef.current?.abort();
     };
   }, []);
 
@@ -211,7 +215,7 @@ export function CategoryListing({
         }
       } catch (error) {
         if ((error as Error)?.name !== "AbortError") {
-          // Keep current view intact if a transient network error happens.
+          toast.error(t("orders.ui.error.network"));
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -228,6 +232,7 @@ export function CategoryListing({
     prevServerKeyRef.current = serverKey;
     shownKeyRef.current = serverKey;
     abortRef.current?.abort();
+    loadMoreAbortRef.current?.abort();
     setList(initialList);
     setFacets(initialFacets);
     setSelectedCategory(fixedCategorySlug ? undefined : initialParams.category);
@@ -263,6 +268,9 @@ export function CategoryListing({
 
   const handleLoadMore = async () => {
     if (isLoadingMore || !list.hasMore) return;
+    loadMoreAbortRef.current?.abort();
+    const controller = new AbortController();
+    loadMoreAbortRef.current = controller;
     setIsLoadingMore(true);
     try {
       const nextPage = list.page + 1;
@@ -273,9 +281,10 @@ export function CategoryListing({
         nextPage,
         list.limit,
       ).toString();
-      const res = await fetch(`/api/products?${qs}`);
+      const res = await fetch(`/api/products?${qs}`, { signal: controller.signal });
       if (!res.ok) throw new Error("Failed to load more products");
       const pageData = (await res.json()) as StorefrontProductListResult;
+      if (controller.signal.aborted) return;
       setList((prev) => {
         const existingIds = new Set(prev.items.map((p) => p.id));
         const appended = pageData.items.filter((p) => !existingIds.has(p.id));
@@ -284,10 +293,14 @@ export function CategoryListing({
           items: [...prev.items, ...appended],
         };
       });
-    } catch {
-      // Ignore transient error; user can retry Load more.
+    } catch (error) {
+      if ((error as Error)?.name !== "AbortError") {
+        toast.error(t("orders.ui.error.network"));
+      }
     } finally {
-      setIsLoadingMore(false);
+      if (!controller.signal.aborted) {
+        setIsLoadingMore(false);
+      }
     }
   };
 
@@ -559,6 +572,7 @@ export function CategoryListing({
                     ? t("catalog.filtersActive", { count: activeFilterCount })
                     : t("catalog.filters")}
                 </SheetTitle>
+                <SheetDescription className="sr-only">{t("catalog.filters")}</SheetDescription>
               </SheetHeader>
               <div className="flex-1 overflow-y-auto px-4 py-4">
                 <FilterPanel idPrefix="mobile" {...filterPanelSharedProps} />

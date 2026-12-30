@@ -25,10 +25,10 @@ describe("sign-in (Better Auth)", () => {
     expect(JSON.stringify(body)).toMatch(/invalid email or password/i);
   });
 
-  it("stores passwords as argon2id hashes, never plain text (NFR-6)", async () => {
+  it("stores passwords as pbkdf2_sha256 hashes, never plain text (NFR-6)", async () => {
     const admin = await createUser("admin");
     const row = getDb().select().from(account).where(eq(account.userId, admin.id)).get();
-    expect(row?.password).toMatch(/^\$argon2id\$/);
+    expect(row?.password).toMatch(/^pbkdf2_sha256\$100000\$[0-9a-f]+\$[0-9a-f]+$/);
     expect(row?.password).not.toContain(PASSWORD);
   });
 

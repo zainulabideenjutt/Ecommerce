@@ -27,6 +27,15 @@ const jsonLimit = bodyLimit({
   },
 });
 
+const multipartLimit = bodyLimit({
+  maxSize: 20 * 1024 * 1024,
+  onError: () => {
+    throw new AppError(413, "BODY_TOO_LARGE", t("errors.tooLarge"));
+  },
+});
+
+const PAYMENT_CALLBACK_RE = /^\/api\/payments\/(jazzcash|easypaisa)\/(return|callback)$/;
+
 /**
  * The API. All business rules live behind these routes (NFR-15).
  * Mounted by app/api/[[...route]]/route.ts.
@@ -37,14 +46,16 @@ const app = new Hono()
   .use(secureHeaders())
   // Form-style posts (multipart photo uploads) must come from our own site. Checked against the
   // configured origins, not the request URL, which is http:// behind a TLS proxy.
-  // Gateway returns/callbacks (/api/payments/*) are cross-site posts from JazzCash/Easypaisa: they skip
-  // csrf() and are trusted only after the gateway class verifies them (FR-P.2).
+  // Gateway returns/callbacks (/api/payments/{gateway}/{return|callback}) are cross-site posts from
+  // JazzCash/Easypaisa: they skip csrf() and are trusted only after the gateway class verifies them (FR-P.2).
   .use((c, next) =>
-    c.req.path.startsWith("/api/payments/") ? next() : csrf({ origin: (origin) => trustedOrigins().includes(origin) })(c, next),
+    PAYMENT_CALLBACK_RE.test(c.req.path) ? next() : csrf({ origin: (origin) => trustedOrigins().includes(origin) })(c, next),
   )
-  // A huge JSON or form body would fill the server's memory. Photo and CSV uploads are multipart and
-  // have their own, larger limits on their routes.
-  .use((c, next) => (c.req.header("content-type")?.startsWith("multipart/form-data") ? next() : jsonLimit(c, next)))
+  // A huge JSON, form, or multipart body would fill the Worker/DO memory. Route-level upload caps
+  // are tighter; this global cap protects every multipart route including callbacks.
+  .use((c, next) =>
+    (c.req.header("content-type")?.toLowerCase().startsWith("multipart/form-data") ? multipartLimit : jsonLimit)(c, next),
+  )
   // Better Auth (www.better-auth.com/docs/integrations/hono): sign-in, sign-out, session.
   // Raw Better Auth admin endpoints (/api/auth/admin/*) are blocked over HTTP so all team/user
   // management goes through /api/admin/users with audit logging and LAST_ADMIN/self-edit guards.

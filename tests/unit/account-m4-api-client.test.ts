@@ -89,40 +89,25 @@ describe("M4 Account API Client (`accountApi`)", () => {
     expect(fetchMock.mock.calls[1]?.[0]).toBe("/api/orders/10231/cancel");
   });
 
-  it("paginates GET /api/products?limit=24&page=N in fetchProductsByIds and stops early once all IDs are found", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            items: [{ id: 10, name: "Product 10" }, { id: 11, name: "Product 11" }],
-            total: 30,
-            page: 1,
-            limit: 24,
-            hasMore: true,
-          }),
-          { status: 200 },
-        ),
-      )
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            items: [{ id: 25, name: "Product 25" }],
-            total: 30,
-            page: 2,
-            limit: 24,
-            hasMore: true,
-          }),
-          { status: 200 },
-        ),
-      );
+  it("fetches requested IDs in a single batched GET /api/products?ids=... call", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          items: [{ id: 10, name: "Product 10" }, { id: 25, name: "Product 25" }],
+          total: 2,
+          page: 1,
+          limit: 2,
+          hasMore: false,
+        }),
+        { status: 200 },
+      ),
+    );
 
     vi.stubGlobal("fetch", fetchMock);
 
     const map = await accountApi.fetchProductsByIds([10, 25]);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/products?limit=24&page=1");
-    expect(fetchMock.mock.calls[1]?.[0]).toBe("/api/products?limit=24&page=2");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/products?ids=10,25&limit=2");
     expect(map.get(10)?.name).toBe("Product 10");
     expect(map.get(25)?.name).toBe("Product 25");
     expect(map.size).toBe(2);

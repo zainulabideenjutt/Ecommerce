@@ -709,9 +709,13 @@ export const cardColumns = {
 /** FR-2.2–2.5, NFR-5: Filterable, sortable, paginated published product listing. */
 export function listStorefrontProducts(
   conn: Conn,
-  query: ListStorefrontProductsQuery = {},
+  query: ListStorefrontProductsQuery & { ids?: number[] } = {},
   now = Date.now(),
 ): StorefrontProductListResult {
+  if (query.ids && query.ids.length > 0) {
+    const items = listStorefrontProductsByIds(conn, query.ids, Math.min(50, query.ids.length), now);
+    return { items, total: items.length, page: 1, limit: items.length || 1, hasMore: false };
+  }
   const page = Math.max(1, query.page ?? 1);
   const limit = Math.max(1, Math.min(24, query.limit ?? 12));
   const sort: ProductSortOption = query.sort ?? "newest";

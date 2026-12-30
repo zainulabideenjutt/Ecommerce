@@ -21,10 +21,16 @@ export function GET() {
         purpose: "any",
       },
       {
-        src: "/api/push/icon.png",
+        src: "/api/push/icon-512.png",
         sizes: "512x512",
         type: "image/png",
-        purpose: "any maskable",
+        purpose: "any",
+      },
+      {
+        src: "/api/push/icon-maskable-512.png",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "maskable",
       },
       {
         src: "/icon.svg",

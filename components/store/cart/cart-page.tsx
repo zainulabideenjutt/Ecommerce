@@ -143,7 +143,7 @@ export function CartPage({ popularProducts }: { popularProducts: StorefrontProdu
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:gap-10 lg:px-12 lg:pt-8 lg:pb-20">
       <div className="flex flex-col gap-1.5">
         <p className="text-xs font-medium tracking-[0.2em] text-muted-foreground uppercase">
-          01 / Checkout Preparation
+          {t("cart.kicker")}
         </p>
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h1 className="font-heading text-3xl font-semibold tracking-tight sm:text-4xl">{t("cart.heading")}</h1>
