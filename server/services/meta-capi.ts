@@ -1,12 +1,13 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { isIP } from "node:net";
-import { eq } from "drizzle-orm";
-import type { MetaCapiEventRequest } from "@/shared/analytics";
+import { and, desc, eq, gt } from "drizzle-orm";
+import type { MetaCapiEventRequest, MetaCapiFailure, MetaCapiStatus, MetaCapiTestResult } from "@/shared/analytics";
 import { paisaToRupees } from "@/shared/money";
 import { visibleEmail } from "@/shared/placeholder-email";
 import type { Conn, DB } from "../db/client";
-import { settings } from "../db/schema";
+import { jobs, settings } from "../db/schema";
 import { decryptSecret, encryptSecret } from "../lib/crypto";
+import { validationError } from "../lib/errors";
 import { getQueue } from "../queue";
 import { drainSoon } from "../queue/drain";
 import { PermanentJobError } from "../queue/types";
@@ -291,10 +292,15 @@ export function buildOrderPurchaseCapiPayload(
 
 export function enqueueMetaCapiEvent(conn: Conn, payload: MetaCapiJobPayload): boolean {
   if (!getMetaCapiConfig(conn)) return false;
-  void getQueue()
-    .enqueue<MetaCapiJobPayload>("meta.capi", payload, { maxAttempts: 4 })
+  const enqueued = getQueue().enqueue<MetaCapiJobPayload>("meta.capi", payload, { maxAttempts: 4 });
+  // SqliteQueue.enqueue inserts synchronously before returning, so triggering drainSoon()
+  // immediately registers Cloudflare DO ctx.waitUntil() inside the active request turn.
+  drainSoon();
+  void enqueued
     .then(() => drainSoon())
-    .catch(() => {});
+    .catch((err) => {
+      if (!process.env.VITEST) console.error("[meta-capi] enqueue failed", err);
+    });
   return true;
 }
 
@@ -359,10 +365,87 @@ export function enqueueStorefrontCapiEvent(
   return enqueueMetaCapiEvent(conn, payload);
 }
 
-// ── Worker handler ──────────────────────────────────────────────────────────
+// ── Worker handler & diagnostics ────────────────────────────────────────────
 
 export interface MetaCapiDeps {
   fetchFn?: typeof fetch;
+}
+
+interface MetaGraphResponse {
+  ok: boolean;
+  httpStatus: number;
+  eventsReceived: number | null;
+  fbtraceId: string | null;
+  errorMessage: string | null;
+  errorCode: number | null;
+  errorSubcode: number | null;
+  retryable: boolean;
+}
+
+async function sendToMetaGraph(
+  config: MetaCapiConfig,
+  payload: MetaCapiJobPayload,
+  deps: MetaCapiDeps = {},
+): Promise<MetaGraphResponse> {
+  const body: Record<string, unknown> = {
+    data: [payload],
+    access_token: config.accessToken,
+  };
+  if (config.testEventCode) {
+    body.test_event_code = config.testEventCode;
+  }
+
+  const fetchFn = deps.fetchFn ?? fetch;
+  const url = `${GRAPH_URL}/${encodeURIComponent(config.pixelId)}/events`;
+  const res = await fetchFn(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+
+  if (res.ok) {
+    const okJson = (await res.json().catch(() => ({}))) as { events_received?: number; fbtrace_id?: string };
+    return {
+      ok: true,
+      httpStatus: res.status,
+      eventsReceived: typeof okJson.events_received === "number" ? okJson.events_received : null,
+      fbtraceId: typeof okJson.fbtrace_id === "string" ? okJson.fbtrace_id : null,
+      errorMessage: null,
+      errorCode: null,
+      errorSubcode: null,
+      retryable: false,
+    };
+  }
+
+  const errJson = (await res.json().catch(() => ({}))) as {
+    error?: {
+      message?: string;
+      code?: number;
+      error_subcode?: number;
+      error_user_msg?: string;
+      fbtrace_id?: string;
+      is_transient?: boolean;
+    };
+  };
+  const err = errJson.error;
+  const parts = [err?.error_user_msg || err?.message || `Meta CAPI HTTP ${res.status}`];
+  if (err?.code !== undefined) {
+    parts.push(`(code ${err.code}${err.error_subcode !== undefined ? `, subcode ${err.error_subcode}` : ""})`);
+  }
+  const errorMessage = parts.join(" ");
+  const retryable = res.status >= 500 || res.status === 429 || Boolean(err?.is_transient);
+
+  return {
+    ok: false,
+    httpStatus: res.status,
+    eventsReceived: null,
+    fbtraceId: typeof err?.fbtrace_id === "string" ? err.fbtrace_id : null,
+    errorMessage,
+    errorCode: typeof err?.code === "number" ? err.code : null,
+    errorSubcode: typeof err?.error_subcode === "number" ? err.error_subcode : null,
+    retryable,
+  };
 }
 
 /** Queue job handler ("meta.capi"): posts the event to Meta Conversions API. */
@@ -374,33 +457,190 @@ export async function processMetaCapiJob(
   const config = getMetaCapiConfig(db);
   if (!config) return;
 
-  const body: Record<string, unknown> = {
-    data: [payload],
-    access_token: config.accessToken,
-  };
-  if (config.testEventCode) {
-    body.test_event_code = config.testEventCode;
-  }
-
-  const fetchFn = deps.fetchFn ?? fetch;
-  const url = `${GRAPH_URL}/${encodeURIComponent(config.pixelId)}/events`;
-  let res: Response;
+  let result: MetaGraphResponse;
   try {
-    res = await fetchFn(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
+    result = await sendToMetaGraph(config, payload, deps);
   } catch (err) {
-    throw new Error(`Meta CAPI request failed: ${err instanceof Error ? err.message : String(err)}`);
+    const message = `Meta CAPI request failed: ${err instanceof Error ? err.message : String(err)}`;
+    if (!process.env.VITEST) {
+      console.error("[meta-capi] network error", {
+        event: payload.event_name,
+        eventId: payload.event_id,
+        pixelId: config.pixelId,
+        message,
+      });
+    }
+    throw new Error(message);
   }
 
-  if (res.ok) return;
+  if (result.ok) {
+    if (!process.env.VITEST) {
+      console.log("[meta-capi] delivered", {
+        event: payload.event_name,
+        eventId: payload.event_id,
+        pixelId: config.pixelId,
+        eventsReceived: result.eventsReceived,
+        fbtraceId: result.fbtraceId,
+        testMode: Boolean(config.testEventCode),
+      });
+    }
+    return;
+  }
 
-  const errJson = (await res.json().catch(() => ({}))) as { error?: { message?: string; code?: number; is_transient?: boolean } };
-  const message = errJson.error?.message || `Meta CAPI HTTP ${res.status}`;
-  const retryable = res.status >= 500 || res.status === 429 || Boolean(errJson.error?.is_transient);
-  if (retryable) throw new Error(message);
+  if (!process.env.VITEST) {
+    console.error("[meta-capi] rejected", {
+      event: payload.event_name,
+      eventId: payload.event_id,
+      pixelId: config.pixelId,
+      httpStatus: result.httpStatus,
+      code: result.errorCode,
+      subcode: result.errorSubcode,
+      fbtraceId: result.fbtraceId,
+      testMode: Boolean(config.testEventCode),
+      message: result.errorMessage,
+    });
+  }
+  const message = result.errorMessage || `Meta CAPI HTTP ${result.httpStatus}`;
+  if (result.retryable) throw new Error(message);
   throw new PermanentJobError(message);
+}
+
+const STATUS_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Summary of recent Meta CAPI queue deliveries and failures (last 7 days) for Admin Settings → Store. */
+export function getMetaCapiStatus(conn: Conn, now = Date.now()): MetaCapiStatus {
+  const config = getMetaCapiConfig(conn);
+  const since = now - STATUS_WINDOW_MS;
+  const rows = conn
+    .select({
+      id: jobs.id,
+      status: jobs.status,
+      payload: jobs.payload,
+      lastError: jobs.lastError,
+      completedAt: jobs.completedAt,
+      updatedAt: jobs.updatedAt,
+    })
+    .from(jobs)
+    .where(and(eq(jobs.type, "meta.capi"), gt(jobs.updatedAt, since)))
+    .orderBy(desc(jobs.updatedAt), desc(jobs.id))
+    .limit(200)
+    .all();
+
+  let sentCount = 0;
+  let pendingCount = 0;
+  let failedCount = 0;
+  let lastSentAt: number | null = null;
+  const recentFailures: MetaCapiFailure[] = [];
+
+  for (const row of rows) {
+    if (row.status === "done") {
+      sentCount++;
+      const at = row.completedAt ?? row.updatedAt;
+      if (lastSentAt === null || at > lastSentAt) lastSentAt = at;
+    } else if (row.status === "pending" || row.status === "running") {
+      pendingCount++;
+    } else if (row.status === "failed") {
+      failedCount++;
+      if (recentFailures.length < 5) {
+        const p = (row.payload ?? {}) as Partial<MetaCapiJobPayload>;
+        recentFailures.push({
+          id: row.id,
+          eventName: p.event_name ?? "Event",
+          eventId: p.event_id ?? String(row.id),
+          reason: row.lastError ?? "Unknown error",
+          at: row.updatedAt,
+        });
+      }
+    }
+  }
+
+  return {
+    configured: Boolean(config),
+    testMode: Boolean(config?.testEventCode),
+    sentCount,
+    pendingCount,
+    failedCount,
+    lastSentAt,
+    recentFailures,
+  };
+}
+
+/** Sends a direct diagnostic PageView event to Meta CAPI and returns Meta's exact response. */
+export async function sendMetaCapiTestEvent(
+  db: DB,
+  meta: { ipAddress?: string | null; userAgent?: string | null; eventSourceUrl?: string | null } = {},
+  deps: MetaCapiDeps = {},
+  now = Date.now(),
+): Promise<MetaCapiTestResult> {
+  const config = getMetaCapiConfig(db);
+  if (!config) {
+    throw validationError({
+      metaCapiToken: ["Save both a Meta Pixel / Dataset ID and a Conversions API access token first."],
+    });
+  }
+
+  const eventId = `test_${randomUUID()}`;
+  const userData = buildUserData({
+    ipAddress: meta.ipAddress,
+    userAgent: meta.userAgent || "TotBay-MetaCAPI-Test/1.0",
+    country: "pk",
+  });
+  const payload: MetaCapiJobPayload = {
+    event_name: "PageView",
+    event_time: Math.floor(now / 1000),
+    event_id: eventId,
+    action_source: "website",
+    event_source_url: meta.eventSourceUrl || siteUrl(),
+    user_data: userData,
+  };
+
+  let res: MetaGraphResponse;
+  try {
+    res = await sendToMetaGraph(config, payload, deps);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (!process.env.VITEST) {
+      console.error("[meta-capi] test network error", { pixelId: config.pixelId, eventId, message });
+    }
+    return {
+      ok: false,
+      pixelId: config.pixelId,
+      eventId,
+      testMode: Boolean(config.testEventCode),
+      testEventCode: config.testEventCode,
+      eventsReceived: null,
+      fbtraceId: null,
+      httpStatus: 0,
+      errorMessage: `Network error: ${message}`,
+      errorCode: null,
+      errorSubcode: null,
+    };
+  }
+
+  if (!process.env.VITEST) {
+    console.log("[meta-capi] test result", {
+      ok: res.ok,
+      pixelId: config.pixelId,
+      eventId,
+      httpStatus: res.httpStatus,
+      eventsReceived: res.eventsReceived,
+      fbtraceId: res.fbtraceId,
+      testMode: Boolean(config.testEventCode),
+      errorMessage: res.errorMessage,
+    });
+  }
+
+  return {
+    ok: res.ok,
+    pixelId: config.pixelId,
+    eventId,
+    testMode: Boolean(config.testEventCode),
+    testEventCode: config.testEventCode,
+    eventsReceived: res.eventsReceived,
+    fbtraceId: res.fbtraceId,
+    httpStatus: res.httpStatus,
+    errorMessage: res.errorMessage,
+    errorCode: res.errorCode,
+    errorSubcode: res.errorSubcode,
+  };
 }

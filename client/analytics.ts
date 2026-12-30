@@ -8,7 +8,7 @@ import type { OrderDetail } from "@/shared/orders";
 // themselves, so only the shop events are sent from here.
 
 type Fn = (...args: unknown[]) => void;
-type Fbq = Fn & { callMethod?: Fn; queue: unknown[]; push: Fbq; loaded: boolean; version: string };
+type Fbq = Fn & { callMethod?: Fn; queue: unknown[]; push: Fbq; loaded: boolean; version: string; disablePushState?: boolean };
 
 declare global {
   interface Window {
@@ -17,6 +17,7 @@ declare global {
     fbq?: Fbq;
     _fbq?: Fbq;
     __zwMetaPixelId?: string;
+    __zwMetaPageViewId?: string;
   }
 }
 
@@ -34,6 +35,8 @@ let activeMetaPixelId: string | null = null;
 let queue: Array<() => void> = [];
 /** Fallback when localStorage is blocked (private mode): at least once per page load. */
 const sentThisLoad = new Set<string>();
+/** Prevents relaying the same SSR PageView eventId to CAPI more than once. */
+const sentPageViewCapiIds = new Set<string>();
 
 function isAdminPath(): boolean {
   return typeof window !== "undefined" && Boolean(window.location?.pathname?.startsWith("/admin"));
@@ -89,12 +92,13 @@ function sendMetaCapi(payload: MetaCapiEventRequest): void {
 
 /** Installs the gtag / fbq stubs once per page load and sends anything queued before that. */
 export function startAnalytics(config: AnalyticsConfig): void {
-  if (state !== "pending" || typeof window === "undefined") return;
+  if (typeof window === "undefined") return;
   if (isAdminPath() || (!config.ga4Id && !config.metaPixelId)) {
     state = "off";
     queue = [];
     return;
   }
+  if (state === "on" && activeGa4Id === config.ga4Id && activeMetaPixelId === config.metaPixelId) return;
   activeGa4Id = config.ga4Id;
   activeMetaPixelId = config.metaPixelId;
   if (config.metaPixelId) ensureFbcCookie();
@@ -122,9 +126,12 @@ export function startAnalytics(config: AnalyticsConfig): void {
         n.push = n;
         n.loaded = true;
         n.version = "2.0";
+        n.disablePushState = true;
         n.queue = [];
         window.fbq = n;
         if (!window._fbq) window._fbq = n;
+      } else {
+        window.fbq.disablePushState = true;
       }
       if (
         typeof document !== "undefined" &&
@@ -139,15 +146,40 @@ export function startAnalytics(config: AnalyticsConfig): void {
         if (firstScript?.parentNode) firstScript.parentNode.insertBefore(script, firstScript);
         else document.head?.appendChild(script);
       }
+      const pvId = makeEventId("pv");
       window.fbq("init", config.metaPixelId);
-      window.fbq("track", "PageView");
+      window.fbq("track", "PageView", {}, { eventID: pvId });
       window.__zwMetaPixelId = config.metaPixelId;
+      window.__zwMetaPageViewId = pvId;
+      sentPageViewCapiIds.add(pvId);
+      sendMetaCapi({ eventName: "PageView", eventId: pvId });
+    } else {
+      window.fbq!.disablePushState = true;
+      const pvId = window.__zwMetaPageViewId ?? makeEventId("pv");
+      window.__zwMetaPageViewId = pvId;
+      if (!sentPageViewCapiIds.has(pvId)) {
+        sentPageViewCapiIds.add(pvId);
+        sendMetaCapi({ eventName: "PageView", eventId: pvId });
+      }
     }
   }
   state = "on";
   const pending = queue;
   queue = [];
   for (const send of pending) send();
+}
+
+/** Sends a deduplicated browser Pixel + server CAPI PageView on SPA route transitions. */
+export function trackPageView(): void {
+  send(() => {
+    if (!activeMetaPixelId) return;
+    ensureFbcCookie();
+    const eventId = makeEventId("pv");
+    window.__zwMetaPageViewId = eventId;
+    sentPageViewCapiIds.add(eventId);
+    fb("PageView", {}, { eventID: eventId });
+    sendMetaCapi({ eventName: "PageView", eventId });
+  });
 }
 
 /** Stops GA4 and Meta Pixel if previously loaded in the same tab (e.g. storefront → /admin SPA nav). */
@@ -172,6 +204,7 @@ export function disableAnalyticsForAdmin(ga4Id?: string | null): void {
     window.fbq = noop;
   }
   window.__zwMetaPixelId = undefined;
+  window.__zwMetaPageViewId = undefined;
 }
 
 /** Test helper: forget the set-up so the next startAnalytics() runs again. */
@@ -181,8 +214,10 @@ export function resetAnalyticsForTests(): void {
   activeMetaPixelId = null;
   queue = [];
   sentThisLoad.clear();
+  sentPageViewCapiIds.clear();
   if (typeof window !== "undefined") {
     window.__zwMetaPixelId = undefined;
+    window.__zwMetaPageViewId = undefined;
   }
 }
 

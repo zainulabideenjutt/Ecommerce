@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  disableAnalyticsForAdmin,
   isPurchaseComplete,
   resetAnalyticsForTests,
   startAnalytics,
   trackAddToCart,
   trackBeginCheckout,
+  trackPageView,
   trackPurchase,
   trackViewItem,
   trackWhatsAppContact,
@@ -182,19 +184,25 @@ describe("analytics events", () => {
     const contactEventId = (fbContacts[0]![3] as { eventID: string }).eventID;
     expect(contactEventId).toMatch(/^wa_/);
 
-    // Every browser funnel event relays to /api/store/meta-capi with the exact same eventId for deduplication.
-    expect(fetchMock).toHaveBeenCalledTimes(4);
+    // Every browser event (initial PageView + funnel events) relays to /api/store/meta-capi with matching eventIds.
+    expect(fetchMock).toHaveBeenCalledTimes(5);
     const capiPayloads = fetchMock.mock.calls.map((call) => {
       expect(call[0]).toBe("/api/store/meta-capi");
       expect((call[1] as RequestInit).keepalive).toBe(true);
       return JSON.parse(String((call[1] as RequestInit).body)) as Record<string, unknown>;
     });
-    expect(capiPayloads.map((p) => p.eventName)).toEqual(["ViewContent", "InitiateCheckout", "Contact", "Contact"]);
+    expect(capiPayloads.map((p) => p.eventName)).toEqual(["PageView", "ViewContent", "InitiateCheckout", "Contact", "Contact"]);
+    const fbPageView = fbCalls.find((c) => c[0] === "track" && c[1] === "PageView")!;
     expect(capiPayloads[0]).toMatchObject({
+      eventName: "PageView",
+      eventId: (fbPageView[3] as { eventID: string }).eventID,
+      eventSourceUrl: "https://totbay.com/led/board",
+    });
+    expect(capiPayloads[1]).toMatchObject({
       eventName: "ViewContent",
       contentCategory: "LED Boards",
     });
-    expect(capiPayloads[2]).toMatchObject({
+    expect(capiPayloads[3]).toMatchObject({
       eventName: "Contact",
       eventId: contactEventId,
       value: 2998,
@@ -202,7 +210,7 @@ describe("analytics events", () => {
       contentCategory: "sticky_bar",
       eventSourceUrl: "https://totbay.com/led/board",
     });
-    expect(capiPayloads[3]).toMatchObject({
+    expect(capiPayloads[4]).toMatchObject({
       eventName: "Contact",
       contentName: "WhatsApp Chat",
       contentCategory: "floating_button",
@@ -233,36 +241,59 @@ describe("analytics events", () => {
   it("builds the standard Meta Pixel <head> snippet only for valid numeric IDs", () => {
     const snippet = buildMetaPixelHeadScript(" 2016769503067160 ");
     expect(snippet).toContain("https://connect.facebook.net/en_US/fbevents.js");
+    expect(snippet).toContain("n.disablePushState=!0");
     expect(snippet).toContain("fbq('init','2016769503067160')");
-    expect(snippet).toContain("fbq('track','PageView')");
+    expect(snippet).toContain("fbq('track','PageView',{},{eventID:__zwPvId})");
     expect(snippet).toContain("window.__zwMetaPixelId='2016769503067160'");
+    expect(snippet).toContain("window.__zwMetaPageViewId=__zwPvId");
     expect(buildMetaPixelHeadScript(null)).toBeNull();
     expect(buildMetaPixelHeadScript("abc<script>")).toBeNull();
     expect(buildMetaPixelHeadScript("123")).toBeNull();
   });
 
-  it("does not double-fire init or PageView when the SSR <head> snippet already initialized Meta Pixel", () => {
+  it("deduplicates SSR PageView to CAPI, tracks SPA PageViews, and recovers after leaving /admin", () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
     const preQueue: Call[] = [
       ["init", "2016769503067160"],
-      ["track", "PageView"],
+      ["track", "PageView", {}, { eventID: "pv_ssr_123" }],
     ];
     const fbq = ((...args: unknown[]) => preQueue.push(args)) as unknown as {
       queue: Call[];
       loaded: boolean;
       version: string;
+      disablePushState?: boolean;
     };
     fbq.queue = preQueue;
     fbq.loaded = true;
     fbq.version = "2.0";
     const w = fakeWindow() as Record<string, unknown>;
+    w.fetch = fetchMock;
+    w.location = { href: "https://totbay.com/", search: "", protocol: "https:", pathname: "/" };
     w.fbq = fbq;
     w.__zwMetaPixelId = "2016769503067160";
+    w.__zwMetaPageViewId = "pv_ssr_123";
 
     startAnalytics({ ga4Id: null, metaPixelId: "2016769503067160" });
+    // Calling startAnalytics again with the same config must not double-send PageView.
+    startAnalytics({ ga4Id: null, metaPixelId: "2016769503067160" });
     trackViewItem({ id: 5, name: "LED Lamp", price: 150_000 });
+    w.location = { href: "https://totbay.com/shop", search: "", protocol: "https:", pathname: "/shop" };
+    trackPageView();
     refresh();
 
     expect(fbCalls.filter((c) => c[0] === "init")).toHaveLength(1);
-    expect(fbEvents()).toEqual(["PageView", "ViewContent"]);
+    expect(fbEvents()).toEqual(["PageView", "ViewContent", "PageView"]);
+    expect(fbq.disablePushState).toBe(true);
+    const payloads = fetchMock.mock.calls.map((c) => JSON.parse(String((c[1] as RequestInit).body)) as Record<string, unknown>);
+    expect(payloads.map((p) => p.eventName)).toEqual(["PageView", "ViewContent", "PageView"]);
+    expect(payloads[0]).toMatchObject({ eventName: "PageView", eventId: "pv_ssr_123" });
+    expect(payloads[2]).toMatchObject({ eventName: "PageView", eventSourceUrl: "https://totbay.com/shop" });
+
+    // Leaving /admin back to storefront recovers cleanly instead of staying stuck off.
+    disableAnalyticsForAdmin(null);
+    w.fbq = undefined;
+    w.location = { href: "https://totbay.com/shop", search: "", protocol: "https:", pathname: "/shop" };
+    startAnalytics({ ga4Id: null, metaPixelId: "2016769503067160" });
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 });

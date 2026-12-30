@@ -2,6 +2,7 @@
 
 import { adminFetch } from "@/client/admin-api";
 import { prepareUploadImage } from "@/client/image-webp";
+import type { MetaCapiStatus, MetaCapiTestResult } from "@/shared/analytics";
 import type {
   AdminCity,
   ContactMessageRow,
@@ -44,6 +45,8 @@ export const adminContentApi = {
 
   storeSettings: () => adminFetch<StoreSettings>("/settings/store"),
   updateStoreSettings: (patch: StoreSettingsPatch) => adminFetch<StoreSettings>("/settings/store", { method: "PATCH", json: patch }),
+  metaCapiStatus: () => adminFetch<MetaCapiStatus>("/settings/store/meta-capi-status"),
+  testMetaCapi: () => adminFetch<MetaCapiTestResult>("/settings/store/meta-capi-test", { method: "POST" }),
   uploadLogo: async (file: File) => {
     const body = new FormData();
     body.append("file", await prepareUploadImage(file, { maxWidth: 320 }));

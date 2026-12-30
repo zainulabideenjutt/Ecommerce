@@ -31,8 +31,10 @@ export const metaTestEventCodeSchema = z
 /**
  * Official Meta Pixel base snippet for SSR `<head>` injection (NFR-11).
  * Re-validates `pixelId` against digits-only `META_PIXEL_ID_PATTERN` so untrusted values can
- * never enter inline JS. Sets `window.__zwMetaPixelId` so client hydration (`startAnalytics`)
- * does not double-fire `init` or `PageView`.
+ * never enter inline JS. Generates a shared `eventID` on `window.__zwMetaPageViewId` so the
+ * matching server-side CAPI `PageView` deduplicates cleanly, disables automatic `pushState`
+ * PageViews so SPA transitions also send deduplicated Pixel + CAPI pairs, and sets
+ * `window.__zwMetaPixelId` so client hydration (`startAnalytics`) does not double-fire `init`.
  */
 export function buildMetaPixelHeadScript(pixelId: string | null | undefined): string | null {
   const id = pixelId?.trim();
@@ -42,11 +44,13 @@ export function buildMetaPixelHeadScript(pixelId: string | null | undefined): st
     "{if(f.fbq)return;n=f.fbq=function(){n.callMethod?" +
     "n.callMethod.apply(n,arguments):n.queue.push(arguments)};" +
     "if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';" +
+    "n.disablePushState=!0;" +
     "n.queue=[];t=b.createElement(e);t.async=!0;" +
     "t.src=v;s=b.getElementsByTagName(e)[0];" +
     "s.parentNode.insertBefore(t,s)}(window,document,'script'," +
     "'https://connect.facebook.net/en_US/fbevents.js');" +
-    `fbq('init','${id}');fbq('track','PageView');window.__zwMetaPixelId='${id}';`
+    "var __zwPvId='pv_'+(typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,10));" +
+    `fbq('init','${id}');fbq('track','PageView',{},{eventID:__zwPvId});window.__zwMetaPixelId='${id}';window.__zwMetaPageViewId=__zwPvId;`
   );
 }
 
@@ -73,8 +77,40 @@ export interface WhatsAppContactContext {
  * Purchase is intentionally excluded (NFR-15): server-side Purchase events are emitted only when
  * an order is created (COD) or payment is verified (JazzCash / Easypaisa).
  */
-export const META_CAPI_CLIENT_EVENTS = ["ViewContent", "AddToCart", "InitiateCheckout", "Contact"] as const;
+export const META_CAPI_CLIENT_EVENTS = ["PageView", "ViewContent", "AddToCart", "InitiateCheckout", "Contact"] as const;
 export type MetaCapiClientEventName = (typeof META_CAPI_CLIENT_EVENTS)[number];
+
+export interface MetaCapiFailure {
+  id: number;
+  eventName: string;
+  eventId: string;
+  reason: string;
+  at: number;
+}
+
+export interface MetaCapiStatus {
+  configured: boolean;
+  testMode: boolean;
+  sentCount: number;
+  pendingCount: number;
+  failedCount: number;
+  lastSentAt: number | null;
+  recentFailures: MetaCapiFailure[];
+}
+
+export interface MetaCapiTestResult {
+  ok: boolean;
+  pixelId: string;
+  eventId: string;
+  testMode: boolean;
+  testEventCode: string | null;
+  eventsReceived: number | null;
+  fbtraceId: string | null;
+  httpStatus: number;
+  errorMessage: string | null;
+  errorCode: number | null;
+  errorSubcode: number | null;
+}
 
 const metaCapiContentItemSchema = z.object({
   id: z.string().trim().min(1).max(64),

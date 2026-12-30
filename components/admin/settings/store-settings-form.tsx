@@ -3,12 +3,18 @@
 import { useForm } from "@tanstack/react-form";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import AlertTriangle from "lucide-react/icons/alert-triangle";
+import CheckCircle2 from "lucide-react/icons/check-circle-2";
+import Info from "lucide-react/icons/info";
+import Send from "lucide-react/icons/send";
+import XCircle from "lucide-react/icons/x-circle";
 import { toast } from "sonner";
 import { adminContentApi } from "@/client/admin-content";
 import { SaveBar } from "@/components/admin/content/save-bar";
 import { FormField } from "@/components/admin/form-field";
 import { SingleImagePicker } from "@/components/admin/catalog/image-picker";
 import { schemaValidator, useFormErrors } from "@/components/admin/catalog/use-form-errors";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field";
@@ -18,7 +24,9 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { t } from "@/i18n";
+import type { MetaCapiStatus, MetaCapiTestResult } from "@/shared/analytics";
 import { CURRENCY_FORMATS, storeSettingsPatchSchema, type CurrencyFormat, type StoreSettings } from "@/shared/content";
+import { formatDateTime } from "@/shared/format";
 import { formatWhatsAppProductMessage } from "@/shared/whatsapp";
 
 type Values = {
@@ -92,11 +100,22 @@ const socials = [
 ] as const;
 
 // FR-A6.1, FR-A6.2: store name, logo, contacts, social links and currency format.
-export function StoreSettingsForm({ settings }: { settings: StoreSettings }) {
+export function StoreSettingsForm({
+  settings,
+  capiStatus: initialCapiStatus,
+}: {
+  settings: StoreSettings;
+  capiStatus?: MetaCapiStatus;
+}) {
   const router = useRouter();
   const errors = useFormErrors();
   const [logoUrl, setLogoUrl] = useState(settings.logoUrl);
   const [capiTokenMasked, setCapiTokenMasked] = useState(settings.metaCapiTokenMasked);
+  const [savedPixelId, setSavedPixelId] = useState(settings.metaPixelId ?? "");
+  const [savedTestCode, setSavedTestCode] = useState(settings.metaCapiTestCode ?? "");
+  const [capiStatus, setCapiStatus] = useState<MetaCapiStatus | null>(initialCapiStatus ?? null);
+  const [testingCapi, setTestingCapi] = useState(false);
+  const [capiTestResult, setCapiTestResult] = useState<MetaCapiTestResult | null>(null);
 
   const form = useForm({
     defaultValues: {
@@ -127,8 +146,12 @@ export function StoreSettingsForm({ settings }: { settings: StoreSettings }) {
       try {
         const updated = await adminContentApi.updateStoreSettings(toPatch(value));
         setCapiTokenMasked(updated.metaCapiTokenMasked);
+        setSavedPixelId(updated.metaPixelId ?? "");
+        setSavedTestCode(updated.metaCapiTestCode ?? "");
+        setCapiTestResult(null);
         form.setFieldValue("metaCapiToken", "");
         form.setFieldValue("clearMetaCapiToken", false);
+        void adminContentApi.metaCapiStatus().then(setCapiStatus).catch(() => {});
         toast.success(t("settings.ui.saved"));
         router.refresh();
       } catch (e) {
@@ -136,6 +159,21 @@ export function StoreSettingsForm({ settings }: { settings: StoreSettings }) {
       }
     },
   });
+
+  async function handleSendCapiTest() {
+    setTestingCapi(true);
+    setCapiTestResult(null);
+    try {
+      const result = await adminContentApi.testMetaCapi();
+      setCapiTestResult(result);
+      void adminContentApi.metaCapiStatus().then(setCapiStatus).catch(() => {});
+      if (result.ok) toast.success(t("settings.ui.store.metaCapiSendTest"));
+    } catch (e) {
+      errors.fromError(e);
+    } finally {
+      setTestingCapi(false);
+    }
+  }
 
   // The logo is processed in the background; poll until the new image is ready.
   async function waitForLogo(previous: string | null) {
@@ -481,6 +519,135 @@ export function StoreSettingsForm({ settings }: { settings: StoreSettings }) {
               hint: t("settings.ui.store.metaCapiTestCodeHint"),
             })}
           </div>
+
+          <form.Subscribe
+            selector={(s) => ({
+              pixelId: s.values.metaPixelId.trim(),
+              tokenInput: s.values.metaCapiToken.trim(),
+              clearing: s.values.clearMetaCapiToken,
+              testCode: s.values.metaCapiTestCode.trim(),
+            })}
+          >
+            {({ pixelId, tokenInput, clearing, testCode }) => {
+              const capiConfigured = Boolean(savedPixelId && capiTokenMasked);
+              const capiDirty =
+                pixelId !== savedPixelId ||
+                tokenInput !== "" ||
+                clearing ||
+                testCode !== savedTestCode;
+              const activeTestCode = testCode || savedTestCode;
+
+              return (
+                <div className="mt-5 flex flex-col gap-3 rounded-lg border border-border bg-surface p-4 text-sm">
+                  {activeTestCode ? (
+                    <div className="flex items-start gap-2.5 rounded-md bg-warning-soft p-3 text-xs text-warning-soft-foreground">
+                      <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
+                      <p className="leading-relaxed">{t("settings.ui.store.metaCapiTestCodeWarning")}</p>
+                    </div>
+                  ) : null}
+
+                  <div className="flex items-start gap-2.5 text-xs text-muted-foreground">
+                    <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
+                    <p className="leading-relaxed">{t("settings.ui.store.metaCapiStaffNote")}</p>
+                  </div>
+
+                  {capiStatus && capiConfigured ? (
+                    <div className="flex flex-col gap-2 border-t border-border pt-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-foreground">
+                          {t("settings.ui.store.metaCapiStatusTitle")}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge variant={capiStatus.sentCount > 0 ? "success" : "secondary"}>
+                            {t("settings.ui.store.metaCapiSent", { count: capiStatus.sentCount })}
+                          </Badge>
+                          {capiStatus.pendingCount > 0 ? (
+                            <Badge variant="warning">
+                              {t("settings.ui.store.metaCapiPending", { count: capiStatus.pendingCount })}
+                            </Badge>
+                          ) : null}
+                          {capiStatus.failedCount > 0 ? (
+                            <Badge variant="destructive">
+                              {t("settings.ui.store.metaCapiFailed", { count: capiStatus.failedCount })}
+                            </Badge>
+                          ) : null}
+                        </div>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {capiStatus.lastSentAt
+                          ? t("settings.ui.store.metaCapiLastSent", { time: formatDateTime(capiStatus.lastSentAt) })
+                          : t("settings.ui.store.metaCapiNoEvents")}
+                      </p>
+                      {capiStatus.recentFailures.length > 0 ? (
+                        <div className="flex flex-col gap-1.5 rounded-md bg-destructive-soft p-3 text-xs text-destructive-soft-foreground">
+                          <span className="font-medium">{t("settings.ui.store.metaCapiRecentErrors")}</span>
+                          <ul className="flex flex-col gap-1">
+                            {capiStatus.recentFailures.map((f) => (
+                              <li key={f.id} className="leading-snug">
+                                <span className="font-mono font-medium">{f.eventName}</span>{" "}
+                                <span className="opacity-80">({formatDateTime(f.at)}):</span> {f.reason}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="min-h-11 lg:min-h-0"
+                      disabled={testingCapi || !capiConfigured || capiDirty}
+                      onClick={handleSendCapiTest}
+                    >
+                      {testingCapi ? <Spinner /> : <Send aria-hidden className="size-3.5" />}
+                      {testingCapi ? t("settings.ui.store.metaCapiSendingTest") : t("settings.ui.store.metaCapiSendTest")}
+                    </Button>
+                    {capiDirty ? (
+                      <span className="text-xs text-muted-foreground">{t("settings.ui.store.metaCapiSaveFirst")}</span>
+                    ) : null}
+                  </div>
+
+                  {capiTestResult ? (
+                    <div
+                      className={`flex items-start gap-2.5 rounded-md p-3 text-xs ${
+                        capiTestResult.ok
+                          ? "bg-success-soft text-success-soft-foreground"
+                          : "bg-destructive-soft text-destructive-soft-foreground"
+                      }`}
+                    >
+                      {capiTestResult.ok ? (
+                        <CheckCircle2 aria-hidden className="mt-0.5 size-4 shrink-0" />
+                      ) : (
+                        <XCircle aria-hidden className="mt-0.5 size-4 shrink-0" />
+                      )}
+                      <p className="leading-relaxed break-words">
+                        {capiTestResult.ok
+                          ? capiTestResult.testMode
+                            ? t("settings.ui.store.metaCapiTestSuccessTest", {
+                                code: capiTestResult.testEventCode ?? "",
+                                count: capiTestResult.eventsReceived ?? 1,
+                                trace: capiTestResult.fbtraceId ?? "-",
+                              })
+                            : t("settings.ui.store.metaCapiTestSuccessLive", {
+                                pixelId: capiTestResult.pixelId,
+                                count: capiTestResult.eventsReceived ?? 1,
+                                trace: capiTestResult.fbtraceId ?? "-",
+                              })
+                          : t("settings.ui.store.metaCapiTestFailed", {
+                              status: capiTestResult.httpStatus,
+                              error: capiTestResult.errorMessage ?? "Unknown error",
+                            })}
+                      </p>
+                    </div>
+                  ) : null}
+                </div>
+              );
+            }}
+          </form.Subscribe>
         </CardContent>
       </Card>
 

@@ -17,7 +17,10 @@ import { validate } from "../lib/validate";
 import * as contact from "../services/contact";
 import * as faqs from "../services/faqs";
 import type { UploadFile } from "../services/images";
+import { logActivity } from "../services/activity-log";
+import { getMetaCapiStatus, sendMetaCapiTestEvent } from "../services/meta-capi";
 import * as pages from "../services/pages";
+import { siteUrl } from "../services/seo";
 import * as settings from "../services/store-settings";
 import * as delivery from "../services/delivery";
 import { deliveryZoneSchema, deliveryZoneUpdateSchema } from "@/shared/delivery";
@@ -111,6 +114,23 @@ export const adminContentRoutes = new Hono<AdminEnv>()
   .patch("/settings/store", requireAdmin, validate("json", storeSettingsPatchSchema), (c) =>
     c.json(settings.updateStoreSettings(getDb(), c.get("staff"), c.req.valid("json"), { ipAddress: requestIp(c) }), 200),
   )
+  .get("/settings/store/meta-capi-status", requireAdmin, (c) => c.json(getMetaCapiStatus(getDb()), 200))
+  .post("/settings/store/meta-capi-test", requireAdmin, async (c) => {
+    const db = getDb();
+    const ip = requestIp(c);
+    const result = await sendMetaCapiTestEvent(db, {
+      ipAddress: ip,
+      userAgent: c.req.header("user-agent") ?? null,
+      eventSourceUrl: siteUrl(),
+    });
+    logActivity(db, c.get("staff"), {
+      action: "settings.meta_capi_test",
+      entityType: "settings",
+      meta: { ok: result.ok, httpStatus: result.httpStatus, testMode: result.testMode },
+      ipAddress: ip,
+    });
+    return c.json(result, 200);
+  })
   .post("/settings/store/logo", requireAdmin, uploadLimit, async (c) => {
     const file = await readFile(c);
     return c.json(await settings.setStoreLogo(getDb(), c.get("staff"), file, { ipAddress: requestIp(c) }), 200);

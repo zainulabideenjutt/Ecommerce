@@ -18,11 +18,13 @@ import {
   buildOrderPurchaseCapiPayload,
   extractMetaCookies,
   getMetaCapiConfig,
+  getMetaCapiStatus,
   getMetaCapiTokenMasked,
   normalizeEmailForMeta,
   normalizePhoneForMeta,
   processMetaCapiJob,
   saveMetaCapiToken,
+  sendMetaCapiTestEvent,
   sha256Hex,
   splitNameForMeta,
   type MetaCapiJobPayload,
@@ -263,6 +265,18 @@ describe("Meta CAPI settings, delivery & funnel relay", () => {
     });
     expect(emptyUser.status).toBe(204);
 
+    // POST /api/store/meta-capi also relays PageView with deduplication eventId.
+    const pageViewRelay = await app.request("/api/store/meta-capi", {
+      method: "POST",
+      headers: {
+        Origin: origin,
+        "Content-Type": "application/json",
+        "User-Agent": "VitestBrowser/1.0",
+      },
+      body: JSON.stringify({ eventName: "PageView", eventId: "pv_test_1", eventSourceUrl: "https://totbay.com/" }),
+    });
+    expect(pageViewRelay.status).toBe(204);
+
     // Client cannot forge Purchase events through /api/store/meta-capi (NFR-15).
     const forged = await app.request("/api/store/meta-capi", {
       method: "POST",
@@ -273,8 +287,13 @@ describe("Meta CAPI settings, delivery & funnel relay", () => {
 
     await new Promise((r) => setTimeout(r, 20));
     const queued = db.select().from(jobs).where(eq(jobs.type, "meta.capi")).all();
-    expect(queued).toHaveLength(1);
+    expect(queued).toHaveLength(2);
     const payload = queued[0]!.payload as MetaCapiJobPayload;
+    expect(queued[1]!.payload as MetaCapiJobPayload).toMatchObject({
+      event_name: "PageView",
+      event_id: "pv_test_1",
+      event_source_url: "https://totbay.com/",
+    });
     expect(payload).toMatchObject({
       event_name: "Contact",
       event_id: "wa_test_1",
@@ -395,5 +414,83 @@ describe("Meta CAPI settings, delivery & funnel relay", () => {
         content_ids: [String(product.id)],
       },
     });
+  });
+
+  it("reports recent CAPI delivery/failure status and sends direct diagnostic test events", async () => {
+    await expect(sendMetaCapiTestEvent(db)).rejects.toThrow();
+
+    const actor = { id: "admin-1", name: "Admin" };
+    updateStoreSettings(db, actor, {
+      metaPixelId: "1535955627109233",
+      metaCapiToken: "EAAB_DIAGNOSTIC_TEST_TOKEN_1234567890",
+      metaCapiTestCode: "TEST42",
+    });
+
+    const now = Date.now();
+    db.insert(jobs)
+      .values([
+        { type: "meta.capi", payload: { event_name: "Purchase", event_id: "10004" }, status: "done", runAt: now, completedAt: now - 5000, createdAt: now - 6000, updatedAt: now - 5000 },
+        { type: "meta.capi", payload: { event_name: "ViewContent", event_id: "vc_9" }, status: "failed", lastError: "Invalid OAuth access token (code 190)", runAt: now, createdAt: now - 3000, updatedAt: now - 2000 },
+      ])
+      .run();
+
+    const status = getMetaCapiStatus(db, now);
+    expect(status).toMatchObject({
+      configured: true,
+      testMode: true,
+      sentCount: 1,
+      pendingCount: 0,
+      failedCount: 1,
+      lastSentAt: now - 5000,
+    });
+    expect(status.recentFailures).toHaveLength(1);
+    expect(status.recentFailures[0]).toMatchObject({
+      eventName: "ViewContent",
+      eventId: "vc_9",
+      reason: "Invalid OAuth access token (code 190)",
+    });
+
+    const okFetch = vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify({ events_received: 1, fbtrace_id: "TraceOK1" }), { status: 200 }));
+    const okRes = await sendMetaCapiTestEvent(
+      db,
+      { ipAddress: "203.0.113.1", userAgent: "AdminBrowser/1.0", eventSourceUrl: "https://totbay.com" },
+      { fetchFn: okFetch as unknown as typeof fetch },
+      now,
+    );
+    expect(okRes).toMatchObject({
+      ok: true,
+      pixelId: "1535955627109233",
+      testMode: true,
+      testEventCode: "TEST42",
+      eventsReceived: 1,
+      fbtraceId: "TraceOK1",
+      httpStatus: 200,
+      errorMessage: null,
+    });
+
+    const errFetch = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          error: { message: "Invalid OAuth access token", code: 190, error_subcode: 463, fbtrace_id: "TraceErr1" },
+        }),
+        { status: 400 },
+      ),
+    );
+    const errRes = await sendMetaCapiTestEvent(
+      db,
+      { ipAddress: "203.0.113.1", userAgent: "AdminBrowser/1.0" },
+      { fetchFn: errFetch as unknown as typeof fetch },
+      now,
+    );
+    expect(errRes).toMatchObject({
+      ok: false,
+      httpStatus: 400,
+      errorCode: 190,
+      errorSubcode: 463,
+      fbtraceId: "TraceErr1",
+    });
+    expect(errRes.errorMessage).toContain("code 190, subcode 463");
   });
 });

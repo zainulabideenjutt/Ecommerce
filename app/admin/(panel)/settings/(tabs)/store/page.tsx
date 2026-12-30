@@ -5,6 +5,7 @@ import { StoreSettingsForm } from "@/components/admin/settings/store-settings-fo
 import { t } from "@/i18n";
 import { requireStaffPage } from "@/server/auth/page";
 import { getDb } from "@/server/db/client";
+import { getMetaCapiStatus } from "@/server/services/meta-capi";
 import { getStoreSettings } from "@/server/services/store-settings";
 
 export const metadata: Metadata = { title: t("settings.ui.store.title") };
@@ -13,11 +14,13 @@ export const metadata: Metadata = { title: t("settings.ui.store.title") };
 export default async function StoreSettingsPage() {
   const staff = await requireStaffPage();
   if (staff.role !== "admin") return <NoAccess />;
-  const settings = getStoreSettings(getDb());
+  const db = getDb();
+  const settings = getStoreSettings(db);
+  const capiStatus = getMetaCapiStatus(db);
   return (
     <>
       <SettingsSectionHeader title={t("settings.ui.store.title")} description={t("settings.ui.store.description")} />
-      <StoreSettingsForm settings={settings} />
+      <StoreSettingsForm settings={settings} capiStatus={capiStatus} />
     </>
   );
 }

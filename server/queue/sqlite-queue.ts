@@ -147,6 +147,16 @@ export class SqliteQueue implements Queue {
   private fail(job: Job, message: string, final: boolean): void {
     const now = this.now();
     const nextRunAt = final ? undefined : now + this.backoffMs(job.attempt);
+    if (!process.env.VITEST) {
+      console.error("[queue] job failed", {
+        id: job.id,
+        type: job.type,
+        attempt: job.attempt,
+        maxAttempts: job.maxAttempts,
+        final,
+        message: message.slice(0, 500),
+      });
+    }
     this.db
       .update(jobs)
       .set({

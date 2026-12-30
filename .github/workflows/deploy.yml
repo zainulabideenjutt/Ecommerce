@@ -65,7 +65,7 @@ jobs:
           wait $PID_APP && wait $PID_WORKER
 
       - name: Build and deploy to Cloudflare Workers
-        run: npx cf deploy --force
+        run: npx cf deploy --force --durable-objects-code-update-mode immediate
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           APP_URL: https://totbay.com

@@ -11,8 +11,8 @@ import { getPublicStoreConfig } from "../services/store-config";
 
 // GET /api/store/config — public store settings for the storefront (FR-1.3, FR-1.4, FR-S.3).
 // GET /api/store/cities — active cities for checkout, sorted (FR-6).
-// POST /api/store/meta-capi — browser-triggered funnel CAPI relay (ViewContent, AddToCart,
-// InitiateCheckout, Contact). Purchase is intentionally server-only (NFR-15).
+// POST /api/store/meta-capi — browser-triggered funnel CAPI relay (PageView, ViewContent,
+// AddToCart, InitiateCheckout, Contact). Purchase is intentionally server-only (NFR-15).
 export const storeRoutes = new Hono()
   .get("/config", (c) => {
     c.header("Cache-Control", "public, max-age=60");
